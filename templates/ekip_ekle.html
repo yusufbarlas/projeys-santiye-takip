@@ -15,7 +15,7 @@
 
     <!-- Ekip Üye Ekleme Kartı -->
     <div class="glass-card form-card">
-        <form method="post" class="defect-form">
+        <form method="post" enctype="multipart/form-data" class="defect-form">
             {% csrf_token %}
             
             {% if form.errors %}
@@ -96,6 +96,28 @@
                 <small class="form-help">Şantiye personel listesinde görünür (zorunlu değil).</small>
             </div>
 
+            <!-- Profil fotoğrafı -->
+            <div class="form-group">
+                <label for="{{ form.foto.id_for_label }}">
+                    <i class="fa-solid fa-camera"></i> Profil Fotoğrafı
+                </label>
+                <div class="foto-satir">
+                    <div class="foto-cerceve">
+                        {% with mevcut=form.instance.userprofile.foto %}
+                        <img id="foto-onizleme" class="foto-onizleme {% if not mevcut %}gizli{% endif %}"
+                             src="{% if mevcut %}{{ mevcut.url }}{% endif %}" alt="Profil fotoğrafı">
+                        <span id="foto-bos" class="foto-bos {% if mevcut %}gizli{% endif %}">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        {% endwith %}
+                    </div>
+                    <div style="flex:1; min-width: 200px;">
+                        {{ form.foto }}
+                        <small class="form-help">Yüklenmezse baş harfleri gösterilir. Büyük fotoğraflar otomatik küçültülür.</small>
+                    </div>
+                </div>
+            </div>
+
             <!-- Çalıştığı Şantiyeler (Yalnızca Yöneticiye gösterilir; şefler için otomatik atanır) -->
             {% if form.santiyeler %}
             <div class="form-group">
@@ -134,7 +156,32 @@
 
 </div>
 
+<script>
+// Profil fotoğrafı seçilince anında önizleme
+(function () {
+    const girdi = document.getElementById('id_foto');
+    const onizleme = document.getElementById('foto-onizleme');
+    const bos = document.getElementById('foto-bos');
+    if (!girdi || !onizleme) return;
+
+    girdi.addEventListener('change', function () {
+        const dosya = this.files && this.files[0];
+        if (!dosya) return;
+        onizleme.src = URL.createObjectURL(dosya);
+        onizleme.classList.remove('gizli');
+        if (bos) bos.classList.add('gizli');
+    });
+})();
+</script>
+
 <style>
+    /* Profil fotoğrafı önizleme */
+    .foto-satir { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .foto-cerceve { width: 72px; height: 72px; border-radius: var(--radius); overflow: hidden; background: var(--bg-subtle); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .foto-onizleme { width: 100%; height: 100%; object-fit: cover; }
+    .foto-bos { color: var(--text-muted); font-size: 1.5rem; }
+    .gizli { display: none !important; }
+
     .form-container {
         width: 100%;
         max-width: 800px;

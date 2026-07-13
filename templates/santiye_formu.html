@@ -13,7 +13,7 @@
     </div>
 
     <div class="glass-card form-card">
-        <form method="post" class="defect-form">
+        <form method="post" enctype="multipart/form-data" class="defect-form">
             {% csrf_token %}
 
             {% if form.errors %}
@@ -35,6 +35,26 @@
             <div class="form-group">
                 <label for="{{ form.address.id_for_label }}"><i class="fa-solid fa-location-dot"></i> Adres / Konum</label>
                 {{ form.address }}
+            </div>
+
+            <!-- Kapak fotoğrafı: şantiye listesindeki kartta ve detay sayfasında görünür -->
+            <div class="form-group">
+                <label for="{{ form.kapak.id_for_label }}"><i class="fa-solid fa-image"></i> Kapak Fotoğrafı</label>
+
+                <div class="onizleme-kutu">
+                    <img id="kapak-onizleme" class="kapak-onizleme {% if not form.instance.kapak %}gizli{% endif %}"
+                         src="{% if form.instance.kapak %}{{ form.instance.kapak.url }}{% endif %}" alt="Kapak önizleme">
+                    <div id="kapak-bos" class="onizleme-bos {% if form.instance.kapak %}gizli{% endif %}">
+                        <i class="fa-solid fa-image"></i>
+                        <span>Henüz kapak fotoğrafı yok</span>
+                    </div>
+                </div>
+
+                {{ form.kapak }}
+                <small class="form-help">
+                    Şantiye kartında ve detay sayfasında görünür. Büyük fotoğraflar otomatik küçültülür —
+                    telefondan çektiğiniz görseli doğrudan yükleyebilirsiniz.
+                </small>
             </div>
 
             <div class="form-group">
@@ -59,7 +79,32 @@
 
 </div>
 
+<script>
+// Kapak seçilince anında önizleme (dosya sunucuya gitmeden gösterilir)
+(function () {
+    const girdi = document.getElementById('id_kapak');
+    const onizleme = document.getElementById('kapak-onizleme');
+    const bos = document.getElementById('kapak-bos');
+    if (!girdi || !onizleme) return;
+
+    girdi.addEventListener('change', function () {
+        const dosya = this.files && this.files[0];
+        if (!dosya) return;
+        onizleme.src = URL.createObjectURL(dosya);
+        onizleme.classList.remove('gizli');
+        if (bos) bos.classList.add('gizli');
+    });
+})();
+</script>
+
 <style>
+    /* Kapak önizleme */
+    .onizleme-kutu { margin-bottom: 0.75rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--bg-subtle); }
+    .kapak-onizleme { display: block; width: 100%; max-height: 220px; object-fit: cover; }
+    .onizleme-bos { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 2.5rem 1rem; color: var(--text-muted); font-size: 0.85rem; }
+    .onizleme-bos i { font-size: 1.8rem; opacity: 0.5; }
+    .gizli { display: none !important; }
+
     .form-container { width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
     .form-header-bar { display: flex; align-items: center; gap: 1.5rem; }
     .btn-back { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: var(--radius); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: all 0.2s; }

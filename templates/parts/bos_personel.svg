@@ -1,0 +1,27 @@
+{% comment %}Boş durum görseli: bu şantiyede personel yok.{% endcomment %}
+<svg class="bos-gorsel" viewBox="0 0 220 150" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Personel yok görseli">
+    <!-- soluk siluetler (yan) -->
+    <g stroke="currentColor" stroke-opacity="0.22" stroke-width="2" fill="none">
+        <circle cx="58" cy="66" r="12"/>
+        <path d="M36 108 a22 22 0 0 1 44 0"/>
+        <circle cx="162" cy="66" r="12"/>
+        <path d="M140 108 a22 22 0 0 1 44 0"/>
+    </g>
+
+    <!-- ortadaki boş yer: kesikli çerçeve + baretli figür ana hattı -->
+    <circle cx="110" cy="58" r="16" stroke="var(--primary)" stroke-width="2.5"
+            stroke-dasharray="4 4" fill="var(--primary)" fill-opacity="0.06"/>
+    <path d="M80 112 a30 30 0 0 1 60 0" stroke="var(--primary)" stroke-width="2.5"
+          stroke-dasharray="4 4" fill="var(--primary)" fill-opacity="0.06"/>
+
+    <!-- baret -->
+    <path d="M96 44 h28 a14 14 0 0 0 -28 0 z" fill="var(--primary)" fill-opacity="0.8"/>
+    <line x1="92" y1="44" x2="128" y2="44" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- artı işareti: kişi ekle -->
+    <circle cx="150" cy="112" r="13" fill="var(--primary)" fill-opacity="0.14" stroke="var(--primary)" stroke-width="2"/>
+    <line x1="150" y1="106" x2="150" y2="118" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="144" y1="112" x2="156" y2="112" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round"/>
+
+    <line x1="30" y1="128" x2="190" y2="128" stroke="currentColor" stroke-opacity="0.2" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,20 @@
+{% comment %}Boş durum görseli: arşivde kayıt yok.{% endcomment %}
+<svg class="bos-gorsel" viewBox="0 0 220 150" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boş arşiv görseli">
+    <!-- kutu kapağı -->
+    <rect x="52" y="46" width="116" height="24" rx="3" stroke="var(--primary)" stroke-width="2.5"
+          fill="var(--primary)" fill-opacity="0.12"/>
+    <!-- kutu gövdesi -->
+    <path d="M62 70 h96 v46 a4 4 0 0 1 -4 4 h-88 a4 4 0 0 1 -4 -4 z"
+          stroke="currentColor" stroke-opacity="0.4" stroke-width="2.5" fill="currentColor" fill-opacity="0.05"/>
+    <!-- tutamak -->
+    <line x1="96" y1="86" x2="124" y2="86" stroke="currentColor" stroke-opacity="0.45" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- havalanan boş belgeler -->
+    <rect x="84" y="16" width="24" height="30" rx="2" transform="rotate(-12 84 16)"
+          stroke="currentColor" stroke-opacity="0.3" stroke-width="1.8" fill="currentColor" fill-opacity="0.04"/>
+    <rect x="120" y="12" width="24" height="30" rx="2" transform="rotate(9 120 12)"
+          stroke="currentColor" stroke-opacity="0.25" stroke-width="1.8" fill="currentColor" fill-opacity="0.04"/>
+
+    <!-- zemin -->
+    <line x1="40" y1="130" x2="180" y2="130" stroke="currentColor" stroke-opacity="0.2" stroke-width="2" stroke-linecap="round"/>
+</svg>

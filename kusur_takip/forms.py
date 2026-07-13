@@ -2,6 +2,7 @@ from django import forms
 from django.db.models import Q
 from django.contrib.auth.models import User
 from .models import Kusur, CimerSikayet, Santiye, UserProfile, AyrilanPersonel
+from .gorsel import kucult, BOYUT_KAPAK, BOYUT_PROFIL
 
 
 def santiyelere_gore_filtrele(qs, santiye_ids):
@@ -269,13 +270,24 @@ class SantiyeForm(forms.ModelForm):
 
     class Meta:
         model = Santiye
-        fields = ['name', 'address', 'sefler', 'is_active']
+        fields = ['name', 'address', 'kapak', 'sefler', 'is_active']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: Kayaşehir 522 Konut'}),
             'address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'İl / İlçe / Adres (opsiyonel)'}),
+            'kapak': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*', 'id': 'id_kapak'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
-    # M2M (sefler) ModelForm tarafından otomatik kaydedilir — özel save gerekmez.
+
+    def save(self, commit=True):
+        santiye = super().save(commit=False)
+        # Yeni kapak yüklendiyse küçült (telefon fotoğrafı 5-8 MB olabiliyor)
+        if self.cleaned_data.get('kapak') and hasattr(self.cleaned_data['kapak'], 'content_type'):
+            santiye.kapak = kucult(self.cleaned_data['kapak'], BOYUT_KAPAK)
+        if commit:
+            santiye.save()
+            self.save_m2m()
+        return santiye
+    # M2M (sefler) ModelForm tarafından otomatik kaydedilir.
 
 
 class PersonelFormBase(forms.ModelForm):
@@ -296,6 +308,12 @@ class PersonelFormBase(forms.ModelForm):
         required=False,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: 0532 123 45 67'}),
         label="Telefon"
+    )
+    foto = forms.ImageField(
+        required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*', 'id': 'id_foto'}),
+        label="Profil Fotoğrafı",
+        help_text="Yüklenmezse baş harfleri gösterilir."
     )
     santiyeler = forms.ModelMultipleChoiceField(
         queryset=Santiye.objects.filter(is_active=True),
@@ -328,6 +346,11 @@ class PersonelFormBase(forms.ModelForm):
         profile.role = self.cleaned_data['role']
         profile.parent_manager = self.cleaned_data['parent_manager']
         profile.telefon = self.cleaned_data.get('telefon', '') or ''
+
+        # Yeni profil fotoğrafı yüklendiyse küçült (kare vesikalık boyutuna)
+        foto = self.cleaned_data.get('foto')
+        if foto and hasattr(foto, 'content_type'):
+            profile.foto = kucult(foto, BOYUT_PROFIL)
 
         santiyeler = self._secilen_santiyeler()
         # Şef için şantiye seçimi gizliyse mevcut atamalara dokunma
@@ -385,6 +408,7 @@ class EkipDuzenleForm(PersonelFormBase):
             self.initial['role'] = prof.role
             self.initial['parent_manager'] = prof.parent_manager
             self.initial['telefon'] = prof.telefon
+            self.initial['foto'] = prof.foto
             if 'santiyeler' in self.fields:
                 self.initial['santiyeler'] = list(Santiye.objects.filter(id__in=prof.santiye_ids))
 

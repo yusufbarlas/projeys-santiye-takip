@@ -46,6 +46,14 @@
     --sidebar-width-collapsed: 76px;
     --transition-speed: 0.25s;
 
+    /* ===== Hareket sistemi =====
+       Tek ritim: her yerde aynı süre/eğri kullanılır, dağınık animasyon olmaz.
+       Doz "ölçülü": kullanıcı animasyonu fark etmez, sadece akıcı hisseder. */
+    --gecis-hizli: 130ms;    /* hover, buton, satır vurgusu */
+    --gecis: 220ms;          /* kart girişi, açılır paneller */
+    --gecis-yavas: 320ms;    /* sayfa geçişi, büyük alanlar */
+    --egri: cubic-bezier(0.2, 0.7, 0.3, 1);   /* hızlı başlar, yumuşak durur */
+
     /* Keskin kenarlar (eskiden 12–20px yuvarlaktı) */
     --radius: 6px;
     --radius-sm: 4px;
@@ -170,7 +178,33 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--primary-ink);
     font-size: 1.1rem;
     flex-shrink: 0;
+    overflow: hidden;
 }
+
+/* Profil fotoğrafı varsa baş harflerin yerini alır */
+.user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Listelerde kullanılan küçük personel avatarı (fotoğraf ya da baş harf) */
+.kisi-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.kisi-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .user-info {
     display: flex;
@@ -659,6 +693,122 @@ h1, h2, h3, h4, h5, h6 {
 .form-select option {
     background: var(--bg-main);
     color: #fff;
+}
+
+
+/* =====================================================================
+   HAREKET / MİKRO-ETKİLEŞİMLER
+   Tümü transform + opacity üzerinden çalışır (ekran kartı hızlandırmalı),
+   böylece sahadaki orta seviye telefonda da takılmaz.
+   ===================================================================== */
+
+/* --- 1. İçerik girişi: kartlar ve tablo satırları hafifçe belirir --- */
+@keyframes belir {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.gir {
+    animation: belir var(--gecis) var(--egri) both;
+}
+
+/* Sıralı gecikme (stagger): toplam süre 300ms'yi geçmez — bekletmez, akıcı hissettirir */
+.gir-1 { animation-delay: 30ms; }
+.gir-2 { animation-delay: 60ms; }
+.gir-3 { animation-delay: 90ms; }
+.gir-4 { animation-delay: 120ms; }
+.gir-5 { animation-delay: 150ms; }
+.gir-6 { animation-delay: 180ms; }
+
+/* --- 2. Sayfa üstü ilerleme çubuğu: linke tıklayınca "bir şey oldu" geri bildirimi --- */
+#sayfa-ilerleme {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 0;
+    background: var(--primary);
+    z-index: 2000;
+    opacity: 0;
+    transition: width var(--gecis-yavas) var(--egri), opacity var(--gecis-hizli) ease;
+    pointer-events: none;
+}
+#sayfa-ilerleme.aktif { opacity: 1; }
+
+/* --- 3. Form gönderimi: buton kilitlenir (mükerrer kayıt açılmasını da engeller) --- */
+button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[disabled] {
+    opacity: 0.65;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.dondur {
+    display: inline-block;
+    animation: donme 0.7s linear infinite;
+}
+@keyframes donme {
+    to { transform: rotate(360deg); }
+}
+
+/* --- 4. Sayaç: rakam sayarken zıplamasın diye sabit genişlikli rakam --- */
+.sayac {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- 5. Alert (toast): kalan süreyi gösteren ince çubuk --- */
+.alert-box {
+    position: relative;
+    overflow: hidden;
+}
+.alert-box::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.45);
+    transform-origin: left;
+    animation: sure-tuken 5s linear forwards;
+}
+@keyframes sure-tuken {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+
+/* --- 6. Yükleniyor iskeleti (skeleton) --- */
+.iskelet {
+    background: linear-gradient(90deg, var(--bg-subtle) 25%, rgba(255,255,255,0.07) 37%, var(--bg-subtle) 63%);
+    background-size: 400% 100%;
+    animation: iskelet-kayma 1.2s ease-in-out infinite;
+    border-radius: var(--radius-sm);
+    color: transparent;
+}
+@keyframes iskelet-kayma {
+    from { background-position: 100% 50%; }
+    to   { background-position: 0 50%; }
+}
+
+/* --- 6b. Boş durum görselleri (SVG) ---
+   Renkler currentColor ve --primary üzerinden gelir, açık/koyu temada uyumlu kalır. */
+.bos-gorsel {
+    width: 200px;
+    max-width: 70%;
+    height: auto;
+    margin-bottom: 1.25rem;
+    color: var(--text-muted);
+    animation: belir var(--gecis-yavas) var(--egri) both;
+}
+
+/* --- 7. ERİŞİLEBİLİRLİK: "hareketi azalt" tercihi açıksa her şey durur --- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    #sayfa-ilerleme { display: none; }
 }
 
 /* Keyframe Animasyonları */

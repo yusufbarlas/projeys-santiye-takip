@@ -31,11 +31,11 @@
     <div class="sd-stats">
         <div class="sd-stat glass-card">
             <div class="sd-stat-icon"><i class="fa-solid fa-users"></i></div>
-            <div><div class="sd-stat-num">{{ toplam_kisi }}</div><div class="sd-stat-label">Toplam Personel</div></div>
+            <div><div class="sd-stat-num sayac" data-sayi="{{ toplam_kisi }}">{{ toplam_kisi }}</div><div class="sd-stat-label">Toplam Personel</div></div>
         </div>
         <div class="sd-stat glass-card">
             <div class="sd-stat-icon" style="color:#4ade80;"><i class="fa-solid fa-user-clock"></i></div>
-            <div><div class="sd-stat-num">{{ mesaideki_sayi }}</div><div class="sd-stat-label">Şu An Mesaide</div></div>
+            <div><div class="sd-stat-num sayac" data-sayi="{{ mesaideki_sayi }}">{{ mesaideki_sayi }}</div><div class="sd-stat-label">Şu An Mesaide</div></div>
         </div>
     </div>
 
@@ -63,8 +63,19 @@
                         {% for k in grup.kisiler %}
                         <tr>
                             <td>
-                                <span class="title-text">{{ k.ad }}</span>
-                                <div class="sd-sub">@{{ k.user.username }} · {{ k.rol }}</div>
+                                <div class="sd-kisi">
+                                    <span class="kisi-avatar">
+                                        {% if k.user.userprofile.foto %}
+                                        <img src="{{ k.user.userprofile.foto.url }}" alt="{{ k.ad }}" loading="lazy">
+                                        {% else %}
+                                        {{ k.user.username|slice:":2"|upper }}
+                                        {% endif %}
+                                    </span>
+                                    <div>
+                                        <span class="title-text">{{ k.ad }}</span>
+                                        <div class="sd-sub">@{{ k.user.username }} · {{ k.rol }}</div>
+                                    </div>
+                                </div>
                                 {% if k.diger_santiyeler %}
                                 <div class="sd-multi" title="Bu kişi birden fazla şantiyede çalışıyor">
                                     <i class="fa-solid fa-code-branch"></i>
@@ -125,7 +136,7 @@
 
     {% if toplam_kisi == 0 %}
     <div class="glass-card empty-state">
-        <div class="empty-icon"><i class="fa-solid fa-users-slash"></i></div>
+        {% include "parts/bos_personel.svg" %}
         <h3>Bu şantiyede henüz personel yok</h3>
         <p>Aşağıdaki listeden mevcut bir personeli tek tuşla atayabilir ya da yeni personel açabilirsiniz.</p>
     </div>
@@ -248,6 +259,7 @@
     .dashboard-table td { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; vertical-align: top; }
     .dashboard-table tbody tr:hover { background-color: var(--bg-subtle); }
     .title-text { font-weight: 600; color: var(--text-primary); }
+    .sd-kisi { display: flex; align-items: center; gap: 0.7rem; }
     .sd-sub { color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.2rem; }
     .sd-empty { color: var(--text-muted); font-size: 0.85rem; }
     .sd-tel { color: #93c5fd; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem; }

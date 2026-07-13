@@ -1,5 +1,75 @@
 # Şantiye Takip — Yapılanlar Günlüğü
 
+## 📅 13 Temmuz 2026 — (5. tur)
+
+### 🔒 GÜVENLİK: Dışa aktarmada veri sızıntısı kapatıldı
+
+Görünürlük kuralı **yalnızca ekranlarda** uygulanıyordu. Kusur CSV'si (`kusur_export_csv`) ve
+yazdırma raporu (`KusurRaporView`) yalnızca şantiye izolasyonu yapıyordu:
+**usta, `/disa-aktar/kusur.csv` adresini açarak panelde göremediği (başkasına atanmış) tüm
+kusurları indirebiliyordu.**
+
+- Kural **tek merkeze** taşındı: `gorunur_kusurlar()` / `gorunur_cimerler()`.
+- Kontrol paneli, CİMER listesi, iş arşivi, CSV, Excel, PDF ve yazdırma — **hepsi** artık bu
+  yardımcıları kullanıyor. Kural bir yerde tanımlı olduğu için yeni ekran/çıktı eklenince
+  kapsam dışı kalamıyor.
+- Kural: Yönetici → her şey · Şantiye Şefi → kendi şantiyeleri · Kısım Şefi → kendi ustaları ·
+  **Usta/Personel → yalnızca kendine atanan işler + kendi geçmişi**.
+- Sızıntıyı ispatlayan **7 regresyon testi** yazıldı.
+
+### 📊 Excel çıktıları düzeltildi (taşma)
+- Uzun metinler (açıklama, şikayet metni, durum geçmişi) artık **hücre içinde kaydırılıyor** —
+  yandaki hücrenin üstüne taşmıyor.
+- Sütun genişlikleri içerik tipine göre: tarih dar, açıklama geniş (üst sınır korunuyor).
+- Başlık satırı sabit + **otomatik filtre okları**.
+- Özet sayıları (mesai günü, kapatılan iş…) artık **gerçek sayı** — Excel'de toplanabiliyor.
+- Üç Excel çıktısının hepsini kapsıyor (ayrılan personel, ayrılanlar listesi, iş arşivi).
+
+### 🎨 Arayüz
+- İş Arşivi'ndeki **"Temizle" butonunun yazısı taşıyordu** (`display` tanımı yoktu, satır içi
+  eleman olarak davranıp dikey dolguyu taşırıyordu). Düzeltildi; filtre butonları artık eşit
+  yükseklikte ve yazı kırılmıyor. Diğer tüm butonlar tarandı, benzer sorun yok.
+
+**Test:** 54 → **65 test**, hepsi geçiyor.
+
+---
+
+## 📅 13 Temmuz 2026 — (4. tur)
+
+### 🗂️ Proje artık Git'te (önemli)
+Proje bugüne kadar **hiç versiyon kontrolünde değildi**. `git init` yapıldı:
+- `main` dalı = sistemin çalışan hali. Deneysel işler ayrı dalda yapılıp beğenilirse birleştiriliyor.
+- `.gitignore`: `venv/` (68 MB), `db.sqlite3`, `media/`, `public_html/static/` depoya girmez.
+- Veritabanının tarihli yedeği alındı (`db_yedek_*.sqlite3`).
+
+### ✨ Mikro-etkileşimler (ölçülü doz)
+- Ortak hareket ritmi: tek süre/eğri seti (`--gecis` değişkenleri) — dağınık animasyon yok.
+- Panel metrikleri **0'dan hedefe sayar**; kartlar sırayla belirir (toplam < 300 ms).
+- Sayfa geçişinde üstte **ince amber ilerleme çubuğu**.
+- **Form gönderiminde buton kilitlenir.** Görsel geri bildirimin yanında asıl işi:
+  **çift tıklamayla mükerrer kayıt açılmasını engeller** (açık bir riskti).
+- Alert kutularında kalan süre çubuğu; yükleniyor iskeleti sınıfı.
+- **`prefers-reduced-motion`:** sistemde "hareketi azalt" açıksa tüm animasyonlar durur.
+- Tüm hareket `transform`/`opacity` üzerinden (GPU) — sahadaki telefonda takılmaz.
+
+### 🖼️ Görseller
+- **Şantiye kapak fotoğrafı** (`Santiye.kapak`) → Şantiye Yönetimi listesi **kapak fotoğraflı kartlara** dönüştü.
+- **Profil fotoğrafı** (`UserProfile.foto`) → yan menü avatarı + şantiye personel listesi.
+  Fotoğraf yoksa baş harfler gösterilmeye devam eder.
+- **Otomatik küçültme** (`kusur_takip/gorsel.py`): telefondan çekilen 3000×2000 fotoğraf →
+  1350×900'e iner. EXIF dönüşü uygulanır (fotoğraf yan yatmaz). Bozuk dosyada çökme yok —
+  küçültme başarısızsa orijinal kullanılır, yükleme kaybolmaz.
+- Formlarda **anında önizleme** (dosya sunucuya gitmeden gösterilir).
+- **Boş ekran görselleri:** şantiye / arşiv / personel için elle çizilmiş SVG'ler
+  (`templates/parts/`). Dış bağımlılık yok, temaya uyum sağlar.
+
+**Yakalanan hata:** Şantiye ve Ekip formlarında `enctype="multipart/form-data"` eksikti —
+bu haliyle fotoğraf yüklemesi **sessizce çalışmazdı**. Düzeltildi.
+
+**Test:** 49 → **54 test**, hepsi geçiyor.
+
+---
+
 ## 📅 13 Temmuz 2026 — (3. tur)
 
 ### 🎨 Arayüz Yenileme: İnşaat Kurumsal Tema + Daraltılabilir Menü

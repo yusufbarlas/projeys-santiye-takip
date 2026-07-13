@@ -15,74 +15,83 @@
         </a>
     </div>
 
-    <div class="table-container glass-card">
-        {% if santiyeler %}
-        <div class="responsive-table-wrapper">
-            <table class="dashboard-table">
-                <thead>
-                    <tr>
-                        <th>Şantiye Adı</th>
-                        <th>Adres / Konum</th>
-                        <th>Şantiye Şefleri</th>
-                        <th>Personel</th>
-                        <th>Durum</th>
-                        <th style="text-align: right;">İşlem</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in santiyeler %}
-                    <tr>
-                        <td>
-                            <a href="{% url 'santiye_detay' s.pk %}" class="title-text santiye-link" title="Personel listesini aç">
-                                <i class="fa-solid fa-helmet-safety" style="color: var(--role-santiye-sefi);"></i> {{ s.name }}
-                            </a>
-                        </td>
-                        <td><span class="location-text"><i class="fa-solid fa-location-dot"></i> {{ s.address|default:"-" }}</span></td>
-                        <td>
-                            <span class="master-name">
-                                <i class="fa-solid fa-user-tie"></i> {{ s.sefler_str }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="master-name">
-                                <i class="fa-solid fa-users"></i> {{ s.personel_sayisi }} kişi
-                            </span>
-                        </td>
-                        <td>
-                            {% if s.is_active %}
-                                <span class="badge badge-closed">Aktif</span>
-                            {% else %}
-                                <span class="badge badge-open">Pasif</span>
-                            {% endif %}
-                        </td>
-                        <td style="text-align: right; white-space: nowrap;">
-                            <a href="{% url 'santiye_detay' s.pk %}" class="btn-inspect" title="Personel listesi ve atama">
-                                <i class="fa-solid fa-users"></i> Personel
-                            </a>
-                            <a href="{% url 'santiye_duzenle' s.pk %}" class="btn-inspect" title="Şantiyeyi Düzenle">
-                                <i class="fa-solid fa-pen"></i> Düzenle
-                            </a>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    {% if santiyeler %}
+    <!-- Kapak fotoğraflı şantiye kartları -->
+    <div class="santiye-grid">
+        {% for s in santiyeler %}
+        <div class="santiye-kart glass-card {% if not s.is_active %}pasif{% endif %}">
+            <a href="{% url 'santiye_detay' s.pk %}" class="kart-kapak" title="{{ s.name }} personel listesini aç">
+                {% if s.kapak %}
+                <img src="{{ s.kapak.url }}" alt="{{ s.name }}" loading="lazy">
+                {% else %}
+                <div class="kapak-yok">
+                    <i class="fa-solid fa-helmet-safety"></i>
+                    <span>Kapak fotoğrafı yok</span>
+                </div>
+                {% endif %}
+                <span class="kart-durum">
+                    {% if s.is_active %}
+                    <span class="badge badge-closed">Aktif</span>
+                    {% else %}
+                    <span class="badge badge-open">Pasif</span>
+                    {% endif %}
+                </span>
+            </a>
+
+            <div class="kart-govde">
+                <a href="{% url 'santiye_detay' s.pk %}" class="kart-baslik">{{ s.name }}</a>
+                <div class="kart-satir"><i class="fa-solid fa-location-dot"></i> {{ s.address|default:"Adres girilmemiş" }}</div>
+                <div class="kart-satir"><i class="fa-solid fa-user-tie"></i> {{ s.sefler_str }}</div>
+                <div class="kart-satir"><i class="fa-solid fa-users"></i> {{ s.personel_sayisi }} kişi çalışıyor</div>
+            </div>
+
+            <div class="kart-alt">
+                <a href="{% url 'santiye_detay' s.pk %}" class="btn-inspect">
+                    <i class="fa-solid fa-users"></i> Personel
+                </a>
+                <a href="{% url 'santiye_duzenle' s.pk %}" class="btn-inspect">
+                    <i class="fa-solid fa-pen"></i> Düzenle
+                </a>
+            </div>
         </div>
-        {% else %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="table-container glass-card">
         <div class="empty-state">
-            <div class="empty-icon"><i class="fa-solid fa-helmet-safety"></i></div>
+            {% include "parts/bos_santiye.svg" %}
             <h3>Henüz Şantiye Yok</h3>
             <p>İlk şantiyeyi oluşturup bir şantiye şefi atayın. Her şantiye kendi ayrı panelini görecektir.</p>
             <a href="{% url 'santiye_ekle' %}" class="btn-primary" style="margin-top: 1rem;">
                 <i class="fa-solid fa-plus"></i> İlk Şantiyeyi Oluştur
             </a>
         </div>
-        {% endif %}
     </div>
+    {% endif %}
 
 </div>
 
 <style>
+    /* Kapak fotoğraflı şantiye kartları */
+    .santiye-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; }
+    .santiye-kart { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .santiye-kart.pasif { opacity: 0.6; }
+
+    .kart-kapak { position: relative; display: block; height: 160px; background: var(--bg-subtle); overflow: hidden; }
+    .kart-kapak img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--gecis-yavas) var(--egri); }
+    .santiye-kart:hover .kart-kapak img { transform: scale(1.04); }   /* ölçülü: fotoğraf hafifçe yaklaşır */
+    .kapak-yok { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; color: var(--text-muted); font-size: 0.8rem; }
+    .kapak-yok i { font-size: 2rem; opacity: 0.4; }
+    .kart-durum { position: absolute; top: 0.75rem; right: 0.75rem; }
+
+    .kart-govde { padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.45rem; flex: 1; }
+    .kart-baslik { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); text-decoration: none; }
+    .kart-baslik:hover { color: var(--primary); }
+    .kart-satir { color: var(--text-secondary); font-size: 0.82rem; display: flex; align-items: center; gap: 0.45rem; }
+    .kart-satir i { width: 14px; color: var(--text-muted); }
+
+    .kart-alt { display: flex; gap: 0.5rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--border-color); }
+
     .ekip-container { display: flex; flex-direction: column; gap: 2rem; width: 100%; max-width: 1200px; margin: 0 auto; }
     .ekip-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
     .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
