@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Puantajım - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="puantaj-container">
+
+    <div class="dashboard-header-bar">
+        <div>
+            <h1 class="welcome-title">Puantajım</h1>
+            <p class="welcome-subtitle">Mesai ve mola saatlerinizi buradan kaydedin.
+                {% if santiye %}<span class="date-badge"><i class="fa-solid fa-helmet-safety"></i> {{ santiye.name }}</span>{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Canlı Durum Kartı -->
+    <div class="glass-card lift-card puantaj-live {% if aktif %}{% if acik_mola %}on-break{% else %}on-work{% endif %}{% endif %}">
+        {% if aktif %}
+            <div class="live-status">
+                <span class="live-dot"></span>
+                {% if acik_mola %}Molada{% else %}Çalışıyor{% endif %}
+            </div>
+            <div class="live-times">
+                <div class="lt-item"><span>İşe Başlama</span><strong>{{ aktif.giris|date:"H:i" }}</strong></div>
+                <div class="lt-item"><span>Çalışma</span><strong>{{ aktif.calisma_str }}</strong></div>
+                <div class="lt-item"><span>Mola</span><strong>{{ aktif.mola_str }}</strong></div>
+            </div>
+            <div class="live-actions">
+                {% if acik_mola %}
+                <form method="post" action="{% url 'puantaj_devam' %}">{% csrf_token %}
+                    <button class="btn-success"><i class="fa-solid fa-play"></i> Devam Et</button>
+                </form>
+                {% else %}
+                <form method="post" action="{% url 'puantaj_mola' %}">{% csrf_token %}
+                    <button class="btn-secondary"><i class="fa-solid fa-mug-hot"></i> Mola Ver</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'puantaj_paydos' %}" onsubmit="return confirm('Paydos edip günü kapatmak istiyor musunuz? Kayıt şef onayına gidecek.');">{% csrf_token %}
+                    <button class="btn-danger"><i class="fa-solid fa-right-from-bracket"></i> Paydos</button>
+                </form>
+            </div>
+        {% else %}
+            <div class="live-idle">
+                <i class="fa-solid fa-clock"></i>
+                <p>Şu anda aktif mesainiz yok.</p>
+                <form method="post" action="{% url 'puantaj_baslat' %}">{% csrf_token %}
+                    <button class="btn-primary btn-lg"><i class="fa-solid fa-play"></i> İşe Başla</button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Geçmiş -->
+    <div class="table-container glass-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0 1.5rem 1rem;">
+            <h3 style="font-size:1.1rem;">Geçmiş Kayıtlarım</h3>
+            <a href="{% url 'puantaj_export_csv' %}" class="btn-inspect"><i class="fa-solid fa-file-excel"></i> Excel</a>
+        </div>
+        {% if gecmis %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table" id="puantajTable">
+                <thead><tr><th>Tarih</th><th>Giriş</th><th>Çıkış</th><th>Çalışma</th><th>Mola</th><th>Durum</th></tr></thead>
+                <tbody>
+                    {% for p in gecmis %}
+                    <tr>
+                        <td data-label="Tarih">{{ p.giris|date:"d.m.Y" }}</td>
+                        <td data-label="Giriş">{{ p.giris|date:"H:i" }}</td>
+                        <td data-label="Çıkış">{% if p.cikis %}{{ p.cikis|date:"H:i" }}{% else %}-{% endif %}</td>
+                        <td data-label="Çalışma"><strong>{{ p.calisma_str }}</strong></td>
+                        <td data-label="Mola">{{ p.mola_str }}</td>
+                        <td data-label="Durum">
+                            {% if p.durum == 'PENDING' %}<span class="badge badge-master">Onay Bekliyor</span>
+                            {% elif p.durum == 'APPROVED' %}<span class="badge badge-closed">Onaylandı</span>
+                            {% elif p.durum == 'REJECTED' %}<span class="badge badge-open">Reddedildi</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-clock-rotate-left"></i></div><h3>Kayıt Yok</h3><p>Henüz tamamlanmış bir mesai kaydınız bulunmuyor.</p></div>
+        {% endif %}
+    </div>
+
+</div>
+
+<style>
+    .puantaj-container { display:flex; flex-direction:column; gap:2rem; width:100%; max-width:1000px; margin:0 auto; }
+    .welcome-title { font-size:2rem; font-weight:800; background:linear-gradient(135deg,#fff 0%,#cbd5e1 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .welcome-subtitle { color:var(--text-secondary); display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; }
+    .date-badge { background:var(--bg-subtle); padding:4px 10px; border-radius: var(--radius); border:1px solid var(--border-color); font-size:0.85rem; color:var(--text-primary); }
+    .puantaj-live { display:flex; flex-direction:column; gap:1.5rem; align-items:center; text-align:center; border-top:4px solid var(--text-muted); }
+    .puantaj-live.on-work { border-top-color: var(--status-closed); }
+    .puantaj-live.on-break { border-top-color: var(--status-master); }
+    .live-status { display:inline-flex; align-items:center; gap:0.6rem; font-size:1.4rem; font-weight:800; }
+    .live-dot { width:14px; height:14px; border-radius:50%; background: var(--status-closed); box-shadow:0 0 0 6px rgba(16,185,129,0.2); animation: pulse 1.6s infinite; }
+    .on-break .live-dot { background: var(--status-master); box-shadow:0 0 0 6px rgba(245,158,11,0.2); }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    .live-times { display:flex; gap:2.5rem; flex-wrap:wrap; justify-content:center; }
+    .lt-item { display:flex; flex-direction:column; gap:0.25rem; }
+    .lt-item span { font-size:0.8rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; }
+    .lt-item strong { font-size:1.8rem; font-family:'Outfit',sans-serif; }
+    .live-actions { display:flex; gap:1rem; flex-wrap:wrap; justify-content:center; }
+    .live-actions button { font-size:1rem; padding:0.85rem 1.75rem; }
+    .live-idle { display:flex; flex-direction:column; align-items:center; gap:1rem; padding:1.5rem; }
+    .live-idle i { font-size:2.5rem; color:var(--text-muted); }
+    .live-idle p { color:var(--text-secondary); }
+    .btn-lg { font-size:1.15rem !important; padding:1rem 2.5rem !important; }
+    .table-container { padding:1.5rem 0; }
+    .responsive-table-wrapper { overflow-x:auto; }
+    .dashboard-table { width:100%; border-collapse:collapse; text-align:left; }
+    .dashboard-table th { padding:0.9rem 1.5rem; color:var(--text-muted); font-size:0.8rem; text-transform:uppercase; font-weight:700; border-bottom:1px solid var(--border-color); }
+    .dashboard-table td { padding:1rem 1.5rem; border-bottom:1px solid var(--border-color); font-size:0.9rem; }
+    .btn-inspect { display:inline-flex; align-items:center; gap:0.4rem; padding:0.4rem 0.85rem; border-radius: var(--radius); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); color:#6ee7b7; text-decoration:none; font-size:0.8rem; font-weight:600; }
+    .empty-state { text-align:center; padding:3rem 2rem; }
+    .empty-icon { font-size:3rem; color:var(--text-muted); margin-bottom:1rem; }
+</style>
+{% endblock %}

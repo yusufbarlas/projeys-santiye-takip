@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Puantaj Onay - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+
+    <div class="dashboard-header-bar">
+        <div>
+            <h1 class="welcome-title">Puantaj Onay</h1>
+            <p class="welcome-subtitle">Ustaların mesai ve mola kayıtlarını inceleyin, onaylayın veya reddedin.
+                {% if pending_count %}<span class="cimer-pending-badge">({{ pending_count }} onay bekliyor)</span>{% endif %}
+            </p>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+            <a href="{% url 'puantaj_export_csv' %}" class="btn-secondary"><i class="fa-solid fa-file-excel"></i> Excel</a>
+            <a href="{% url 'puantaj_rapor' %}" target="_blank" class="btn-secondary"><i class="fa-solid fa-print"></i> PDF / Yazdır</a>
+        </div>
+    </div>
+
+    <!-- Durum Filtresi -->
+    <div class="filter-bar-container glass-card">
+        <span class="filter-label"><i class="fa-solid fa-sliders"></i> Durum:</span>
+        <div class="filter-btn-group">
+            <a href="?durum=PENDING" class="filter-btn {% if active_durum == 'PENDING' or not active_durum %}active{% endif %}">Onay Bekleyen</a>
+            <a href="?durum=APPROVED" class="filter-btn {% if active_durum == 'APPROVED' %}active{% endif %}">Onaylanan</a>
+            <a href="?durum=REJECTED" class="filter-btn {% if active_durum == 'REJECTED' %}active{% endif %}">Reddedilen</a>
+            <a href="{% url 'puantaj_onay' %}" class="filter-btn {% if active_durum == '' %}active{% endif %}">Tümü</a>
+        </div>
+    </div>
+
+    <div class="table-container glass-card">
+        {% if puantajlar %}
+        <div class="list-search-bar" style="margin:0 1.5rem 1rem;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="list-search-input" placeholder="Usta veya şantiye ara..." data-target="#onayTable" data-empty="#onayEmpty">
+        </div>
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table" id="onayTable">
+                <thead><tr><th>Usta</th><th>Şantiye</th><th>Tarih</th><th>Giriş</th><th>Çıkış</th><th>Çalışma</th><th>Mola</th><th>Durum</th><th style="text-align:right;">İşlem</th></tr></thead>
+                <tbody>
+                    {% for p in puantajlar %}
+                    <tr>
+                        <td data-label="Usta"><span class="title-text">{{ p.usta.get_full_name|default:p.usta.username }}</span></td>
+                        <td data-label="Şantiye">{{ p.santiye.name|default:"-" }}</td>
+                        <td data-label="Tarih">{{ p.giris|date:"d.m.Y" }}</td>
+                        <td data-label="Giriş">{{ p.giris|date:"H:i" }}</td>
+                        <td data-label="Çıkış">{% if p.cikis %}{{ p.cikis|date:"H:i" }}{% else %}-{% endif %}</td>
+                        <td data-label="Çalışma"><strong>{{ p.calisma_str }}</strong></td>
+                        <td data-label="Mola">{{ p.mola_str }}</td>
+                        <td data-label="Durum">
+                            {% if p.durum == 'PENDING' %}<span class="badge badge-master">Onay Bekliyor</span>
+                            {% elif p.durum == 'APPROVED' %}<span class="badge badge-closed">Onaylandı</span>
+                            {% elif p.durum == 'REJECTED' %}<span class="badge badge-open">Reddedildi</span>{% endif %}
+                        </td>
+                        <td data-label="İşlem" style="text-align:right;">
+                            {% if p.durum == 'PENDING' %}
+                            <div style="display:flex; gap:0.4rem; justify-content:flex-end;">
+                                <form method="post" action="{% url 'puantaj_onayla' p.pk %}">{% csrf_token %}
+                                    <button class="btn-inspect" style="background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.3); color:#6ee7b7;"><i class="fa-solid fa-check"></i> Onayla</button>
+                                </form>
+                                <form method="post" action="{% url 'puantaj_reddet' p.pk %}" onsubmit="var r=prompt('Red gerekçesi (opsiyonel):'); if(r===null){return false;} this.aciklama.value=r; return true;">{% csrf_token %}
+                                    <input type="hidden" name="aciklama">
+                                    <button class="btn-inspect" style="background:rgba(244,63,94,0.12); border-color:rgba(244,63,94,0.3); color:#fca5a5;"><i class="fa-solid fa-xmark"></i> Reddet</button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <span style="color:var(--text-muted); font-size:0.8rem;">{{ p.onaylayan.get_full_name|default:p.onaylayan.username|default:"-" }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="list-search-empty" id="onayEmpty" style="display:none;">Eşleşen kayıt bulunamadı.</div>
+        {% else %}
+        <div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-clipboard-check"></i></div><h3>Kayıt Yok</h3><p>Bu filtrede puantaj kaydı bulunmuyor.</p></div>
+        {% endif %}
+    </div>
+
+</div>
+
+<style>
+    .dashboard-container { display:flex; flex-direction:column; gap:1.5rem; width:100%; max-width:1200px; margin:0 auto; }
+    .dashboard-header-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+    .welcome-title { font-size:2rem; font-weight:800; background:linear-gradient(135deg,#fff 0%,#cbd5e1 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .welcome-subtitle { color:var(--text-secondary); }
+    .cimer-pending-badge { color:#fcd34d; font-weight:600; }
+    .filter-bar-container { padding:1rem 1.5rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+    .filter-label { font-size:0.85rem; color:var(--text-secondary); font-weight:600; }
+    .filter-btn-group { display:flex; gap:0.5rem; flex-wrap:wrap; }
+    .filter-btn { padding:0.45rem 1rem; border-radius: var(--radius); background:var(--bg-subtle); border:1px solid var(--border-color); color:var(--text-secondary); text-decoration:none; font-size:0.85rem; font-weight:500; }
+    .filter-btn.active { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .table-container { padding:1.5rem 0; }
+    .responsive-table-wrapper { overflow-x:auto; }
+    .dashboard-table { width:100%; border-collapse:collapse; text-align:left; }
+    .dashboard-table th { padding:0.9rem 1.5rem; color:var(--text-muted); font-size:0.78rem; text-transform:uppercase; font-weight:700; border-bottom:1px solid var(--border-color); }
+    .dashboard-table td { padding:0.9rem 1.5rem; border-bottom:1px solid var(--border-color); font-size:0.88rem; }
+    .title-text { font-weight:600; color: var(--text-primary); }
+    .btn-inspect { display:inline-flex; align-items:center; gap:0.35rem; padding:0.4rem 0.8rem; border-radius: var(--radius); border:1px solid; font-size:0.8rem; font-weight:600; cursor:pointer; }
+    .empty-state { text-align:center; padding:3rem 2rem; }
+    .empty-icon { font-size:3rem; color:var(--text-muted); margin-bottom:1rem; }
+</style>
+{% endblock %}

@@ -1,0 +1,678 @@
+from django.db import models
+from django.contrib.auth.models import User
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from django.utils import timezone
+
+
+def _sure_str(dakika):
+    """Dakikayı 'Xs Ydk' biçimine çevirir."""
+    dakika = max(int(dakika), 0)
+    s, dk = divmod(dakika, 60)
+    if s and dk:
+        return f"{s}s {dk}dk"
+    if s:
+        return f"{s}s"
+    return f"{dk}dk"
+
+
+class Santiye(models.Model):
+    name = models.CharField(max_length=200, unique=True, verbose_name="Şantiye Adı")
+    address = models.CharField(max_length=300, blank=True, null=True, verbose_name="Adres / Konum")
+    # Bir şantiyenin birden fazla şefi olabilir; bir şef birden fazla şantiyenin şefi olabilir.
+    sefler = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name='sef_santiyeler',
+        verbose_name="Şantiye Şefleri",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="Aktif")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def sefler_str(self):
+        adlar = [s.get_full_name() or s.username for s in self.sefler.all()]
+        return ", ".join(adlar) if adlar else "Atanmadı"
+
+    class Meta:
+        verbose_name = "Şantiye"
+        verbose_name_plural = "Şantiyeler"
+        ordering = ['name']
+
+
+class SantiyeRolu(models.Model):
+    name = models.CharField(max_length=100, unique=True, verbose_name="Rol Adı")
+    description = models.TextField(blank=True, null=True, verbose_name="Açıklama")
+    
+    # Yetki Parametreleri (Boolean Alanlar)
+    can_view_all_defects = models.BooleanField(default=False, verbose_name="Tüm Kusurları Görebilir")
+    can_create_defect = models.BooleanField(default=False, verbose_name="Kusur Kaydı Oluşturabilir")
+    can_upload_initial_image = models.BooleanField(default=False, verbose_name="İlk Kusur Fotoğrafı Yükleyebilir")
+    can_upload_completed_image = models.BooleanField(default=False, verbose_name="Tamamlanma Fotoğrafı Yükleyebilir")
+    can_approve_defect_to_waiting = models.BooleanField(default=False, verbose_name="İş Onaylayıp Şantiye Şefine Gönderebilir")
+    can_close_defect = models.BooleanField(default=False, verbose_name="Kusuru Onaylayıp Kapatabilir")
+    can_reject_defect = models.BooleanField(default=False, verbose_name="Kusuru Reddedebilir/Revizyon İsteyebilir")
+    can_manage_team = models.BooleanField(default=False, verbose_name="Ekip ve Rol Yönetimi Yapabilir")
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name = "Şantiye Rolü"
+        verbose_name_plural = "Şantiye Rolleri"
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='userprofile')
+    role = models.ForeignKey(SantiyeRolu, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Şantiye Rolü", related_name="profiles")
+    parent_manager = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='subordinates', verbose_name="Bağlı Olduğu Kısım Şefi")
+    telefon = models.CharField(max_length=30, blank=True, default='', verbose_name="Telefon")
+    # Birincil şantiye: yeni kayıt/puantaj oluşturulurken varsayılan olarak kullanılır.
+    santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='uyeler', verbose_name="Birincil Şantiye")
+    # Bir kişi birden fazla şantiyede çalışabilir; ikinci hesap açmaya gerek yok.
+    santiyeler = models.ManyToManyField('Santiye', blank=True, related_name='calisanlar', verbose_name="Çalıştığı Şantiyeler")
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username} ({self.role.name if self.role else 'Tanımsız'})"
+
+    @property
+    def santiye_ids(self):
+        """Kişinin bağlı olduğu tüm şantiye id'leri: şeflik + çoklu atama + birincil."""
+        ids = set(self.santiyeler.values_list('id', flat=True))
+        ids.update(self.user.sef_santiyeler.values_list('id', flat=True))
+        if self.santiye_id:
+            ids.add(self.santiye_id)
+        return ids
+
+    def diger_santiyeler(self, santiye):
+        """Verilen şantiye dışında çalıştığı şantiyeler (detay ekranında rozet için)."""
+        ids = self.santiye_ids - {santiye.id if hasattr(santiye, 'id') else santiye}
+        return list(Santiye.objects.filter(id__in=ids))
+
+    def has_perm(self, perm_name):
+        if not self.role:
+            return False
+        return getattr(self.role, perm_name, False)
+
+    @property
+    def can_view_all_defects(self):
+        return self.has_perm('can_view_all_defects')
+
+    @property
+    def can_create_defect(self):
+        return self.has_perm('can_create_defect')
+
+    @property
+    def can_upload_initial_image(self):
+        return self.has_perm('can_upload_initial_image')
+
+    @property
+    def can_upload_completed_image(self):
+        return self.has_perm('can_upload_completed_image')
+
+    @property
+    def can_approve_defect_to_waiting(self):
+        return self.has_perm('can_approve_defect_to_waiting')
+
+    @property
+    def can_close_defect(self):
+        return self.has_perm('can_close_defect')
+
+    @property
+    def can_reject_defect(self):
+        return self.has_perm('can_reject_defect')
+
+    @property
+    def can_manage_team(self):
+        return self.has_perm('can_manage_team')
+
+
+class Kusur(models.Model):
+    STATUS_CHOICES = [
+        ('OPEN', 'Açık'),
+        ('MASTER_CONTROL', 'Kısım Şefi Kontrolünde'),
+        ('AWAITING_APPROVAL', 'Şantiye Şefi Onayında'),
+        ('CLOSED', 'Kapatıldı'),
+    ]
+
+    santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='kusurlar', verbose_name="Şantiye")
+    title = models.CharField(max_length=200, verbose_name="Başlık")
+    description = models.TextField(verbose_name="Açıklama")
+    ada = models.CharField(max_length=100, verbose_name="Ada")
+    blok = models.CharField(max_length=100, verbose_name="Blok")
+    daire_mahal = models.CharField(max_length=100, verbose_name="Daire / Mahal")
+
+    @property
+    def location(self):
+        dm = self.daire_mahal
+        if dm.isdigit():
+            dm_str = f"Daire {dm}"
+        else:
+            dm_str = dm
+        return f"{self.ada} - {self.blok} Blok - {dm_str}"
+
+    @property
+    def kapak_url(self):
+        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel, yoksa initial_image). Yoksa ''."""
+        ilk = self.ilk_gorseller.first()
+        if ilk:
+            return ilk.image.url
+        if self.initial_image:
+            return self.initial_image.url
+        return ''
+
+    status = models.CharField(
+        max_length=30, 
+        choices=STATUS_CHOICES, 
+        default='OPEN', 
+        verbose_name="Durum"
+    )
+    
+    created_by = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='created_kusurlar', 
+        verbose_name="Şantiye Şefi"
+    )
+    
+    assigned_to = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='assigned_kusurlar', 
+        verbose_name="Taşeron Usta"
+    )
+    
+    approved_by = models.ForeignKey(
+        User, 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        related_name='approved_kusurlar', 
+        verbose_name="Onaylayan Yetkili"
+    )
+    
+    initial_image = models.ImageField(
+        upload_to='kusurlar/baslangic/',
+        blank=True,
+        null=True,
+        verbose_name="Kusur Fotoğrafı"
+    )
+    
+    completed_image = models.ImageField(
+        upload_to='kusurlar/tamamlanan/', 
+        blank=True, 
+        null=True, 
+        verbose_name="Tamamlanma Fotoğrafı"
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme Tarihi")
+
+    def __str__(self):
+        return f"{self.title} - {self.location} ({self.get_status_display()})"
+
+    class Meta:
+        verbose_name = "Kusur"
+        verbose_name_plural = "Kusurlar"
+        ordering = ['-created_at']
+
+
+class KusurOnarimGorseli(models.Model):
+    defect = models.ForeignKey(
+        Kusur,
+        on_delete=models.CASCADE,
+        related_name='onarim_gorselleri',
+        verbose_name="Kusur"
+    )
+    image = models.ImageField(upload_to='kusurlar/tamamlanan/', verbose_name="Onarım Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    def __str__(self):
+        return f"Onarım Görseli #{self.id} ({self.defect.title})"
+
+    class Meta:
+        verbose_name = "Kusur Onarım Görseli"
+        verbose_name_plural = "Kusur Onarım Görselleri"
+        ordering = ['created_at']
+
+
+class KusurKontrolGorseli(models.Model):
+    defect = models.ForeignKey(
+        Kusur,
+        on_delete=models.CASCADE,
+        related_name='kontrol_gorselleri',
+        verbose_name="Kusur"
+    )
+    image = models.ImageField(upload_to='kusurlar/kontrol/', verbose_name="Kontrol Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    def __str__(self):
+        return f"Kontrol Görseli #{self.id} ({self.defect.title})"
+
+    class Meta:
+        verbose_name = "Kusur Kontrol Görseli"
+        verbose_name_plural = "Kusur Kontrol Görselleri"
+        ordering = ['created_at']
+
+
+class KusurIlkGorseli(models.Model):
+    defect = models.ForeignKey(
+        Kusur,
+        on_delete=models.CASCADE,
+        related_name='ilk_gorseller',
+        verbose_name="Kusur"
+    )
+    image = models.ImageField(upload_to='kusurlar/baslangic/', verbose_name="Kusur Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    def __str__(self):
+        return f"Kusur İlk Görseli #{self.id} ({self.defect.title})"
+
+    class Meta:
+        verbose_name = "Kusur İlk Görseli"
+        verbose_name_plural = "Kusur İlk Görselleri"
+        ordering = ['created_at']
+
+
+class KusurGecmisi(models.Model):
+    defect = models.ForeignKey(
+        Kusur, 
+        on_delete=models.CASCADE, 
+        related_name='history', 
+        verbose_name="Kusur"
+    )
+    
+    old_status = models.CharField(
+        max_length=30, 
+        choices=Kusur.STATUS_CHOICES, 
+        verbose_name="Eski Durum"
+    )
+    
+    new_status = models.CharField(
+        max_length=30, 
+        choices=Kusur.STATUS_CHOICES, 
+        verbose_name="Yeni Durum"
+    )
+    
+    changed_by = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        verbose_name="Değiştiren Kişi"
+    )
+    
+    rejection_reason = models.TextField(
+        blank=True, 
+        null=True, 
+        verbose_name="Reddedilme Gerekçesi"
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="İşlem Tarihi")
+
+    def __str__(self):
+        return f"{self.defect.title}: {self.old_status} -> {self.new_status} ({self.changed_by.username})"
+
+    class Meta:
+        verbose_name = "Kusur Geçmişi"
+        verbose_name_plural = "Kusur Geçmişleri"
+        ordering = ['-created_at']
+
+
+# UserProfile oluşturulmasını otomatikleştiren sinyaller
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    if created:
+        UserProfile.objects.get_or_create(user=instance)
+
+@receiver(post_save, sender=User)
+def save_user_profile(sender, instance, **kwargs):
+    if hasattr(instance, 'userprofile'):
+        instance.userprofile.save()
+    else:
+        UserProfile.objects.create(user=instance)
+
+
+class CimerSikayet(models.Model):
+    CIMER_STATUS_CHOICES = [
+        ('OPEN', 'Açık'),
+        ('IN_PROGRESS', 'Usta İşleminde'),
+        ('CONTROL', 'Şef Kontrolünde'),
+        ('CLOSED', 'Çözüldü/Kapatıldı'),
+    ]
+
+    santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='cimer_sikayetleri', verbose_name="Şantiye")
+    baslik = models.CharField(max_length=200, verbose_name="CİMER Başvuru No / Konu")
+    sikayet_no = models.CharField(max_length=100, blank=True, null=True, verbose_name="CİMER Şikayet No")
+    hak_sahibi = models.CharField(max_length=200, blank=True, null=True, verbose_name="Hak Sahibi (Adı Soyadı)")
+    telefon = models.CharField(max_length=50, blank=True, null=True, verbose_name="Telefon")
+    detay = models.TextField(verbose_name="Şikayet Metni")
+    ada = models.CharField(max_length=100, verbose_name="Ada")
+    blok = models.CharField(max_length=100, verbose_name="Blok")
+    daire_mahal = models.CharField(max_length=100, verbose_name="Daire / Mahal")
+    
+    atanan_usta = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='assigned_cimer_sikayetleri',
+        verbose_name="Taşeron Usta"
+    )
+    bildiren_sef = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='created_cimer_sikayetleri',
+        verbose_name="Bildiren Şef"
+    )
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_cimer_sikayetleri',
+        verbose_name="Onaylayan Yetkili"
+    )
+    durum = models.CharField(
+        max_length=30,
+        choices=CIMER_STATUS_CHOICES,
+        default='OPEN',
+        verbose_name="Durum"
+    )
+    resmi_sure_sonu = models.DateField(verbose_name="Resmi Cevaplama/Aksiyon Süresi")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Kayıt Tarihi")
+
+    @property
+    def location(self):
+        dm = self.daire_mahal
+        if dm.isdigit():
+            dm_str = f"Daire {dm}"
+        else:
+            dm_str = dm
+        return f"{self.ada} - {self.blok} Blok - {dm_str}"
+
+    @property
+    def kapak_url(self):
+        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel). Yoksa ''."""
+        ilk = self.ilk_gorseller.first()
+        return ilk.image.url if ilk else ''
+
+    def __str__(self):
+        return f"{self.baslik} ({self.get_durum_display()})"
+
+    class Meta:
+        verbose_name = "CİMER Şikayeti"
+        verbose_name_plural = "CİMER Şikayetleri"
+        ordering = ['-created_at']
+
+
+class CimerSikayetIlkGorseli(models.Model):
+    defect = models.ForeignKey(
+        CimerSikayet,
+        on_delete=models.CASCADE,
+        related_name='ilk_gorseller',
+        verbose_name="CİMER Şikayeti"
+    )
+    image = models.ImageField(upload_to='cimer/baslangic/', verbose_name="CİMER Şikayet Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    class Meta:
+        verbose_name = "CİMER Şikayeti İlk Görseli"
+        verbose_name_plural = "CİMER Şikayeti İlk Görselleri"
+        ordering = ['created_at']
+
+
+class CimerSikayetOnarimGorseli(models.Model):
+    defect = models.ForeignKey(
+        CimerSikayet,
+        on_delete=models.CASCADE,
+        related_name='onarim_gorselleri',
+        verbose_name="CİMER Şikayeti"
+    )
+    image = models.ImageField(upload_to='cimer/tamamlanan/', verbose_name="Onarım Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    class Meta:
+        verbose_name = "CİMER Şikayeti Onarım Görseli"
+        verbose_name_plural = "CİMER Şikayeti Onarım Görselleri"
+        ordering = ['created_at']
+
+
+class CimerSikayetKontrolGorseli(models.Model):
+    defect = models.ForeignKey(
+        CimerSikayet,
+        on_delete=models.CASCADE,
+        related_name='kontrol_gorselleri',
+        verbose_name="CİMER Şikayeti"
+    )
+    image = models.ImageField(upload_to='cimer/kontrol/', verbose_name="Kontrol Fotoğrafı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    class Meta:
+        verbose_name = "CİMER Şikayeti Kontrol Görseli"
+        verbose_name_plural = "CİMER Şikayeti Kontrol Görselleri"
+        ordering = ['created_at']
+
+
+class CimerSikayetGecmisi(models.Model):
+    defect = models.ForeignKey(
+        CimerSikayet,
+        on_delete=models.CASCADE,
+        related_name='history',
+        verbose_name="CİMER Şikayeti"
+    )
+    old_status = models.CharField(max_length=30, choices=CimerSikayet.CIMER_STATUS_CHOICES, verbose_name="Eski Durum")
+    new_status = models.CharField(max_length=30, choices=CimerSikayet.CIMER_STATUS_CHOICES, verbose_name="Yeni Durum")
+    changed_by = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="Değiştiren Kullanıcı")
+    rejection_reason = models.TextField(blank=True, null=True, verbose_name="Açıklama / İşlem Gerekçesi")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="İşlem Tarihi")
+
+    def __str__(self):
+        return f"{self.defect.baslik}: {self.old_status} -> {self.new_status} ({self.changed_by.username})"
+
+    class Meta:
+        verbose_name = "CİMER Şikayet Geçmişi"
+        verbose_name_plural = "CİMER Şikayet Geçmişleri"
+        ordering = ['-created_at']
+
+
+# ===================== PUANTAJ (MESAİ / MOLA TAKİBİ) =====================
+
+class Puantaj(models.Model):
+    DURUM_CHOICES = [
+        ('ACTIVE', 'Devam Ediyor'),
+        ('PENDING', 'Onay Bekliyor'),
+        ('APPROVED', 'Onaylandı'),
+        ('REJECTED', 'Reddedildi'),
+    ]
+
+    usta = models.ForeignKey(User, on_delete=models.CASCADE, related_name='puantajlar', verbose_name="Usta")
+    santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='puantajlar', verbose_name="Şantiye")
+    giris = models.DateTimeField(verbose_name="İşe Başlama")
+    cikis = models.DateTimeField(null=True, blank=True, verbose_name="Paydos")
+    durum = models.CharField(max_length=20, choices=DURUM_CHOICES, default='ACTIVE', verbose_name="Durum")
+    onaylayan = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='onayladigi_puantajlar', verbose_name="Onaylayan")
+    aciklama = models.CharField(max_length=300, blank=True, null=True, verbose_name="Açıklama / Gerekçe")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def acik_mola(self):
+        return self.molalar.filter(bitis__isnull=True).first()
+
+    @property
+    def toplam_mola_dakika(self):
+        toplam = 0
+        for m in self.molalar.all():
+            bitis = m.bitis or timezone.now()
+            toplam += (bitis - m.baslangic).total_seconds()
+        return int(toplam / 60)
+
+    @property
+    def toplam_calisma_dakika(self):
+        bitis = self.cikis or timezone.now()
+        brut = (bitis - self.giris).total_seconds() / 60
+        return max(int(brut) - self.toplam_mola_dakika, 0)
+
+    @property
+    def calisma_str(self):
+        return _sure_str(self.toplam_calisma_dakika)
+
+    @property
+    def mola_str(self):
+        return _sure_str(self.toplam_mola_dakika)
+
+    def __str__(self):
+        return f"{self.usta.username} - {self.giris:%d.%m.%Y} ({self.get_durum_display()})"
+
+    class Meta:
+        verbose_name = "Puantaj Kaydı"
+        verbose_name_plural = "Puantaj Kayıtları"
+        ordering = ['-giris']
+
+
+class Mola(models.Model):
+    puantaj = models.ForeignKey(Puantaj, on_delete=models.CASCADE, related_name='molalar', verbose_name="Puantaj")
+    baslangic = models.DateTimeField(verbose_name="Mola Başlangıcı")
+    bitis = models.DateTimeField(null=True, blank=True, verbose_name="Mola Bitişi")
+
+    @property
+    def dakika(self):
+        bitis = self.bitis or timezone.now()
+        return int((bitis - self.baslangic).total_seconds() / 60)
+
+    class Meta:
+        verbose_name = "Mola"
+        verbose_name_plural = "Molalar"
+        ordering = ['baslangic']
+
+
+# ===================== BİLDİRİM (UYGULAMA İÇİ 🔔) =====================
+
+class Bildirim(models.Model):
+    TUR_CHOICES = [
+        ('KUSUR', 'Kusur / Sorun'),
+        ('GOREV', 'Görev'),
+        ('CIMER', 'CİMER Şikayeti'),
+        ('PUANTAJ', 'Puantaj'),
+        ('GENEL', 'Genel'),
+    ]
+
+    # İkon eşlemesi (FontAwesome) ve renk — arayüzde bildirim türüne göre gösterim
+    ICON_MAP = {
+        'KUSUR': 'fa-triangle-exclamation',
+        'GOREV': 'fa-list-check',
+        'CIMER': 'fa-circle-exclamation',
+        'PUANTAJ': 'fa-user-clock',
+        'GENEL': 'fa-bell',
+    }
+
+    alici = models.ForeignKey(User, on_delete=models.CASCADE, related_name='bildirimler', verbose_name="Alıcı")
+    mesaj = models.CharField(max_length=300, verbose_name="Mesaj")
+    url = models.CharField(max_length=300, blank=True, default='', verbose_name="Bağlantı")
+    tur = models.CharField(max_length=20, choices=TUR_CHOICES, default='GENEL', verbose_name="Tür")
+    okundu = models.BooleanField(default=False, verbose_name="Okundu")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Tarih")
+
+    @property
+    def icon(self):
+        return self.ICON_MAP.get(self.tur, 'fa-bell')
+
+    def __str__(self):
+        return f"{self.alici.username}: {self.mesaj[:40]}"
+
+    class Meta:
+        verbose_name = "Bildirim"
+        verbose_name_plural = "Bildirimler"
+        ordering = ['-created_at']
+
+
+def bildirim_gonder(alici, mesaj, url='', tur='GENEL'):
+    """Tek bir kullanıcıya bildirim oluşturur. alici None ise sessizce atlar."""
+    if alici is None:
+        return None
+    return Bildirim.objects.create(alici=alici, mesaj=mesaj, url=url or '', tur=tur)
+
+
+def bildirim_gonder_coklu(aliciler, mesaj, url='', tur='GENEL'):
+    """Birden çok kullanıcıya (yinelenenleri eleyerek) aynı bildirimi gönderir."""
+    gorulen = set()
+    for alici in aliciler:
+        if alici is None or alici.id in gorulen:
+            continue
+        gorulen.add(alici.id)
+        Bildirim.objects.create(alici=alici, mesaj=mesaj, url=url or '', tur=tur)
+
+
+# ===================== ŞANTİYE ATAMA SÜRESİ =====================
+
+class AtamaSuresi(models.Model):
+    """Bir kişinin bir şantiyedeki görevinin bitiş tarihi (isteğe bağlı).
+
+    Süre dolduğunda kişi OTOMATİK çıkarılmaz — yönetici onayına düşer.
+    Kaydın olmaması 'süresiz atama' demektir.
+    """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='atama_sureleri', verbose_name="Personel")
+    santiye = models.ForeignKey('Santiye', on_delete=models.CASCADE, related_name='atama_sureleri', verbose_name="Şantiye")
+    bitis_tarihi = models.DateField(verbose_name="Görev Bitiş Tarihi")
+    # Süre dolduğunda yöneticiye yalnızca bir kez bildirim gitsin
+    bildirildi = models.BooleanField(default=False, verbose_name="Yöneticiye Bildirildi")
+    olusturan = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='verdigi_atama_sureleri', verbose_name="Atamayı Yapan")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def doldu(self):
+        return self.bitis_tarihi < timezone.localdate()
+
+    @property
+    def kalan_gun(self):
+        return (self.bitis_tarihi - timezone.localdate()).days
+
+    def __str__(self):
+        return f"{self.user.username} → {self.santiye.name} (bitiş: {self.bitis_tarihi:%d.%m.%Y})"
+
+    class Meta:
+        verbose_name = "Şantiye Atama Süresi"
+        verbose_name_plural = "Şantiye Atama Süreleri"
+        unique_together = ('user', 'santiye')
+        ordering = ['bitis_tarihi']
+
+
+# ===================== AYRILAN PERSONEL (İŞTEN ÇIKIŞ ARŞİVİ) =====================
+
+class AyrilanPersonel(models.Model):
+    """İşten ayrılan kişinin kaydı. Hesap devre dışı bırakılır (giriş yapamaz),
+    geçmiş kusur/puantaj kayıtları korunur, kişi burada arşivlenir."""
+
+    NEDEN_CHOICES = [
+        ('ISTIFA', 'İstifa Etti'),
+        ('CIKARILDI', 'İşten Çıkarıldı'),
+        ('SOZLESME', 'Sözleşmesi Bitti'),
+        ('DIGER', 'Diğer'),
+    ]
+
+    # Hesap silinirse bile arşiv kaydı ayakta kalsın diye bilgiler metin olarak kopyalanır.
+    user = models.OneToOneField(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='ayrilma_kaydi', verbose_name="Hesap")
+    ad_soyad = models.CharField(max_length=200, verbose_name="Ad Soyad")
+    kullanici_adi = models.CharField(max_length=150, verbose_name="Kullanıcı Adı")
+    telefon = models.CharField(max_length=30, blank=True, default='', verbose_name="Telefon")
+    email = models.EmailField(blank=True, default='', verbose_name="E-posta")
+    rol_adi = models.CharField(max_length=100, blank=True, default='', verbose_name="Rolü")
+    santiyeler_str = models.CharField(max_length=400, blank=True, default='', verbose_name="Çalıştığı Şantiyeler")
+
+    neden = models.CharField(max_length=20, choices=NEDEN_CHOICES, default='ISTIFA', verbose_name="Ayrılma Nedeni")
+    aciklama = models.TextField(blank=True, default='', verbose_name="Açıklama")
+    ise_giris = models.DateTimeField(null=True, blank=True, verbose_name="İşe Giriş Tarihi")
+    ayrilma_tarihi = models.DateTimeField(default=timezone.now, verbose_name="Ayrılma Tarihi")
+    islemi_yapan = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='ayirdigi_personeller', verbose_name="İşlemi Yapan")
+
+    @property
+    def geri_alinabilir(self):
+        """Hesap hâlâ duruyorsa işe iade edilebilir."""
+        return self.user_id is not None
+
+    def __str__(self):
+        return f"{self.ad_soyad} ({self.get_neden_display()} - {self.ayrilma_tarihi:%d.%m.%Y})"
+
+    class Meta:
+        verbose_name = "Ayrılan Personel"
+        verbose_name_plural = "Ayrılan Personeller"
+        ordering = ['-ayrilma_tarihi']

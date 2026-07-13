@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Rol Düzenle{% else %}Yeni Rol Oluştur{% endif %} - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    
+    <!-- Başlık ve Geri Dönüş Çubuğu -->
+    <div class="form-header-bar">
+        <a href="{% url 'rol_listesi' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Rol Listesine Dön
+        </a>
+        <h1 class="page-title">
+            {% if form.instance.pk %}Rol Yetkilerini Düzenle{% else %}Yeni Şantiye Rolü Oluştur{% endif %}
+        </h1>
+    </div>
+
+    <!-- Rol Ekleme/Düzenleme Kartı -->
+    <div class="glass-card form-card">
+        <form method="post" class="defect-form">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen formdaki hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Rol Adı -->
+            <div class="form-group">
+                <label for="{{ form.name.id_for_label }}">
+                    <i class="fa-solid fa-signature"></i> Rol Adı <span class="required">*</span>
+                </label>
+                {{ form.name }}
+                <small class="form-help">Rolün adını tanımlayınız (Örn: TOKİ Denetçisi, Elektrik Taşeronu).</small>
+            </div>
+
+            <!-- Rol Açıklaması -->
+            <div class="form-group">
+                <label for="{{ form.description.id_for_label }}">
+                    <i class="fa-solid fa-align-left"></i> Açıklama / Notlar
+                </label>
+                {{ form.description }}
+                <small class="form-help">Bu role sahip kişilerin şantiyedeki sorumluluklarını kısaca açıklayın.</small>
+            </div>
+
+            <!-- Yetkilendirmeler (Boolean Alanlar) -->
+            <div class="permissions-section">
+                <h3><i class="fa-solid fa-shield-halved"></i> Rolün Yetki Parametreleri</h3>
+                <p class="section-desc">Bu rolü taşıyan personellerin sistemde hangi işlemleri yapabileceğini işaretleyin.</p>
+
+                <div class="permissions-checkbox-grid">
+                    <!-- Tüm Kusurları Görebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_view_all_defects }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_view_all_defects.id_for_label }}">Tüm Kusurları Görebilir</label>
+                            <span>Eğer seçilmezse, kullanıcı sadece doğrudan kendisine atanan kusur kayıtlarını görebilir.</span>
+                        </div>
+                    </div>
+
+                    <!-- Kusur Bildirebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_create_defect }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_create_defect.id_for_label }}">Kusur Kaydı Oluşturabilir</label>
+                            <span>Şantiye şefleri için açık olmalıdır; yeni eksik imalat bildirme yetkisi sağlar.</span>
+                        </div>
+                    </div>
+
+                    <!-- İlk Fotoğraf Yükleyebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_upload_initial_image }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_upload_initial_image.id_for_label }}">İlk Fotoğraf Yükleyebilir</label>
+                            <span>Kusuru ilk kez sisteme kaydederken arızalı durumun resmini ekleme yetkisi sağlar.</span>
+                        </div>
+                    </div>
+
+                    <!-- Tamamlanma Fotoğrafı Yükleyebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_upload_completed_image }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_upload_completed_image.id_for_label }}">Tamamlanma Fotoğrafı Yükleyebilir</label>
+                            <span>Taşeron ustalar için açık olmalıdır; iş bittiğinde kanıt görseli yükleme yetkisidir.</span>
+                        </div>
+                    </div>
+
+                    <!-- Şef Onayı Gönderebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_approve_defect_to_waiting }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_approve_defect_to_waiting.id_for_label }}">İş Onaylayıp Şantiye Şefine Gönderebilir</label>
+                            <span>Ustanın düzelttiği işi şefin kontrol edip Şantiye Şefi onayına sunabilmesini sağlar.</span>
+                        </div>
+                    </div>
+
+                    <!-- Kusur Kapatabilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_close_defect }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_close_defect.id_for_label }}">Kusuru Kapatabilir</label>
+                            <span>TOKİ/UBM Yetkilileri için açık olmalıdır; düzeltilen kusur kaydını nihai olarak kapatır.</span>
+                        </div>
+                    </div>
+
+                    <!-- Kusur Reddedebilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_reject_defect }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_reject_defect.id_for_label }}">Kusuru Reddedebilir/Geri Gönderebilir</label>
+                            <span>Gerekçe belirterek işi ustaya veya şefe revizyon talebiyle geri gönderme yetkisidir.</span>
+                        </div>
+                    </div>
+
+                    <!-- Ekip Yönetimi Yapabilir -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_manage_team }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_manage_team.id_for_label }}">Ekip ve Rol Yönetebilir</label>
+                            <span>Kullanıcı ekleme/silme, rolleri atama ve yetkilendirmeleri yapma tam yetkisi sağlar.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Butonlar -->
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fa-solid fa-shield-check"></i> {% if form.instance.pk %}Yetkilendirmeyi Kaydet{% else %}Rolü Oluştur{% endif %}
+                </button>
+                <a href="{% url 'rol_listesi' %}" class="btn-secondary">
+                    İptal Et
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<!-- Rol Formuna Özel Ek CSS -->
+<style>
+    .form-container {
+        width: 100%;
+        max-width: 850px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-header-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .btn-back:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+
+    .page-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .form-card {
+        padding: 2.5rem;
+    }
+
+    .defect-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .required {
+        color: var(--status-open);
+        font-weight: 700;
+        margin-left: 2px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    /* Yetkiler Izgara Düzeni (Checkbox Grid) */
+    .permissions-section {
+        margin-top: 1.5rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    .permissions-section h3 {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.35rem;
+    }
+
+    .section-desc {
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        margin-bottom: 1.25rem;
+    }
+
+    .permissions-checkbox-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 1rem;
+    }
+
+    @media (max-width: 768px) {
+        .permissions-checkbox-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .perm-checkbox-item {
+        padding: 1rem 1.2rem;
+        border-radius: var(--radius);
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        background: var(--bg-subtle);
+        transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .perm-checkbox-item:hover {
+        border-color: rgba(255, 255, 255, 0.12);
+        background: var(--bg-subtle);
+    }
+
+    .checkbox-wrapper {
+        padding-top: 2px;
+    }
+
+    .checkbox-wrapper input[type="checkbox"] {
+        cursor: pointer;
+        width: 18px;
+        height: 18px;
+        accent-color: var(--primary);
+    }
+
+    .checkbox-label-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+    .checkbox-label-info label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        cursor: pointer;
+    }
+
+    .checkbox-label-info span {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        line-height: 1.4;
+    }
+
+    .form-errors-box {
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+        padding: 1rem;
+        border-radius: var(--radius);
+        color: #fb7185;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-errors-box h4 {
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .form-errors-box ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+        font-size: 0.85rem;
+    }
+</style>
+{% endblock %}

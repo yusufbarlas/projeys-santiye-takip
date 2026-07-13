@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}Rol ve Yetki Yönetimi - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="rol-container">
+    
+    <!-- Üst Başlık Barı -->
+    <div class="rol-header-bar">
+        <div>
+            <h1 class="page-title">Rol ve Yetki Yönetimi</h1>
+            <p class="page-subtitle">Şantiyedeki dinamik yetkilendirme düzeylerini ve rol izinlerini yönetin.</p>
+        </div>
+        <a href="{% url 'rol_ekle' %}" class="btn-primary">
+            <i class="fa-solid fa-circle-plus"></i> Yeni Rol Oluştur
+        </a>
+    </div>
+
+    <!-- Rol Listesi Tablosu -->
+    <div class="table-container glass-card">
+        {% if roller %}
+        <div class="responsive-table-wrapper">
+            <table class="rol-table">
+                <thead>
+                    <tr>
+                        <th style="width: 20%;">Rol Adı</th>
+                        <th style="width: 25%;">Açıklama</th>
+                        <th style="width: 45%;">Sahip Olduğu Yetkiler</th>
+                        <th style="width: 10%; text-align: right;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rol in roller %}
+                    <tr>
+                        <td>
+                            <span class="rol-name-cell"><i class="fa-solid fa-users-gear"></i> {{ rol.name }}</span>
+                        </td>
+                        <td>
+                            <span class="rol-desc-cell">{{ rol.description|default:"Açıklama belirtilmemiş." }}</span>
+                        </td>
+                        <td>
+                            <div class="permission-badges-list">
+                                {% if rol.can_view_all_defects %}
+                                    <span class="perm-badge"><i class="fa-solid fa-eye"></i> Tüm Kusurları Görebilir</span>
+                                {% endif %}
+                                {% if rol.can_create_defect %}
+                                    <span class="perm-badge"><i class="fa-solid fa-circle-plus"></i> Kusur Kaydedebilir</span>
+                                {% endif %}
+                                {% if rol.can_upload_initial_image %}
+                                    <span class="perm-badge"><i class="fa-solid fa-camera"></i> Kusur Resmi Yükleyebilir</span>
+                                {% endif %}
+                                {% if rol.can_upload_completed_image %}
+                                    <span class="perm-badge"><i class="fa-solid fa-image-portrait"></i> Tamamlanma Resmi Yükleyebilir</span>
+                                {% endif %}
+                                {% if rol.can_approve_defect_to_waiting %}
+                                    <span class="perm-badge"><i class="fa-solid fa-thumbs-up"></i> İş Onaylayıp Şantiye Şefine Gönderebilir</span>
+                                {% endif %}
+                                {% if rol.can_close_defect %}
+                                    <span class="perm-badge"><i class="fa-solid fa-circle-check"></i> Kusur Kapatabilir</span>
+                                {% endif %}
+                                {% if rol.can_reject_defect %}
+                                    <span class="perm-badge"><i class="fa-solid fa-circle-xmark"></i> Revizyon/Red Yapabilir</span>
+                                {% endif %}
+                                {% if rol.can_manage_team %}
+                                    <span class="perm-badge perm-admin"><i class="fa-solid fa-user-shield"></i> Ekip/Rol Yönetebilir</span>
+                                {% endif %}
+                                
+                                {% if not rol.can_view_all_defects and not rol.can_create_defect and not rol.can_upload_initial_image and not rol.can_upload_completed_image and not rol.can_approve_defect_to_waiting and not rol.can_close_defect and not rol.can_reject_defect and not rol.can_manage_team %}
+                                    <span class="perm-badge perm-none">Hiçbir yetkisi yok</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td style="text-align: right;">
+                            <a href="{% url 'rol_duzenle' rol.pk %}" class="btn-inspect" title="Rol Yetkilerini Düzenle">
+                                <i class="fa-solid fa-sliders"></i> Yetkilendir
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-users-slash"></i></div>
+            <h3>Rol Bulunamadı</h3>
+            <p>Sistemde henüz tanımlanmış bir rol bulunmuyor.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Rol Yönetimine Özel Ek CSS -->
+<style>
+    .rol-container {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .rol-header-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .page-title {
+        font-size: 2rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.2rem;
+    }
+
+    .page-subtitle {
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+    }
+
+    /* Tablo Tasarımları */
+    .rol-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .rol-table th {
+        padding: 1rem 1.5rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .rol-table td {
+        padding: 1.2rem 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 0.9rem;
+        vertical-align: middle;
+    }
+
+    .rol-table tbody tr:hover {
+        background-color: var(--bg-subtle);
+    }
+
+    .rol-name-cell {
+        font-weight: 600;
+        color: var(--text-primary);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .rol-desc-cell {
+        color: var(--text-secondary);
+        line-height: 1.4;
+    }
+
+    /* Yetki Rozet Listesi */
+    .permission-badges-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .perm-badge {
+        padding: 0.3rem 0.6rem;
+        border-radius: 6px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        font-size: 0.75rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+
+    .perm-badge i {
+        font-size: 0.7rem;
+    }
+
+    .perm-admin {
+        background: var(--primary-soft);
+        border-color: var(--primary-border);
+        color: #c7d2fe;
+    }
+
+    .perm-none {
+        background: rgba(244, 63, 94, 0.05);
+        border-color: rgba(244, 63, 94, 0.15);
+        color: #fca5a5;
+    }
+</style>
+{% endblock %}

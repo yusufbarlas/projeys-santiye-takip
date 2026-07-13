@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+
+{% block title %}{{ santiye.name }} - Personel - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="sd-container">
+
+    <!-- Başlık -->
+    <div class="sd-header">
+        <div>
+            <a href="{% url 'santiye_listesi' %}" class="sd-back">
+                <i class="fa-solid fa-arrow-left"></i> Şantiye Yönetimi
+            </a>
+            <h1 class="page-title"><i class="fa-solid fa-helmet-safety"></i> {{ santiye.name }}</h1>
+            <p class="page-subtitle">
+                <i class="fa-solid fa-location-dot"></i> {{ santiye.address|default:"Adres girilmemiş" }}
+                {% if not santiye.is_active %}<span class="badge badge-open" style="margin-left:.5rem;">Pasif</span>{% endif %}
+            </p>
+        </div>
+        <div class="sd-header-actions">
+            <a href="{% url 'santiye_duzenle' santiye.pk %}" class="btn-inspect">
+                <i class="fa-solid fa-pen"></i> Şantiyeyi Düzenle
+            </a>
+            <a href="{% url 'ekip_ekle' %}" class="btn-primary">
+                <i class="fa-solid fa-user-plus"></i> Yeni Personel Aç
+            </a>
+        </div>
+    </div>
+
+    <!-- Özet -->
+    <div class="sd-stats">
+        <div class="sd-stat glass-card">
+            <div class="sd-stat-icon"><i class="fa-solid fa-users"></i></div>
+            <div><div class="sd-stat-num">{{ toplam_kisi }}</div><div class="sd-stat-label">Toplam Personel</div></div>
+        </div>
+        <div class="sd-stat glass-card">
+            <div class="sd-stat-icon" style="color:#4ade80;"><i class="fa-solid fa-user-clock"></i></div>
+            <div><div class="sd-stat-num">{{ mesaideki_sayi }}</div><div class="sd-stat-label">Şu An Mesaide</div></div>
+        </div>
+    </div>
+
+    <!-- Rol başlıklarına göre personel -->
+    {% for grup in gruplar %}
+        {% if grup.kisiler %}
+        <div class="glass-card sd-group">
+            <div class="sd-group-head">
+                <h2><i class="fa-solid {{ grup.ikon }}"></i> {{ grup.baslik }}</h2>
+                <span class="sd-count">{{ grup.kisiler|length }} kişi</span>
+            </div>
+            <div class="responsive-table-wrapper">
+                <table class="dashboard-table">
+                    <thead>
+                        <tr>
+                            <th>Ad Soyad</th>
+                            <th>Telefon</th>
+                            <th>E-posta</th>
+                            <th>Bağlı Kısım Şefi</th>
+                            <th>Durum</th>
+                            <th style="text-align:right;">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for k in grup.kisiler %}
+                        <tr>
+                            <td>
+                                <span class="title-text">{{ k.ad }}</span>
+                                <div class="sd-sub">@{{ k.user.username }} · {{ k.rol }}</div>
+                                {% if k.diger_santiyeler %}
+                                <div class="sd-multi" title="Bu kişi birden fazla şantiyede çalışıyor">
+                                    <i class="fa-solid fa-code-branch"></i>
+                                    Ayrıca:
+                                    {% for d in k.diger_santiyeler %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if k.telefon %}
+                                    <a href="tel:{{ k.telefon }}" class="sd-tel"><i class="fa-solid fa-phone"></i> {{ k.telefon }}</a>
+                                {% else %}
+                                    <span class="sd-empty">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if k.email %}<span class="sd-sub">{{ k.email }}</span>{% else %}<span class="sd-empty">—</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if k.kisim_sefi %}<span class="sd-sub">{{ k.kisim_sefi }}</span>{% else %}<span class="sd-empty">—</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if k.mesaide %}<span class="badge badge-closed">Mesaide</span>{% endif %}
+                                {% if k.birincil %}<span class="badge badge-primary-site" title="Yeni kayıtları bu şantiyeye açılır">Birincil</span>{% endif %}
+                                {% if k.sure %}
+                                    {% if k.sure.doldu %}
+                                    <a href="{% url 'atama_sureleri' %}" class="badge badge-expired" title="Görev süresi doldu — onayınız bekleniyor">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> Süre doldu ({{ k.sure.bitis_tarihi|date:"d.m.Y" }})
+                                    </a>
+                                    {% else %}
+                                    <span class="badge badge-timed" title="Süreli görev">
+                                        <i class="fa-regular fa-clock"></i> Bitiş: {{ k.sure.bitis_tarihi|date:"d.m.Y" }}
+                                    </span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td style="text-align:right; white-space:nowrap;">
+                                <form method="post" action="{% url 'santiye_personel_cikar' santiye.pk %}" style="display:inline;"
+                                      onsubmit="return confirm('{{ k.ad|escapejs }} bu şantiyeden çıkarılsın mı?\n\nHesabı SİLİNMEZ, diğer şantiyelerinde çalışmaya devam eder.');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="user_id" value="{{ k.user.pk }}">
+                                    <button type="submit" class="btn-remove" title="Bu şantiyeden çıkar">
+                                        <i class="fa-solid fa-user-minus"></i> Çıkar
+                                    </button>
+                                </form>
+                                <a href="{% url 'personel_ayril' k.user.pk %}" class="btn-quit" title="İşten ayrıldı olarak kaydet (hesabı kapatılır)">
+                                    <i class="fa-solid fa-user-slash"></i> İşten Ayrıldı
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+
+    {% if toplam_kisi == 0 %}
+    <div class="glass-card empty-state">
+        <div class="empty-icon"><i class="fa-solid fa-users-slash"></i></div>
+        <h3>Bu şantiyede henüz personel yok</h3>
+        <p>Aşağıdaki listeden mevcut bir personeli tek tuşla atayabilir ya da yeni personel açabilirsiniz.</p>
+    </div>
+    {% endif %}
+
+    <!-- Tek tuşla atama -->
+    <div class="glass-card sd-group">
+        <div class="sd-group-head">
+            <h2><i class="fa-solid fa-user-plus"></i> Mevcut Personeli Bu Şantiyeye Ata</h2>
+            <span class="sd-count">{{ adaylar|length }} kişi</span>
+        </div>
+        <p class="sd-note">
+            <i class="fa-solid fa-circle-info"></i>
+            Kişi başka bir şantiyede çalışıyor olsa bile buradan <strong>ek olarak</strong> atanabilir —
+            <strong>yeni hesap açmayın.</strong> Eski şantiyesinden kopmaz, iki şantiyede birden çalışır.
+            <br>
+            <i class="fa-regular fa-clock"></i>
+            <strong>Görev bitişi</strong> girerseniz atama süreli olur. Süre dolunca kişi otomatik çıkarılmaz —
+            size bildirim gelir, <strong>onayınızla</strong> kaldırılır ya da uzatılır.
+        </p>
+
+        {% if adaylar %}
+        <div class="sd-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="aday-ara" class="sd-search" placeholder="İsim, rol veya şantiye ara...">
+        </div>
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table" id="aday-tablo">
+                <thead>
+                    <tr>
+                        <th>Ad Soyad</th>
+                        <th>Rol</th>
+                        <th>Telefon</th>
+                        <th>Şu An Çalıştığı Şantiye(ler)</th>
+                        <th>Görev Bitişi (opsiyonel)</th>
+                        <th style="text-align:right;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in adaylar %}
+                    <tr>
+                        <td><span class="title-text">{{ a.ad }}</span><div class="sd-sub">@{{ a.user.username }}</div></td>
+                        <td><span class="sd-sub">{{ a.rol }}</span></td>
+                        <td>{% if a.telefon %}<span class="sd-sub">{{ a.telefon }}</span>{% else %}<span class="sd-empty">—</span>{% endif %}</td>
+                        <td>
+                            {% if a.mevcut_santiyeler %}
+                                {% for d in a.mevcut_santiyeler %}
+                                    <span class="badge badge-site">{{ d.name }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span class="sd-empty">Hiçbir şantiyeye bağlı değil</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <input type="date" name="bitis_tarihi" form="ata-{{ a.user.pk }}" class="sd-date"
+                                   title="Boş bırakırsanız süresiz atanır">
+                        </td>
+                        <td style="text-align:right;">
+                            <form method="post" action="{% url 'santiye_personel_ata' santiye.pk %}" id="ata-{{ a.user.pk }}" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="user_id" value="{{ a.user.pk }}">
+                                <button type="submit" class="btn-assign" title="{{ santiye.name }} şantiyesine ata">
+                                    <i class="fa-solid fa-plus"></i> Ata
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:2rem;">
+            <p>Atanabilecek başka personel yok. Tüm aktif personel zaten bu şantiyede.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+// Aday listesinde canlı arama
+(function () {
+    const kutu = document.getElementById('aday-ara');
+    if (!kutu) return;
+    const satirlar = document.querySelectorAll('#aday-tablo tbody tr');
+    kutu.addEventListener('input', function () {
+        const q = this.value.toLocaleLowerCase('tr');
+        satirlar.forEach(function (tr) {
+            tr.style.display = tr.innerText.toLocaleLowerCase('tr').includes(q) ? '' : 'none';
+        });
+    });
+})();
+</script>
+
+<style>
+    .sd-container { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 1200px; margin: 0 auto; }
+    .sd-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
+    .sd-header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .sd-back { color: var(--text-muted); text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem; }
+    .sd-back:hover { color: var(--primary); }
+    .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
+    .page-subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+
+    .sd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    .sd-stat { display: flex; align-items: center; gap: 1rem; padding: 1.2rem 1.5rem; }
+    .sd-stat-icon { font-size: 1.8rem; color: var(--primary); }
+    .sd-stat-num { font-size: 1.6rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
+    .sd-stat-label { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.25rem; }
+
+    .sd-group { padding: 1.25rem 0 0.5rem; }
+    .sd-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0 1.5rem 0.75rem; flex-wrap: wrap; gap: 0.5rem; }
+    .sd-group-head h2 { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.5rem; }
+    .sd-count { color: var(--text-muted); font-size: 0.8rem; }
+    .sd-note { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; padding: 0 1.5rem 1rem; }
+
+    .responsive-table-wrapper { overflow-x: auto; }
+    .dashboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .dashboard-table th { padding: 0.85rem 1.5rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-color); }
+    .dashboard-table td { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; vertical-align: top; }
+    .dashboard-table tbody tr:hover { background-color: var(--bg-subtle); }
+    .title-text { font-weight: 600; color: var(--text-primary); }
+    .sd-sub { color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.2rem; }
+    .sd-empty { color: var(--text-muted); font-size: 0.85rem; }
+    .sd-tel { color: #93c5fd; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .sd-tel:hover { text-decoration: underline; }
+    .sd-multi { margin-top: 0.35rem; font-size: 0.75rem; color: #fbbf24; display: inline-flex; align-items: center; gap: 0.35rem; }
+
+    .badge-site { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 6px; background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); font-size: 0.75rem; font-weight: 600; margin: 0 0.2rem 0.2rem 0; }
+    .badge-primary-site { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 6px; background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.3); color: #fbbf24; font-size: 0.75rem; font-weight: 600; margin-left: 0.25rem; }
+    .badge-timed { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 6px; background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.28); color: #cbd5e1; font-size: 0.72rem; font-weight: 600; margin-top: 0.25rem; white-space: nowrap; }
+    .badge-expired { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 6px; background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #f87171; font-size: 0.72rem; font-weight: 700; margin-top: 0.25rem; white-space: nowrap; text-decoration: none; }
+    .badge-expired:hover { background: #ef4444; color: #fff; }
+    .sd-date { padding: 0.4rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.8rem; color-scheme: dark; }
+    .sd-date:focus { outline: none; border-color: var(--primary); }
+
+    .sd-search-wrap { position: relative; padding: 0 1.5rem 1rem; }
+    .sd-search-wrap i { position: absolute; left: 2.25rem; top: 0.7rem; color: var(--text-muted); font-size: 0.85rem; }
+    .sd-search { width: 100%; padding: 0.6rem 0.9rem 0.6rem 2.2rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.9rem; }
+    .sd-search:focus { outline: none; border-color: var(--primary); }
+
+    .btn-inspect { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .btn-inspect:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-assign { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #4ade80; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: all 0.2s; }
+    .btn-assign:hover { background: #22c55e; color: #fff; }
+    .btn-remove { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); color: #f87171; cursor: pointer; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .btn-remove:hover { background: #ef4444; color: #fff; }
+    .btn-quit { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(148,163,184,0.08); border: 1px solid rgba(148,163,184,0.25); color: #cbd5e1; text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; margin-left: 0.35rem; }
+    .btn-quit:hover { background: #64748b; color: #fff; }
+
+    .empty-state { text-align: center; padding: 3rem 2rem; display: flex; flex-direction: column; align-items: center; }
+    .empty-icon { font-size: 2.5rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .empty-state h3 { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; }
+    .empty-state p { color: var(--text-secondary); max-width: 480px; font-size: 0.9rem; line-height: 1.5; }
+
+    @media (max-width: 768px) {
+        .sd-header { align-items: flex-start; }
+        .dashboard-table th, .dashboard-table td { padding: 0.75rem 1rem; }
+    }
+</style>
+{% endblock %}

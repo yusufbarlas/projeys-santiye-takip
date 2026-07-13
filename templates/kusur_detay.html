@@ -1,0 +1,820 @@
+{% extends "base.html" %}
+
+{% block title %}{{ kusur.title }} - Detay - Şantiye Takip{% endblock %}
+
+{% block extra_head %}
+<!-- Fancybox CSS CDN -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.css" />
+{% endblock %}
+
+{% block content %}
+<div class="detail-container">
+    
+    <!-- Geri Dön ve Başlık Barı -->
+    <div class="detail-header-bar">
+        <a href="{% url 'dashboard' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Panele Dön
+        </a>
+        <div class="header-main-info">
+            <h1 class="defect-detail-title">{{ kusur.title }}</h1>
+            <div class="header-meta">
+                <span class="location-badge"><i class="fa-solid fa-location-dot"></i> {{ kusur.location }}</span>
+                {% if kusur.status == 'OPEN' %}
+                    <span class="badge badge-open">Açık</span>
+                {% elif kusur.status == 'MASTER_CONTROL' %}
+                    <span class="badge badge-master">Kısım Şefi Kontrolünde</span>
+                {% elif kusur.status == 'AWAITING_APPROVAL' %}
+                    <span class="badge badge-awaiting">Şantiye Şefi Onayında</span>
+                {% elif kusur.status == 'CLOSED' %}
+                    <span class="badge badge-closed">Kapatıldı</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- İki Sütunlu Yerleşim (Sol: Detaylar ve Resimler, Sağ: İşlem Paneli) -->
+    <div class="detail-grid">
+        
+        <!-- Sol Blok (Görsel Karşılaştırma ve Açıklama) -->
+        <div class="left-column">
+            
+            <!-- Açıklama Kartı -->
+            <div class="glass-card info-card">
+                <h3><i class="fa-solid fa-file-invoice"></i> Kusur Detayları</h3>
+                <p class="defect-desc">{{ kusur.description }}</p>
+                <div class="info-row-grid">
+                    <div class="info-row-item">
+                        <span class="label">Atanan Taşeron:</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}</span>
+                    </div>
+                    <div class="info-row-item">
+                        <span class="label">Bildiren Şef:</span>
+                        <span class="value"><i class="fa-solid fa-user-tie"></i> {{ kusur.created_by.get_full_name|default:kusur.created_by.username }}</span>
+                    </div>
+                    <div class="info-row-item">
+                        <span class="label">Kayıt Tarihi:</span>
+                        <span class="value"><i class="fa-regular fa-calendar-days"></i> {{ kusur.created_at|date:"d F Y H:i" }}</span>
+                    </div>
+                    {% if kusur.approved_by %}
+                    <div class="info-row-item">
+                        <span class="label">Onaylayan Yetkili:</span>
+                        <span class="value"><i class="fa-solid fa-circle-check" style="color: var(--status-closed);"></i> {{ kusur.approved_by.get_full_name|default:kusur.approved_by.username }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Görseller Karşılaştırma Alanı (Önce / Sonra) -->
+            <div class="images-comparison">
+                <!-- Başlangıç Resmi (Sol) -->
+                <div class="image-box glass-card">
+                    <div class="image-title label-open">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Kusur (İlk Hali)
+                    </div>
+                    <div class="image-gallery-wrapper">
+                        {% if kusur.ilk_gorseller.exists %}
+                            <div class="image-thumbnails-grid">
+                                {% for gorsel in kusur.ilk_gorseller.all %}
+                                    <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Kusur Görseli (İlk Hali)" class="thumbnail-wrapper">
+                                        <img src="{{ gorsel.image.url }}" alt="Kusur Görseli">
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% elif kusur.initial_image %}
+                            <a href="{{ kusur.initial_image.url }}" data-fancybox="kusur-galeri" data-caption="Kusur Görseli (İlk Hali)" class="image-wrapper" style="width: 100%;">
+                                <img src="{{ kusur.initial_image.url }}" alt="Kusur Görseli">
+                            </a>
+                        {% else %}
+                            <div class="no-image-placeholder" style="width: 100%;">
+                                <i class="fa-solid fa-image-portrait"></i>
+                                <p>Başlangıç fotoğrafı bulunmuyor.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Bitiş Resmi (Orta) -->
+                <div class="image-box glass-card">
+                    <div class="image-title label-closed">
+                        <i class="fa-solid fa-circle-check"></i> Onarım (Son Hali)
+                    </div>
+                    <div class="image-gallery-wrapper">
+                        {% if kusur.onarim_gorselleri.exists %}
+                            <div class="image-thumbnails-grid">
+                                {% for gorsel in kusur.onarim_gorselleri.all %}
+                                    <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
+                                        <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% elif kusur.completed_image %}
+                            <a href="{{ kusur.completed_image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="image-wrapper" style="width: 100%;">
+                                <img src="{{ kusur.completed_image.url }}" alt="Onarım Görseli">
+                            </a>
+                        {% else %}
+                            <div class="no-image-placeholder" style="width: 100%;">
+                                <i class="fa-solid fa-image-portrait"></i>
+                                <p>Taşeron usta henüz tamamlama fotoğrafı yüklemedi.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Kontrol Resimleri (Sağ) -->
+                {% if kusur.status == 'AWAITING_APPROVAL' or kusur.status == 'CLOSED' or kusur.kontrol_gorselleri.exists %}
+                <div class="image-box glass-card">
+                    <div class="image-title label-awaiting">
+                        <i class="fa-solid fa-microscope"></i> Mühendis Kontrolü (İnceleme)
+                    </div>
+                    <div class="image-gallery-wrapper">
+                        {% if kusur.kontrol_gorselleri.exists %}
+                            <div class="image-thumbnails-grid">
+                                {% for gorsel in kusur.kontrol_gorselleri.all %}
+                                    <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Kontrol Görseli (Mühendis İncelemesi)" class="thumbnail-wrapper">
+                                        <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="no-image-placeholder" style="width: 100%;">
+                                <i class="fa-solid fa-image-portrait"></i>
+                                <p>Kontrol fotoğrafı bulunmuyor.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+        </div>
+
+        <!-- Sağ Blok (Durum Aksiyon Butonları) -->
+        <div class="right-column">
+            
+            <div class="glass-card action-card">
+                <h3><i class="fa-solid fa-gears"></i> Süreç Yönetim Paneli</h3>
+                <div class="current-state-box">
+                    <span class="label">Kusurun Mevcut Aşaması:</span>
+                    <span class="status-indicator-text status-{{ kusur.status }}">
+                        {{ kusur.get_status_display }}
+                    </span>
+                </div>
+
+                <div class="actions-wrapper">
+                    
+                    <!-- 1. AÇIK (OPEN) DURUMU: USTA İŞİ TAMAMLAR -->
+                    {% if kusur.status == 'OPEN' %}
+                        {% if user.userprofile.can_upload_completed_image and kusur.assigned_to == user %}
+                            <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="complete">
+                                
+                                <div class="form-group">
+                                    <label for="id_completed_image"><i class="fa-solid fa-camera"></i> Tamamlanma Fotoğrafı Seçiniz:</label>
+                                    {{ tamamla_form.completed_image }}
+                                    <small class="form-help" style="margin-top: 5px;">Kusuru giderdiğinize dair yaptığınız imalatın fotoğrafını yüklemeniz zorunludur.</small>
+                                </div>
+                                
+                                <button type="submit" class="btn-success w-100">
+                                    <i class="fa-solid fa-check"></i> İşi Tamamlandı Olarak İşaretle
+                                </button>
+                            </form>
+                        {% else %}
+                            <div class="empty-action-msg">
+                                <i class="fa-solid fa-lock"></i>
+                                <p>Kusur şu anda <strong>Açık</strong> durumundadır. Taşeron ustanın onarım fotoğrafı yüklemesi bekleniyor.</p>
+                            </div>
+                        {% endif %}
+
+                    <!-- 2. KISIM ŞEFİ KONTROLÜNDE (MASTER_CONTROL) DURUMU -->
+                    {% elif kusur.status == 'MASTER_CONTROL' %}
+                        {% if user.userprofile.role.name == 'Şantiye Şefi' or user.is_superuser or user.is_staff or user.userprofile.role.name == 'Kısım Şefi' and kusur.assigned_to.userprofile.parent_manager == user %}
+                            <div class="decision-buttons">
+                                
+                                <!-- ŞANTİYE ŞEFİ / ADMİN: DOĞRUDAN KAPATMA BUTONU (Neon Yeşil) -->
+                                {% if user.userprofile.role.name == 'Şantiye Şefi' or user.is_superuser or user.is_staff %}
+                                    <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" class="action-form">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="direct_close">
+                                        <button type="submit" class="btn-direct-close w-100">
+                                            <i class="fa-solid fa-bolt" style="margin-right: 0.5rem; animation: pulse 1.5s infinite;"></i> Doğrudan Onayla ve Kapat (Bypass)
+                                        </button>
+                                    </form>
+                                    {% if user.userprofile.role.name == 'Kısım Şefi' and kusur.assigned_to.userprofile.parent_manager == user %}
+                                        <div class="divider"><span>VEYA KISIM ŞEFİ AKSİYONU</span></div>
+                                    {% endif %}
+                                {% endif %}
+
+                                <!-- KISIM ŞEFİ AKSİYONLARI (Kendi ustası ise) -->
+                                {% if user.userprofile.role.name == 'Kısım Şefi' and kusur.assigned_to.userprofile.parent_manager == user %}
+                                    <!-- Onayla Formu (Çoklu Kontrol Fotoğraf Seçimli) -->
+                                    <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="approve">
+                                        <div class="form-group" style="margin-bottom: 1rem;">
+                                            <label for="id_kontrol_gorseli"><i class="fa-solid fa-camera"></i> Kontrol Fotoğrafları Seçiniz:</label>
+                                            {{ kontrol_form.kontrol_gorseli }}
+                                            <small class="form-help" style="margin-top: 5px; display: block;">Şantiye şefi onayına göndermeden önce sahada yaptığınız kontrolün fotoğraflarını yüklemeniz zorunludur.</small>
+                                        </div>
+                                        <button type="submit" class="btn-success w-100" style="padding: 1rem;">
+                                            <i class="fa-solid fa-thumbs-up"></i> Fotoğrafları Yükle ve Şantiye Şefine Gönder
+                                        </button>
+                                    </form>
+                                    
+                                    <div class="divider"><span>VEYA REDDET</span></div>
+                                    
+                                    <!-- Reddet Formu -->
+                                    <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" class="action-form">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="reject">
+                                        <div class="form-group">
+                                            <label for="id_rejection_reason"><i class="fa-solid fa-circle-xmark" style="color: var(--status-open);"></i> Revizyon Gerekçesi:</label>
+                                            {{ red_form.rejection_reason }}
+                                        </div>
+                                        <button type="submit" class="btn-danger w-100">
+                                            <i class="fa-solid fa-arrow-rotate-left"></i> İşin Düzeltilmesini İste (Reddet)
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        {% else %}
+                            <div class="empty-action-msg">
+                                <i class="fa-solid fa-lock"></i>
+                                <p>Kusur şu anda <strong>Kısım Şefi Kontrolünde</strong> aşamasındadır. Kısım şefinin kontrolü ve onayı bekleniyor.</p>
+                            </div>
+                        {% endif %}
+
+                    <!-- 3. ŞANTİYE ŞEFİ ONAYINDA (AWAITING_APPROVAL) DURUMU -->
+                    {% elif kusur.status == 'AWAITING_APPROVAL' %}
+                        {% if user.userprofile.can_close_defect or user.userprofile.role.name == 'Şantiye Şefi' %}
+                            <div class="decision-buttons">
+                                <!-- Onayla/Kapat Formu -->
+                                <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" class="inline-form w-100">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="approve">
+                                    <button type="submit" class="btn-success w-100" style="padding: 1.1rem; font-size: 1.05rem;">
+                                        <i class="fa-solid fa-check-double"></i> Kusuru Onayla ve Kapat (Kabul Et)
+                                    </button>
+                                </form>
+                                
+                                <div class="divider"><span>VEYA REVİZYON TALEP ET</span></div>
+                                
+                                <!-- Reddet Formu -->
+                                <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" class="action-form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reject">
+                                    <div class="form-group">
+                                        <label for="id_rejection_reason"><i class="fa-solid fa-triangle-exclamation" style="color: var(--status-master);"></i> Ret Gerekçesi:</label>
+                                        {{ red_form.rejection_reason }}
+                                    </div>
+                                    <button type="submit" class="btn-danger w-100">
+                                        <i class="fa-solid fa-circle-xmark"></i> Reddet ve İşin Düzeltilmesini İste
+                                    </button>
+                                </form>
+                            </div>
+                        {% else %}
+                            <div class="empty-action-msg">
+                                <i class="fa-solid fa-lock"></i>
+                                <p>Kusur şu anda <strong>Şantiye Şefi Onayında</strong> aşamasındadır. Şantiye şefinin nihai kararı bekleniyor.</p>
+                            </div>
+                        {% endif %}
+
+                    <!-- 4. KAPATILDI (CLOSED) DURUMU -->
+                    {% elif kusur.status == 'CLOSED' %}
+                        <div class="empty-action-msg">
+                            <i class="fa-solid fa-circle-check" style="color: var(--status-closed);"></i>
+                            <p>Bu kusur başarıyla giderilmiş ve <strong>Kapatılmıştır</strong>.</p>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Süreç Zaman Çizelgesi / Timeline (Alt Bölüm) -->
+    <div class="glass-card timeline-card">
+        <h3><i class="fa-solid fa-timeline"></i> Kusur Süreç Zaman Çizelgesi (Log)</h3>
+        
+        {% if gecmis %}
+        <div class="timeline">
+            {% for log in gecmis %}
+            <div class="timeline-item">
+                <div class="timeline-node {% if log.new_status == 'CLOSED' %}node-closed{% elif log.new_status == 'OPEN' and log.old_status != 'OPEN' %}node-open{% elif log.new_status == 'MASTER_CONTROL' %}node-master{% else %}node-awaiting{% endif %}"></div>
+                <div class="timeline-content">
+                    <div class="timeline-meta">
+                        <span class="timeline-user"><i class="fa-solid fa-user-circle"></i> {{ log.changed_by.get_full_name|default:log.changed_by.username }} ({{ log.changed_by.userprofile.role.name|default:"Rol Tanımsız" }})</span>
+                        <span class="timeline-date"><i class="fa-solid fa-clock"></i> {{ log.created_at|date:"d F Y H:i" }}</span>
+                    </div>
+                    
+                    <div class="status-transition">
+                        {% if log.old_status == 'OPEN' and log.new_status == 'OPEN' %}
+                            <span class="status-tag status-OPEN">Kayıt Oluşturuldu: Açık</span>
+                        {% else %}
+                            <span class="status-tag status-{{ log.old_status }}">{{ log.get_old_status_display }}</span>
+                            <span class="arrow-sep"><i class="fa-solid fa-arrow-right-long"></i></span>
+                            <span class="status-tag status-{{ log.new_status }}">{{ log.get_new_status_display }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if log.rejection_reason %}
+                    <div class="rejection-reason-box">
+                        <i class="fa-solid fa-comment-dots"></i> <strong>Açıklama / İşlem Gerekçesi:</strong> {{ log.rejection_reason }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-secondary" style="margin-top: 1rem;">Bu kusur kaydına ait herhangi bir işlem kaydı bulunmuyor.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Detay Sayfasına Özel CSS -->
+<style>
+    .detail-container {
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+    }
+
+    .detail-header-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .header-main-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .defect-detail-title {
+        font-size: 2.2rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .header-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .location-badge {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        padding: 0.4rem 0.8rem;
+        border-radius: 9999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    /* İki Sütunlu Grid */
+    .detail-grid {
+        display: grid;
+        grid-template-columns: 1.7fr 1.3fr;
+        gap: 1.5rem;
+    }
+
+    @media (max-width: 992px) {
+        .detail-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .left-column {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .defect-desc {
+        font-size: 1.05rem;
+        line-height: 1.6;
+        color: var(--text-primary);
+        margin: 1rem 0 1.5rem 0;
+        white-space: pre-line;
+    }
+
+    .info-row-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .info-row-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+    .info-row-item .label {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+    }
+
+    .info-row-item .value {
+        font-size: 0.9rem;
+        color: var(--text-primary);
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    /* Görsel Karşılaştırma Panelleri */
+    .images-comparison {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .label-awaiting { color: #f59e0b; }
+
+    .image-box {
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .image-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .label-open { color: var(--status-open); }
+    .label-closed { color: var(--status-closed); }
+
+    .image-wrapper {
+        border-radius: var(--radius);
+        overflow: hidden;
+        aspect-ratio: 4/3;
+        background: rgba(0,0,0,0.2);
+        border: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .image-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s;
+    }
+
+    .image-wrapper img:hover {
+        transform: scale(1.05);
+    }
+
+    .no-image-placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 2rem;
+        color: var(--text-muted);
+        gap: 0.75rem;
+    }
+
+    .no-image-placeholder i {
+        font-size: 2.5rem;
+    }
+
+    .no-image-placeholder p {
+        font-size: 0.8rem;
+        max-width: 180px;
+        line-height: 1.4;
+    }
+
+    /* Süreç Yönetim Paneli */
+    .right-column .action-card {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .current-state-box {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        padding: 1rem;
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    .current-state-box .label {
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .status-indicator-text {
+        font-size: 1.25rem;
+        font-weight: 800;
+    }
+
+    .status-OPEN { color: var(--status-open); }
+    .status-MASTER_CONTROL { color: var(--status-master); }
+    .status-AWAITING_APPROVAL { color: var(--status-awaiting); }
+    .status-CLOSED { color: var(--status-closed); }
+
+    .actions-wrapper {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .w-100 {
+        width: 100%;
+    }
+
+    .empty-action-msg {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .empty-action-msg i {
+        font-size: 2.5rem;
+    }
+
+    .empty-action-msg p {
+        font-size: 0.85rem;
+        line-height: 1.5;
+    }
+
+    .decision-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .divider {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .divider::before, .divider::after {
+        content: '';
+        flex: 1;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .divider span {
+        padding: 0 10px;
+    }
+
+    /* Zaman Çizelgesi (Timeline) */
+    .timeline-card {
+        padding: 2.5rem;
+    }
+
+    .timeline {
+        position: relative;
+        padding-left: 2rem;
+        margin-top: 1.5rem;
+    }
+
+    .timeline::before {
+        content: '';
+        position: absolute;
+        top: 8px;
+        left: 6px;
+        bottom: 8px;
+        width: 2px;
+        background: var(--border-color);
+    }
+
+    .timeline-item {
+        position: relative;
+        padding-bottom: 2rem;
+    }
+
+    .timeline-item:last-child {
+        padding-bottom: 0;
+    }
+
+    .timeline-node {
+        position: absolute;
+        top: 8px;
+        left: -29px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background-color: var(--bg-main);
+        border: 3px solid var(--border-color);
+        z-index: 10;
+        transition: transform 0.2s;
+    }
+
+    .timeline-item:hover .timeline-node {
+        transform: scale(1.3);
+    }
+
+    .node-open { border-color: var(--status-open); }
+    .node-master { border-color: var(--status-master); }
+    .node-awaiting { border-color: var(--status-awaiting); }
+    .node-closed { border-color: var(--status-closed); }
+
+    .timeline-content {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        padding: 1.1rem 1.4rem;
+        border-radius: var(--radius);
+    }
+
+    .timeline-meta {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .timeline-user {
+        font-size: 0.85rem;
+        color: var(--text-primary);
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .timeline-date {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .status-transition {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.25rem;
+        flex-wrap: wrap;
+    }
+
+    .status-tag {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 4px;
+        text-transform: uppercase;
+    }
+
+    .arrow-sep {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .rejection-reason-box {
+        background: rgba(244, 63, 94, 0.08);
+        border-left: 3px solid var(--status-open);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 8px 8px 0;
+        font-size: 0.85rem;
+        color: #fda4af;
+        margin-top: 0.75rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .rejection-reason-box i {
+        margin-top: 3px;
+    }
+
+    /* Çoklu Görsel ve Galeri Tasarımı */
+    .image-gallery-wrapper {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 180px;
+    }
+
+    .image-thumbnails-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+        gap: 0.75rem;
+        width: 100%;
+    }
+
+    .thumbnail-wrapper {
+        border-radius: var(--radius);
+        overflow: hidden;
+        aspect-ratio: 1/1;
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--border-color);
+        cursor: pointer;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .thumbnail-wrapper:hover {
+        transform: scale(1.05);
+        border-color: var(--primary);
+    }
+
+    .thumbnail-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Şantiye Şefi Doğrudan Kapatma Butonu (Neon Yeşil) */
+    .btn-direct-close {
+        padding: 1.1rem;
+        font-size: 1.05rem;
+        font-weight: 700;
+        border-radius: var(--radius);
+        border: 2px solid #22c55e;
+        background: rgba(34, 197, 94, 0.1);
+        color: #4ade80;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        box-shadow: 0 0 15px rgba(34, 197, 94, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .btn-direct-close:hover {
+        background: rgba(34, 197, 94, 0.25) !important;
+        box-shadow: 0 0 25px rgba(34, 197, 94, 0.45) !important;
+        transform: translateY(-2px);
+        color: #fff;
+    }
+
+    .btn-direct-close:active {
+        transform: translateY(0);
+    }
+
+    @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.7; transform: scale(1.15); }
+    }
+
+</style>
+
+<!-- Fancybox JS CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.umd.js"></script>
+<script>
+    Fancybox.bind("[data-fancybox='kusur-galeri']", {
+        loop: true,
+        buttons: [
+            "zoom",
+            "slideShow",
+            "fullScreen",
+            "download",
+            "thumbs",
+            "close"
+        ]
+    });
+</script>
+{% endblock %}

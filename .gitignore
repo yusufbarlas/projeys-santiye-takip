@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Sanal ortam (68 MB — requirements.txt ile yeniden kurulur)
+venv/
+env/
+
+# Django
+*.log
+local_settings.py
+
+# Veritabanı — gerçek şantiye verisi. Git'e girmez; diskte durur.
+# Yedek almak için: db_yedek_<tarih>.sqlite3 kopyaları
+db.sqlite3
+db.sqlite3-journal
+db_yedek_*.sqlite3
+
+# Yüklenen fotoğraflar (kusur / CİMER görselleri)
+media/
+
+# collectstatic çıktısı — kaynaktan üretilir, depoya girmez.
+# (Bu projede collectstatic gerekmez; statikler doğrudan static/ klasöründen sunulur.)
+staticfiles/
+public_html/static/
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

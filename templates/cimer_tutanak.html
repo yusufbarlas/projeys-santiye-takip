@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CİMER Tutanak Çıktısı - {{ sikayet.sikayet_no }}</title>
+    <style>
+        /* A4 Yazdırma Boyutları ve Genel Reset */
+        @page {
+            size: A4;
+            margin: 20mm 15mm 20mm 15mm;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            color: #000;
+            background: #fff;
+            line-height: 1.6;
+            font-size: 14px;
+            padding: 0;
+        }
+
+        .document-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 257mm; /* A4 sayfa yüksekliğine sığdırma */
+        }
+
+        /* Antet ve Başlık Bölümü */
+        .header-section {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 2px double #000;
+            padding-bottom: 15px;
+        }
+
+        .header-title-gov {
+            font-size: 15px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .header-title-project {
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 5px;
+            text-transform: uppercase;
+            line-height: 1.4;
+        }
+
+        /* Tutanak Başlığı */
+        .document-title {
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            margin: 20px 0;
+            text-decoration: underline;
+        }
+
+        /* Metin İçeriği */
+        .content-section {
+            text-align: justify;
+            font-size: 14px;
+            text-indent: 40px;
+            margin-bottom: 30px;
+            line-height: 1.8;
+        }
+
+        /* Kutucuklu Tablo Yapısı */
+        .info-boxes-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 25px 0 45px 0;
+        }
+
+        .info-box-cell {
+            width: 33.33%;
+            border: 2px solid #000;
+            height: 90px;
+            padding: 12px;
+            vertical-align: top;
+        }
+
+        .box-label {
+            font-family: Arial, sans-serif;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #222;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 3px;
+        }
+
+        .box-value {
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .empty-cell {
+            background-color: #fff;
+        }
+
+        /* Konum ve Lokasyon Bilgisi */
+        .location-info-row {
+            font-size: 13px;
+            margin-top: -30px;
+            margin-bottom: 50px;
+            font-family: Arial, sans-serif;
+            border-left: 3px solid #000;
+            padding-left: 10px;
+        }
+
+        /* İmza Bölümü (3 Sütun) */
+        .signatures-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: auto;
+            padding-top: 20px;
+            border-top: 1px dashed #ccc;
+        }
+
+        .signature-col {
+            width: 30%;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 140px;
+        }
+
+        .sig-title {
+            font-weight: bold;
+            font-size: 13px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .sig-date {
+            font-size: 12px;
+            margin-bottom: 30px;
+        }
+
+        .sig-phone {
+            font-size: 12px;
+            margin-bottom: 10px;
+            font-family: Arial, sans-serif;
+        }
+
+        .sig-line {
+            margin-top: auto;
+            font-size: 12px;
+        }
+
+        /* Tarayıcı Print Ayarları */
+        @media print {
+            body {
+                background: none;
+                color: #000;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="document-container">
+        
+        <!-- Header -->
+        <div class="header-section">
+            <div class="header-title-gov">
+                T.C.<br>
+                ÇEVRE, ŞEHİRCİLİK VE İKLİM DEĞİŞİKLİĞİ BAKANLIĞI<br>
+                TOPLU KONUT İDARESİ BAŞKANLIĞI
+            </div>
+            <div class="header-title-project">
+                "İSTANBUL İLİ BAŞAKŞEHİR İLÇESİ KAYAŞEHİR 521 ADET KONUT (+4 K.D.) İNŞAATI İLE ALTYAPI VE ÇEVRE DÜZENLEMESİ İŞİ / ETAP 1"
+            </div>
+        </div>
+
+        <!-- Tutanaktır Başlığı -->
+        <div class="document-title">TUTANAKTIR</div>
+
+        <!-- Metin -->
+        <div class="content-section">
+            T.C. ÇEVRE, ŞEHİRCİLİK VE İKLİM DEĞİŞİKLİĞİ BAKANLIĞI TOPLU KONUT İDARESİ BAŞKANLIĞI TARAFINDAN "İSTANBUL İLİ BAŞAKŞEHİR İLÇESİ KAYAŞEHİR 521 ADET KONUT (+4 K.D.) İNŞAATI İLE ALTYAPI VE ÇEVRE DÜZENLEMESİ İŞİ / ETAP 1" İŞİNE AİT, <strong>{{ sikayet.baslik }}</strong> / <strong>{{ sikayet.hak_sahibi|default:"...." }}</strong> TARAFINDAN BİLDİRİLEN ŞİKAYETLERİN TAMAMI GİDERİLMİŞ OLUP HİÇ BİR NOKSAN VE KUSURLU İMALAT KALMAMIŞTIR.
+        </div>
+
+        <!-- Kutucuklu Tablo Yapısı (3 Eşit Sütun) -->
+        <table class="info-boxes-table">
+            <tr>
+                <!-- 1. Kutucuk: Hak Sahibi İsim Soyisim -->
+                <td class="info-box-cell">
+                    <div class="box-label">Hak Sahibi Adı Soyadı</div>
+                    <div class="box-value">{{ sikayet.hak_sahibi|default:".........................................." }}</div>
+                </td>
+                
+                <!-- 2. Kutucuk: CİMER Şikayet No -->
+                <td class="info-box-cell">
+                    <div class="box-label">Şikayet No / Başvuru ID</div>
+                    <div class="box-value">{{ sikayet.sikayet_no|default:".........................................." }}</div>
+                </td>
+                
+                <!-- 3. Kutucuk: Boş Çerçeve -->
+                <td class="info-box-cell empty-cell">
+                    <div class="box-label">Açıklama / Not</div>
+                    <div class="box-value"></div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Lokasyon Bilgisi -->
+        <div class="location-info-row">
+            <strong>LOKASYON:</strong> {{ sikayet.location }} ({{ sikayet.ada }} - {{ sikayet.blok }} Blok - Daire/Mahal: {{ sikayet.daire_mahal }})
+        </div>
+
+        <!-- İmzalar -->
+        <div class="signatures-section">
+            <!-- YÜKLENİCİ -->
+            <div class="signature-col">
+                <div>
+                    <div class="sig-title">YÜKLENİCİ</div>
+                    <div class="sig-date">..../..../2026</div>
+                </div>
+                <div>
+                    <div class="sig-phone">TLF: ........................</div>
+                    <div class="sig-line">İMZA: ........................</div>
+                </div>
+            </div>
+
+            <!-- MÜŞAVİR -->
+            <div class="signature-col">
+                <div>
+                    <div class="sig-title">MÜŞAVİR</div>
+                    <div class="sig-date">..../..../2026</div>
+                </div>
+                <div>
+                    <div class="sig-phone">TLF: ........................</div>
+                    <div class="sig-line">İMZA: ........................</div>
+                </div>
+            </div>
+
+            <!-- HAK SAHİBİ -->
+            <div class="signature-col">
+                <div>
+                    <div class="sig-title">HAK SAHİBİ</div>
+                    <div class="sig-date">..../..../2026</div>
+                </div>
+                <div>
+                    <div class="sig-phone">TLF: {{ sikayet.telefon|default:"........................" }}</div>
+                    <div class="sig-line">İMZA: ........................</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Otomatik Yazdırma Scripti -->
+    <script>
+        window.onload = function() {
+            setTimeout(function() {
+                window.print();
+            }, 300);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Yeni Ekip Üyesi Ekle - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    
+    <!-- Başlık ve Geri Dönüş Çubuğu -->
+    <div class="form-header-bar">
+        <a href="{% url 'ekip_listesi' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Ekip Listesine Dön
+        </a>
+        <h1 class="page-title">{% if form.instance.pk %}Ekip Üyesi Düzenle / Yetki Güncelle{% else %}Yeni Ekip Üyesi Ekle{% endif %}</h1>
+    </div>
+
+    <!-- Ekip Üye Ekleme Kartı -->
+    <div class="glass-card form-card">
+        <form method="post" class="defect-form">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen formdaki hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Kullanıcı Adı -->
+            <div class="form-group">
+                <label for="{{ form.username.id_for_label }}">
+                    <i class="fa-solid fa-user"></i> Kullanıcı Adı <span class="required">*</span>
+                </label>
+                {{ form.username }}
+                <small class="form-help">Benzersiz bir kullanıcı adı tanımlayınız (Örn: usta_ahmet).</small>
+            </div>
+
+            <!-- Adı -->
+            <div class="form-group">
+                <label for="{{ form.first_name.id_for_label }}">
+                    <i class="fa-solid fa-id-card-clip"></i> Personel Adı
+                </label>
+                {{ form.first_name }}
+            </div>
+
+            <!-- Soyadı -->
+            <div class="form-group">
+                <label for="{{ form.last_name.id_for_label }}">
+                    <i class="fa-solid fa-id-card-clip"></i> Personel Soyadı
+                </label>
+                {{ form.last_name }}
+            </div>
+
+            <!-- E-posta Adresi -->
+            <div class="form-group">
+                <label for="{{ form.email.id_for_label }}">
+                    <i class="fa-solid fa-envelope"></i> E-posta Adresi
+                </label>
+                {{ form.email }}
+            </div>
+
+            <!-- Şifre (Yalnızca yeni üye kaydederken gösterilir) -->
+            {% if form.password %}
+            <div class="form-group">
+                <label for="{{ form.password.id_for_label }}">
+                    <i class="fa-solid fa-lock"></i> Başlangıç Parolası <span class="required">*</span>
+                </label>
+                {{ form.password }}
+                <small class="form-help">Kullanıcının sisteme giriş yaparken kullanacağı ilk şifre.</small>
+            </div>
+            {% endif %}
+
+            <!-- Rol Seçimi -->
+            <div class="form-group">
+                <label for="{{ form.role.id_for_label }}">
+                    <i class="fa-solid fa-users-gear"></i> Şantiye Rolü <span class="required">*</span>
+                </label>
+                {{ form.role }}
+                <small class="form-help">Kullanıcının sistemdeki yetkilendirme düzeyini belirler.</small>
+            </div>
+
+            <!-- Telefon -->
+            <div class="form-group">
+                <label for="{{ form.telefon.id_for_label }}">
+                    <i class="fa-solid fa-phone"></i> Telefon
+                </label>
+                {{ form.telefon }}
+                <small class="form-help">Şantiye personel listesinde görünür (zorunlu değil).</small>
+            </div>
+
+            <!-- Çalıştığı Şantiyeler (Yalnızca Yöneticiye gösterilir; şefler için otomatik atanır) -->
+            {% if form.santiyeler %}
+            <div class="form-group">
+                <label for="{{ form.santiyeler.id_for_label }}">
+                    <i class="fa-solid fa-helmet-safety"></i> Çalıştığı Şantiyeler
+                </label>
+                {{ form.santiyeler }}
+                {% if form.santiyeler.errors %}<div class="form-error">{{ form.santiyeler.errors }}</div>{% endif %}
+                <small class="form-help">
+                    Birden fazla seçebilirsiniz (Ctrl / Cmd basılı tutarak). Aynı kişi birden fazla şantiyede
+                    çalışabilir — ikinci bir hesap açmayın. İlk seçilen şantiye birincil şantiye olur.
+                </small>
+            </div>
+            {% endif %}
+
+            <!-- Bağlı Olduğu Kısım Şefi (Yalnızca Usta seçildiğinde gösterilir) -->
+            <div class="form-group" id="parent-manager-group" style="display: none;">
+                <label for="{{ form.parent_manager.id_for_label }}">
+                    <i class="fa-solid fa-user-tie"></i> Bağlı Olduğu Kısım Şefi
+                </label>
+                {{ form.parent_manager }}
+                <small class="form-help">Bu ustanın bağlı olarak çalışacağı kısım şefini seçiniz.</small>
+            </div>
+
+            <!-- Butonlar -->
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fa-solid fa-user-check"></i> {% if form.instance.pk %}Bilgileri Güncelle{% else %}Kaydet ve Listeye Ekle{% endif %}
+                </button>
+                <a href="{% url 'ekip_listesi' %}" class="btn-secondary">
+                    İptal Et
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<style>
+    .form-container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-header-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .btn-back:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+
+    .page-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .form-card {
+        padding: 2.5rem;
+    }
+
+    .defect-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .required {
+        color: var(--status-open);
+        font-weight: 700;
+        margin-left: 2px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    .form-errors-box {
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+        padding: 1rem;
+        border-radius: var(--radius);
+        color: #fb7185;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-errors-box h4 {
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .form-errors-box ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+        font-size: 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const roleSelect = document.getElementById('id_role');
+        const parentGroup = document.getElementById('parent-manager-group');
+        const parentSelect = document.getElementById('id_parent_manager');
+
+        function toggleParentManager() {
+            if (!roleSelect) return;
+            const selectedText = roleSelect.options[roleSelect.selectedIndex] ? roleSelect.options[roleSelect.selectedIndex].text : '';
+            if (selectedText.includes('Taşeron Usta')) {
+                parentGroup.style.display = 'block';
+            } else {
+                parentGroup.style.display = 'none';
+                if (parentSelect) parentSelect.value = ''; // Seçimi temizle
+            }
+        }
+
+        if (roleSelect) {
+            roleSelect.addEventListener('change', toggleParentManager);
+            toggleParentManager(); // İlk yüklemede çalıştır
+        }
+    });
+</script>
+{% endblock %}

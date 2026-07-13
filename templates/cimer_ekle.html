@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}Yeni CİMER Şikayeti Ekle - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    
+    <!-- Başlık Çubuğu -->
+    <div class="form-header-bar">
+        <a href="{% url 'cimer_listesi' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Geri Dön
+        </a>
+        <h1 class="page-title">Yeni CİMER Şikayet Bildirimi</h1>
+    </div>
+
+    <!-- CİMER Ekleme Kartı -->
+    <div class="glass-card form-card">
+        <form method="post" enctype="multipart/form-data" class="defect-form">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen formdaki hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Başlık / Konu / Başvuru No -->
+            <div class="form-group">
+                <label for="{{ form.baslik.id_for_label }}">
+                    <i class="fa-solid fa-heading"></i> Konu / Başlık <span class="required">*</span>
+                </label>
+                {{ form.baslik }}
+                <small class="form-help">Şikayet konusunu kısaca tanımlayan bir başlık giriniz (Örn: Islak Hacim Akıntısı).</small>
+            </div>
+
+            <!-- Tutanak Bilgileri (Şikayet No, Hak Sahibi, İletişim Telefonu) -->
+            <div class="location-dropdown-grid">
+                <!-- CİMER Şikayet No -->
+                <div class="form-group">
+                    <label for="{{ form.sikayet_no.id_for_label }}">
+                        <i class="fa-solid fa-hashtag"></i> CİMER Şikayet No <span class="required">*</span>
+                    </label>
+                    {{ form.sikayet_no }}
+                    <small class="form-help">CİMER başvuru takip numarası.</small>
+                </div>
+
+                <!-- Hak Sahibi Adı Soyadı -->
+                <div class="form-group">
+                    <label for="{{ form.hak_sahibi.id_for_label }}">
+                        <i class="fa-solid fa-user"></i> Hak Sahibi <span class="required">*</span>
+                    </label>
+                    {{ form.hak_sahibi }}
+                    <small class="form-help">Adı Soyadı.</small>
+                </div>
+
+                <!-- Telefon -->
+                <div class="form-group">
+                    <label for="{{ form.telefon.id_for_label }}">
+                        <i class="fa-solid fa-phone"></i> İletişim Telefonu <span class="required">*</span>
+                    </label>
+                    {{ form.telefon }}
+                    <small class="form-help">İletişim numarası.</small>
+                </div>
+            </div>
+
+            <!-- Detay / Şikayet Metni -->
+            <div class="form-group">
+                <label for="{{ form.detay.id_for_label }}">
+                    <i class="fa-solid fa-align-left"></i> Şikayet Metni (Detay) <span class="required">*</span>
+                </label>
+                {{ form.detay }}
+                <small class="form-help">CİMER sistemi üzerinden iletilen resmi başvuru metnini aynen aktarın.</small>
+            </div>
+
+            <!-- Şantiye Seçimi -->
+            {% if form.santiye.field.queryset.exists %}
+            <div class="form-group">
+                <label for="{{ form.santiye.id_for_label }}">
+                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
+                </label>
+                {{ form.santiye }}
+                <small class="form-help">Bu şikayetin ait olduğu şantiyeyi seçin.</small>
+            </div>
+            {% endif %}
+
+            <!-- Lokasyon / Konum Bilgileri -->
+            <div class="location-dropdown-grid">
+                <!-- Ada -->
+                <div class="form-group">
+                    <label for="id_ada">
+                        <i class="fa-solid fa-map-location-dot"></i> Ada <span class="required">*</span>
+                    </label>
+                    {{ form.ada }}
+                </div>
+
+                <!-- Blok -->
+                <div class="form-group">
+                    <label for="id_blok">
+                        <i class="fa-solid fa-cubes"></i> Blok Seçimi <span class="required">*</span>
+                    </label>
+                    {{ form.blok }}
+                </div>
+
+                <!-- Daire / Mahal -->
+                <div class="form-group">
+                    <label for="id_daire_mahal">
+                        <i class="fa-solid fa-house-chimney-window"></i> Daire / Mahal <span class="required">*</span>
+                    </label>
+                    {{ form.daire_mahal }}
+                </div>
+            </div>
+
+            <!-- Taşeron Usta Atama ve Süre Sonu -->
+            <div class="location-dropdown-grid" style="grid-template-columns: repeat(2, 1fr);">
+                <!-- Taşeron Usta -->
+                <div class="form-group">
+                    <label for="{{ form.atanan_usta.id_for_label }}">
+                        <i class="fa-solid fa-user-gear"></i> Sorumlu Taşeron Usta <span class="required">*</span>
+                    </label>
+                    {{ form.atanan_usta }}
+                    <small class="form-help">Bu resmi şikayetin çözümünden sorumlu ustayı seçin.</small>
+                </div>
+
+                <!-- Resmi Süre Sonu -->
+                <div class="form-group">
+                    <label for="{{ form.resmi_sure_sonu.id_for_label }}">
+                        <i class="fa-regular fa-calendar-days"></i> Resmi Cevaplama/Aksiyon Süresi <span class="required">*</span>
+                    </label>
+                    {{ form.resmi_sure_sonu }}
+                    <small class="form-help">Cevabın CİMER portalına girilmesi gereken son resmi tarihi belirtir.</small>
+                </div>
+            </div>
+
+            <!-- CİMER Görseli (Çoklu Başlangıç) -->
+            <div class="form-group">
+                <label for="{{ form.initial_image.id_for_label }}">
+                    <i class="fa-solid fa-camera"></i> CİMER Şikayet Görselleri Yükle <span class="required">*</span>
+                </label>
+                {{ form.initial_image }}
+                <small class="form-help">Şikayete konu olan mahal veya durum fotoğraflarını seçiniz (Birden fazla seçilebilir).</small>
+            </div>
+
+            <!-- Butonlar -->
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" style="background: #e11d48; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);">
+                    <i class="fa-solid fa-paper-plane"></i> CİMER Kaydını Başlat
+                </button>
+                <a href="{% url 'cimer_listesi' %}" class="btn-secondary">
+                    İptal Et
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<style>
+    .location-dropdown-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+    }
+
+    @media (max-width: 600px) {
+        .location-dropdown-grid {
+            grid-template-columns: 1fr !important;
+            gap: 1rem;
+        }
+    }
+
+    .form-container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-header-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .btn-back:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+
+    .page-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .form-card {
+        padding: 2.5rem;
+    }
+
+    .defect-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .required {
+        color: #f43f5e;
+        font-weight: 700;
+        margin-left: 2px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    .form-errors-box {
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+        padding: 1rem;
+        border-radius: var(--radius);
+        color: #fb7185;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-errors-box h4 {
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .form-errors-box ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+        font-size: 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+</style>
+
+{% endblock %}

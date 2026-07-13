@@ -1,0 +1,723 @@
+"""Çok-şantiyeli sistem testleri.
+
+Not: Django 5.0 test *istemcisi* Python 3.14 ile uyumsuz (şablon render'ında
+copy(context) çöküyor). Bu yüzden view davranışı, şablon render etmeden
+RequestFactory ile doğrudan view mantığı çağrılarak test edilir — hem harness
+hatasından kaçınır hem de daha isabetli birim testtir.
+"""
+import io
+
+from django.test import TestCase, RequestFactory, Client
+from django.contrib.auth.models import User
+from django.urls import reverse
+
+from datetime import timedelta
+from django.utils import timezone
+from openpyxl import load_workbook
+
+from kusur_takip.models import (
+    Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
+)
+from kusur_takip.forms import SantiyeForm
+from kusur_takip.views import (
+    DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope,
+)
+
+
+def _usta_rol():
+    return SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+
+
+def _sef_rol():
+    return SantiyeRolu.objects.create(
+        name='Şantiye Şefi', can_view_all_defects=True, can_create_defect=True,
+        can_close_defect=True, can_reject_defect=True, can_manage_team=True,
+    )
+
+
+def _isler_basliklari(context):
+    return [getattr(x, 'title', getattr(x, 'baslik', '')) for x in context['tum_isler']]
+
+
+class SantiyeIzolasyonTest(TestCase):
+    """Çok-şantiyeli veri izolasyonu ve erişim kontrolü."""
+
+    def setUp(self):
+        self.rf = RequestFactory()
+        self.rol = _sef_rol()
+
+        self.admin = User.objects.create_superuser('admin_t', 'a@a.com', 'Sifre12345!')
+
+        self.sefA = User.objects.create_user('sefA', password='Sifre12345!')
+        self.sefA.userprofile.role = self.rol
+        self.sefA.userprofile.save()
+
+        self.sefB = User.objects.create_user('sefB', password='Sifre12345!')
+        self.sefB.userprofile.role = self.rol
+        self.sefB.userprofile.save()
+
+        self.santiyeA = Santiye.objects.create(name='Şantiye A')
+        self.santiyeB = Santiye.objects.create(name='Şantiye B')
+        # Şef izolasyonu M2M (sefler) üzerinden çalışır
+        self.santiyeA.sefler.add(self.sefA)
+        self.santiyeB.sefler.add(self.sefB)
+
+        self.kusurA = Kusur.objects.create(
+            title='KusurA', description='x', ada='Yıldız Adası', blok='1A', daire_mahal='5',
+            created_by=self.sefA, assigned_to=self.sefA, santiye=self.santiyeA, status='OPEN',
+        )
+        self.kusurB = Kusur.objects.create(
+            title='KusurB', description='x', ada='Deniz Adası', blok='2B', daire_mahal='Kazan Dairesi',
+            created_by=self.sefB, assigned_to=self.sefB, santiye=self.santiyeB, status='OPEN',
+        )
+
+    def _dashboard_context(self, user, params=None):
+        req = self.rf.get('/', params or {})
+        req.user = user
+        v = DashboardView()
+        v.request = req
+        v.kwargs = {}
+        v.object_list = v.get_queryset()
+        return v.get_context_data()
+
+    def test_sef_sadece_kendi_santiye_kusurlarini_gorur(self):
+        basliklar = _isler_basliklari(self._dashboard_context(self.sefA))
+        self.assertIn('KusurA', basliklar)
+        self.assertNotIn('KusurB', basliklar)
+
+    def test_admin_tum_santiyeleri_gorur(self):
+        basliklar = _isler_basliklari(self._dashboard_context(self.admin))
+        self.assertIn('KusurA', basliklar)
+        self.assertIn('KusurB', basliklar)
+
+    def test_admin_santiye_secimi_filtreler(self):
+        basliklar = _isler_basliklari(self._dashboard_context(self.admin, {'santiye': self.santiyeA.pk}))
+        self.assertIn('KusurA', basliklar)
+        self.assertNotIn('KusurB', basliklar)
+
+    def test_kayit_erisim_kontrolu(self):
+        # Şef kendi kaydına erişir, başka şantiyeye erişemez; admin hepsine erişir
+        self.assertTrue(can_access_record(self.sefA, self.kusurA))
+        self.assertFalse(can_access_record(self.sefA, self.kusurB))
+        self.assertTrue(can_access_record(self.admin, self.kusurB))
+
+    def test_queryset_scope_dogrudan(self):
+        qsA = apply_santiye_scope(Kusur.objects.all(), self.sefA)
+        self.assertEqual(set(qsA.values_list('title', flat=True)), {'KusurA'})
+        qsAdmin = apply_santiye_scope(Kusur.objects.all(), self.admin)
+        self.assertEqual(qsAdmin.count(), 2)
+
+    def test_santiye_yonetimi_sadece_admin(self):
+        # AdminRequiredMixin.test_func: admin True, şef False
+        for user, beklenen in [(self.admin, True), (self.sefA, False)]:
+            req = self.rf.get('/santiyeler/')
+            req.user = user
+            v = SantiyeListView()
+            v.request = req
+            self.assertEqual(v.test_func(), beklenen)
+
+
+class CokluSefTest(TestCase):
+    """Bir şantiyeye birden fazla şef; bir şef birden fazla şantiye."""
+
+    def test_coklu_sef_ve_coklu_santiye(self):
+        rol = _sef_rol()
+        sef1 = User.objects.create_user('sef1', password='Sifre12345!')
+        sef1.userprofile.role = rol; sef1.userprofile.save()
+        sef2 = User.objects.create_user('sef2', password='Sifre12345!')
+        sef2.userprofile.role = rol; sef2.userprofile.save()
+
+        # Şantiye X: iki şef birden
+        form = SantiyeForm(data={'name': 'Şantiye X', 'address': 'İstanbul',
+                                 'sefler': [sef1.pk, sef2.pk], 'is_active': True})
+        self.assertTrue(form.is_valid(), form.errors)
+        sx = form.save()
+        self.assertEqual(set(sx.sefler.values_list('id', flat=True)), {sef1.id, sef2.id})
+
+        # sef1 aynı zamanda başka bir şantiyenin de şefi olabilir
+        sy = Santiye.objects.create(name='Şantiye Y')
+        sy.sefler.add(sef1)
+        self.assertEqual(set(sef1.sef_santiyeler.values_list('id', flat=True)), {sx.id, sy.id})
+
+
+class PuantajTest(TestCase):
+    """Puantaj: çalışma/mola süre hesabı ve onay akışı."""
+
+    def test_calisma_ve_mola_hesabi(self):
+        usta = User.objects.create_user('usta_p', password='Sifre12345!')
+        giris = timezone.now() - timedelta(hours=8)
+        p = Puantaj.objects.create(usta=usta, giris=giris, durum='ACTIVE')
+        # 30 dakikalık tamamlanmış mola
+        m = Mola.objects.create(puantaj=p, baslangic=giris + timedelta(hours=4))
+        m.bitis = m.baslangic + timedelta(minutes=30)
+        m.save()
+        p.cikis = giris + timedelta(hours=8)
+        p.durum = 'PENDING'
+        p.save()
+
+        self.assertEqual(p.toplam_mola_dakika, 30)
+        # 8 saat brüt - 30 dk mola = 450 dk çalışma
+        self.assertEqual(p.toplam_calisma_dakika, 450)
+        self.assertIn('7s 30dk', p.calisma_str)
+
+    def test_onay_akisi(self):
+        admin = User.objects.create_superuser('admin_p', 'x@x.com', 'Sifre12345!')
+        usta = User.objects.create_user('usta_q', password='Sifre12345!')
+        p = Puantaj.objects.create(usta=usta, giris=timezone.now(), durum='PENDING')
+        p.durum = 'APPROVED'
+        p.onaylayan = admin
+        p.save()
+        p.refresh_from_db()
+        self.assertEqual(p.durum, 'APPROVED')
+        self.assertEqual(p.onaylayan, admin)
+
+
+class SerbestMetinTest(TestCase):
+    """ada / blok / daire artık serbest metin — her değeri kabul eder."""
+
+    def test_serbest_ada_blok_daire(self):
+        rol = _sef_rol()
+        sef = User.objects.create_user('sef_y', password='Sifre12345!')
+        sef.userprofile.role = rol
+        sef.userprofile.save()
+        k = Kusur.objects.create(
+            title='K', description='x', ada='Herhangi Bir Ada 42', blok='XYZ-9',
+            daire_mahal='Trafo Merkezi', created_by=sef, assigned_to=sef, status='OPEN',
+        )
+        self.assertEqual(k.ada, 'Herhangi Bir Ada 42')
+        self.assertEqual(k.daire_mahal, 'Trafo Merkezi')
+
+
+class CokluSantiyeTest(TestCase):
+    """Bir kişi birden fazla şantiyede çalışabilir — ikinci hesap açmaya gerek yok."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_c', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_c', password='Sifre12345!')
+
+        self.usta_rol = SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+        self.sef_rol = _sef_rol()
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+
+        self.ali = User.objects.create_user('ali_c', password='Sifre12345!', first_name='Ali', last_name='Usta')
+        prof = self.ali.userprofile
+        prof.role = self.usta_rol
+        prof.telefon = '0532 111 22 33'
+        prof.santiye = self.a
+        prof.save()
+        prof.santiyeler.add(self.a)
+
+    def test_tek_tusla_ikinci_santiyeye_atama_yeni_hesap_acmaz(self):
+        onceki_sayi = User.objects.count()
+        self.client.post(reverse('santiye_personel_ata', args=[self.b.pk]), {'user_id': self.ali.pk})
+
+        self.ali.refresh_from_db()
+        self.assertEqual(self.ali.userprofile.santiye_ids, {self.a.id, self.b.id})
+        self.assertEqual(User.objects.count(), onceki_sayi, "ikinci bir hesap açılmamalı")
+
+    def test_iki_santiyedeki_usta_ikisinin_de_islerini_gorur(self):
+        self.ali.userprofile.santiyeler.add(self.b)
+        Kusur.objects.create(santiye=self.a, title='A işi', description='x', ada='1', blok='A',
+                             daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
+        Kusur.objects.create(santiye=self.b, title='B işi', description='x', ada='2', blok='B',
+                             daire_mahal='2', created_by=self.admin, assigned_to=self.ali)
+
+        gorunen = apply_santiye_scope(Kusur.objects.all(), self.ali)
+        self.assertEqual({k.title for k in gorunen}, {'A işi', 'B işi'})
+
+    def test_santiye_detayinda_personel_telefonuyla_gorunur(self):
+        r = self.client.get(reverse('santiye_detay', args=[self.a.pk]))
+        icerik = r.content.decode()
+        self.assertContains(r, 'Ali Usta')
+        self.assertIn('0532 111 22 33', icerik)
+        self.assertIn('Taşeron Usta', icerik)
+
+    def test_santiyeden_cikarma_hesabi_silmez(self):
+        self.ali.userprofile.santiyeler.add(self.b)
+        self.client.post(reverse('santiye_personel_cikar', args=[self.b.pk]), {'user_id': self.ali.pk})
+
+        self.ali.refresh_from_db()
+        self.assertEqual(self.ali.userprofile.santiye_ids, {self.a.id})
+        self.assertTrue(User.objects.filter(username='ali_c').exists())
+
+    def test_sef_rolundeki_kisi_atanınca_sefler_listesine_eklenir(self):
+        veli = User.objects.create_user('veli_c', password='Sifre12345!')
+        veli.userprofile.role = self.sef_rol
+        veli.userprofile.save()
+
+        self.client.post(reverse('santiye_personel_ata', args=[self.b.pk]), {'user_id': veli.pk})
+        self.assertTrue(self.b.sefler.filter(id=veli.id).exists())
+
+    def test_admin_olmayan_atama_yapamaz(self):
+        c = Client()
+        c.login(username='ali_c', password='Sifre12345!')
+        r = c.post(reverse('santiye_personel_ata', args=[self.b.pk]), {'user_id': self.ali.pk})
+
+        self.assertEqual(r.status_code, 403)
+        self.ali.refresh_from_db()
+        self.assertNotIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+
+class AyrilanPersonelTest(TestCase):
+    """İşten ayrılma: hesap kapanır, kişi giremez, iş geçmişi korunur."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_a', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_a', password='Sifre12345!')
+
+        self.santiye = Santiye.objects.create(name='A Şantiyesi')
+        self.usta_rol = SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+
+        self.ali = User.objects.create_user('ali_a', password='Sifre12345!', first_name='Ali', last_name='Usta')
+        prof = self.ali.userprofile
+        prof.role = self.usta_rol
+        prof.telefon = '0532 111 22 33'
+        prof.santiye = self.santiye
+        prof.save()
+        prof.santiyeler.add(self.santiye)
+
+        self.kusur = Kusur.objects.create(
+            santiye=self.santiye, title='Boya eksik', description='x', ada='1', blok='A',
+            daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='OPEN',
+        )
+        self.puantaj = Puantaj.objects.create(
+            usta=self.ali, santiye=self.santiye, giris=timezone.now(), durum='ACTIVE',
+        )
+
+    def _ayir(self, neden='ISTIFA', aciklama='Memleketine döndü'):
+        return self.client.post(
+            reverse('personel_ayril', args=[self.ali.pk]),
+            {'neden': neden, 'aciklama': aciklama, 'onay': 'on'},
+        )
+
+    def test_ayrilan_kisi_giris_yapamaz_ama_hesabi_silinmez(self):
+        self._ayir()
+
+        self.ali.refresh_from_db()
+        self.assertFalse(self.ali.is_active)
+        self.assertTrue(User.objects.filter(username='ali_a').exists())
+        self.assertFalse(Client().login(username='ali_a', password='Sifre12345!'))
+
+    def test_ayrilinca_is_gecmisi_korunur(self):
+        self._ayir()
+
+        # Bu, gerçek User.delete() yerine arşivleme seçmemizin asıl sebebi:
+        # Kusur.assigned_to CASCADE olduğu için silme, iş geçmişini de yok ederdi.
+        self.assertTrue(Kusur.objects.filter(pk=self.kusur.pk).exists())
+        self.assertTrue(Puantaj.objects.filter(pk=self.puantaj.pk).exists())
+
+    def test_ayrilinca_santiye_baglari_kopar(self):
+        self._ayir()
+
+        self.ali.refresh_from_db()
+        self.assertEqual(self.ali.userprofile.santiye_ids, set())
+
+    def test_acik_mesai_otomatik_paydos_edilir(self):
+        self._ayir()
+
+        self.puantaj.refresh_from_db()
+        self.assertEqual(self.puantaj.durum, 'PENDING')
+        self.assertIsNotNone(self.puantaj.cikis)
+
+    def test_arsivde_kimlik_ve_neden_bilgisi_saklanir(self):
+        self._ayir(neden='CIKARILDI', aciklama='Devamsızlık')
+
+        kayit = AyrilanPersonel.objects.get(kullanici_adi='ali_a')
+        self.assertEqual(kayit.ad_soyad, 'Ali Usta')
+        self.assertEqual(kayit.telefon, '0532 111 22 33')
+        self.assertEqual(kayit.rol_adi, 'Taşeron Usta')
+        self.assertEqual(kayit.santiyeler_str, 'A Şantiyesi')
+        self.assertEqual(kayit.neden, 'CIKARILDI')
+        self.assertEqual(kayit.aciklama, 'Devamsızlık')
+        self.assertEqual(kayit.islemi_yapan, self.admin)
+
+    def test_onaysiz_ayrilma_islemi_yapilmaz(self):
+        self.client.post(reverse('personel_ayril', args=[self.ali.pk]), {'neden': 'ISTIFA'})
+
+        self.ali.refresh_from_db()
+        self.assertTrue(self.ali.is_active)
+
+    def test_eski_sil_rotasi_artik_silmez(self):
+        self.client.post(reverse('ekip_sil', args=[self.ali.pk]))
+
+        self.ali.refresh_from_db()
+        self.assertTrue(User.objects.filter(username='ali_a').exists())
+        self.assertTrue(self.ali.is_active, "sadece yönlendirmeli, kapatmamalı")
+
+    def test_ise_iade_hesabi_yeniden_acar(self):
+        self._ayir()
+        kayit = AyrilanPersonel.objects.get(kullanici_adi='ali_a')
+
+        self.client.post(reverse('personel_iade', args=[kayit.pk]))
+
+        self.ali.refresh_from_db()
+        self.assertTrue(self.ali.is_active)
+        self.assertFalse(AyrilanPersonel.objects.filter(pk=kayit.pk).exists())
+        self.assertTrue(Client().login(username='ali_a', password='Sifre12345!'))
+
+    def test_admin_olmayan_baskasini_isten_cikaramaz(self):
+        veli = User.objects.create_user('veli_a', password='Sifre12345!')
+        c = Client()
+        c.login(username='ali_a', password='Sifre12345!')
+
+        c.post(reverse('personel_ayril', args=[veli.pk]), {'neden': 'ISTIFA', 'onay': 'on'})
+
+        veli.refresh_from_db()
+        self.assertTrue(veli.is_active)
+
+
+class AyrilanRaporTest(TestCase):
+    """Ayrılan personelin Excel (.xlsx) ve PDF dosyası."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_r', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_r', password='Sifre12345!')
+
+        self.santiye = Santiye.objects.create(name='Kayaşehir Şantiyesi')
+        self.ali = User.objects.create_user('ali_r', password='Sifre12345!', first_name='Ali', last_name='Uğurlu')
+        prof = self.ali.userprofile
+        prof.role = _usta_rol()
+        prof.telefon = '0532 111 22 33'
+        prof.santiye = self.santiye
+        prof.save()
+        prof.santiyeler.add(self.santiye)
+
+        Kusur.objects.create(santiye=self.santiye, title='Boya eksiği', description='Salon', ada='Sedir',
+                             blok='1A', daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+        giris = timezone.now() - timedelta(hours=8)
+        Puantaj.objects.create(usta=self.ali, santiye=self.santiye, giris=giris,
+                               cikis=giris + timedelta(hours=8), durum='APPROVED')
+
+        self.client.post(reverse('personel_ayril', args=[self.ali.pk]),
+                         {'neden': 'ISTIFA', 'aciklama': 'Memleketine döndü', 'onay': 'on'})
+        self.kayit = AyrilanPersonel.objects.get(kullanici_adi='ali_r')
+
+    def test_excel_uc_sekmeli_ve_turkce_bozulmuyor(self):
+        r = self.client.get(reverse('ayrilan_excel', args=[self.kayit.pk]))
+
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('spreadsheetml', r['Content-Type'])
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+        self.assertEqual(wb.sheetnames, ['Künye', 'Puantaj', 'Yaptığı İşler'])
+
+        kunye = {row[0]: row[1] for row in wb['Künye'].iter_rows(min_row=2, values_only=True) if row[0]}
+        self.assertEqual(kunye['Ad Soyad'], 'Ali Uğurlu')
+        self.assertEqual(kunye['Telefon'], '0532 111 22 33')
+        self.assertEqual(kunye['Ayrılma Nedeni'], 'İstifa Etti')
+        self.assertEqual(kunye['Kapatılan İş'], 1)
+
+    def test_excel_puantaj_ve_is_sekmeleri_dolu(self):
+        r = self.client.get(reverse('ayrilan_excel', args=[self.kayit.pk]))
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+
+        self.assertEqual(len(list(wb['Puantaj'].iter_rows(min_row=2, values_only=True))), 1)
+        self.assertEqual(len(list(wb['Yaptığı İşler'].iter_rows(min_row=2, values_only=True))), 1)
+
+    def test_pdf_uretiliyor_ve_turkce_font_gomulu(self):
+        r = self.client.get(reverse('ayrilan_pdf', args=[self.kayit.pk]))
+        pdf = b''.join(r)
+
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertEqual(pdf[:5], b'%PDF-')
+        # Standart Helvetica Türkçe basamaz; gömülü TTF şart
+        self.assertIn(b'Vera', pdf)
+
+    def test_admin_olmayan_rapor_indiremez(self):
+        self.ali.is_active = True
+        self.ali.save()
+        c = Client()
+        c.login(username='ali_r', password='Sifre12345!')
+
+        self.assertEqual(c.get(reverse('ayrilan_excel', args=[self.kayit.pk])).status_code, 403)
+        self.assertEqual(c.get(reverse('ayrilan_pdf', args=[self.kayit.pk])).status_code, 403)
+
+
+class SantiyeSekmeleriTest(TestCase):
+    """Çoklu şantiyede çalışan kişi panelde sekmelerle geçiş yapar; izolasyon korunur."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('admin_s', 'a@a.com', 'Sifre12345!')
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+        self.gizli = Santiye.objects.create(name='Gizli Şantiye')
+
+        self.ali = User.objects.create_user('ali_s', password='Sifre12345!')
+        prof = self.ali.userprofile
+        prof.role = _usta_rol()
+        prof.santiye = self.a
+        prof.save()
+        prof.santiyeler.add(self.a, self.b)
+
+        for st, baslik in [(self.a, 'A isi'), (self.b, 'B isi'), (self.gizli, 'GIZLI is')]:
+            Kusur.objects.create(santiye=st, title=baslik, description='x', ada='1', blok='A',
+                                 daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
+
+        self.client = Client()
+        self.client.login(username='ali_s', password='Sifre12345!')
+
+    def test_coklu_santiyedeki_kisiye_sekmeler_gosterilir(self):
+        r = self.client.get(reverse('dashboard'))
+
+        self.assertContains(r, 'santiye-sekmeler')
+        self.assertContains(r, 'A Şantiyesi')
+        self.assertContains(r, 'B Şantiyesi')
+        self.assertNotContains(r, 'Gizli Şantiye')
+
+    def test_sekme_secilince_yalnizca_o_santiyenin_isleri_gelir(self):
+        r = self.client.get(f"{reverse('dashboard')}?santiye={self.a.pk}")
+
+        self.assertContains(r, 'A isi')
+        self.assertNotContains(r, 'B isi')
+
+    def test_urlden_calismadigi_santiye_zorlanamaz(self):
+        r = self.client.get(f"{reverse('dashboard')}?santiye={self.gizli.pk}")
+
+        # Filtre yok sayılır; kendi şantiyeleri görünür, gizli şantiyenin işi sızmaz
+        self.assertNotContains(r, 'GIZLI is')
+
+    def test_tek_santiyedeki_kisiye_sekme_gosterilmez(self):
+        veli = User.objects.create_user('veli_s', password='Sifre12345!')
+        veli.userprofile.role = SantiyeRolu.objects.create(name='Usta2', can_upload_completed_image=True)
+        veli.userprofile.santiye = self.a
+        veli.userprofile.save()
+        veli.userprofile.santiyeler.add(self.a)
+
+        c = Client()
+        c.login(username='veli_s', password='Sifre12345!')
+        r = c.get(reverse('dashboard'))
+
+        self.assertNotContains(r, 'santiye-sekmeler')
+
+
+class AtamaSuresiTest(TestCase):
+    """Süreli atama: süre dolunca kişi otomatik çıkarılmaz, yönetici onayına düşer."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_t2', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_t2', password='Sifre12345!')
+
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+        self.bugun = timezone.localdate()
+
+        self.ali = User.objects.create_user('ali_t2', password='Sifre12345!')
+        prof = self.ali.userprofile
+        prof.role = _usta_rol()
+        prof.santiye = self.a
+        prof.save()
+        prof.santiyeler.add(self.a)
+
+    def _ata(self, gun):
+        self.client.post(reverse('santiye_personel_ata', args=[self.b.pk]), {
+            'user_id': self.ali.pk,
+            'bitis_tarihi': (self.bugun + timedelta(days=gun)).isoformat(),
+        })
+        return AtamaSuresi.objects.get(user=self.ali, santiye=self.b)
+
+    def test_bitis_tarihiyle_atama_kaydediliyor(self):
+        atama = self._ata(10)
+
+        self.assertEqual(atama.bitis_tarihi, self.bugun + timedelta(days=10))
+        self.assertFalse(atama.doldu)
+        self.assertIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+    def test_sure_dolunca_kisi_otomatik_cikarilmaz(self):
+        atama = self._ata(-3)  # zaten dolmuş
+
+        self.client.get(reverse('atama_sureleri'))
+
+        self.ali.refresh_from_db()
+        self.assertIn(self.b.id, self.ali.userprofile.santiye_ids, "otomatik çıkarılmamalı")
+        self.assertTrue(atama.doldu)
+
+    def test_sure_dolunca_yoneticiye_bir_kez_bildirim_gider(self):
+        self._ata(-1)
+
+        self.client.get(reverse('atama_sureleri'))
+        self.client.get(reverse('atama_sureleri'))  # ikinci kez açıldı
+
+        sayi = self.admin.bildirimler.filter(mesaj__icontains='görev süresi doldu').count()
+        self.assertEqual(sayi, 1, "bildirim tekrarlanmamalı")
+
+    def test_kaldir_kisiyi_yalnizca_o_santiyeden_cikarir(self):
+        atama = self._ata(-1)
+
+        self.client.post(reverse('atama_suresi_islem', args=[atama.pk]), {'islem': 'kaldir'})
+
+        self.ali.refresh_from_db()
+        ids = self.ali.userprofile.santiye_ids
+        self.assertNotIn(self.b.id, ids)
+        self.assertIn(self.a.id, ids, "diğer şantiyesinden düşmemeli")
+        self.assertTrue(self.ali.is_active, "hesabı kapatılmamalı")
+
+    def test_uzat_yeni_tarih_verir(self):
+        atama = self._ata(-1)
+        yeni = self.bugun + timedelta(days=30)
+
+        self.client.post(reverse('atama_suresi_islem', args=[atama.pk]),
+                         {'islem': 'uzat', 'yeni_tarih': yeni.isoformat()})
+
+        atama.refresh_from_db()
+        self.assertEqual(atama.bitis_tarihi, yeni)
+        self.assertIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+    def test_gecmis_tarihe_uzatma_reddedilir(self):
+        atama = self._ata(-1)
+        eski = atama.bitis_tarihi
+
+        self.client.post(reverse('atama_suresi_islem', args=[atama.pk]),
+                         {'islem': 'uzat', 'yeni_tarih': (self.bugun - timedelta(days=1)).isoformat()})
+
+        atama.refresh_from_db()
+        self.assertEqual(atama.bitis_tarihi, eski)
+
+    def test_suresiz_yap_sure_kaydini_kaldirir(self):
+        atama = self._ata(-1)
+
+        self.client.post(reverse('atama_suresi_islem', args=[atama.pk]), {'islem': 'suresiz'})
+
+        self.assertFalse(AtamaSuresi.objects.filter(pk=atama.pk).exists())
+        self.assertIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+    def test_admin_olmayan_atama_suresi_islemi_yapamaz(self):
+        atama = self._ata(-1)
+        c = Client()
+        c.login(username='ali_t2', password='Sifre12345!')
+
+        r = c.post(reverse('atama_suresi_islem', args=[atama.pk]), {'islem': 'kaldir'})
+
+        self.assertEqual(r.status_code, 403)
+        self.ali.refresh_from_db()
+        self.assertIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+
+class IsArsiviTest(TestCase):
+    """Tamamlanmış işler arşivi: yalnızca kapatılmış işler, rol kapsamına göre."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('admin_ar', 'a@a.com', 'Sifre12345!')
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+
+        self.ali = User.objects.create_user('ali_ar', password='Sifre12345!')
+        self.ali.userprofile.role = _usta_rol()
+        self.ali.userprofile.santiye = self.a
+        self.ali.userprofile.save()
+        self.ali.userprofile.santiyeler.add(self.a)
+
+        self.veli = User.objects.create_user('veli_ar', password='Sifre12345!')
+        self.veli.userprofile.role = SantiyeRolu.objects.create(name='Usta3', can_upload_completed_image=True)
+        self.veli.userprofile.santiye = self.b
+        self.veli.userprofile.save()
+        self.veli.userprofile.santiyeler.add(self.b)
+
+        Kusur.objects.create(santiye=self.a, title='Kapali A isi', description='x', ada='Sedir', blok='1A',
+                             daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+        Kusur.objects.create(santiye=self.b, title='Kapali B isi', description='x', ada='Söğüt', blok='2B',
+                             daire_mahal='5', created_by=self.admin, assigned_to=self.veli, status='CLOSED')
+        Kusur.objects.create(santiye=self.a, title='ACIK is', description='x', ada='Sedir', blok='1A',
+                             daire_mahal='9', created_by=self.admin, assigned_to=self.ali, status='OPEN')
+        CimerSikayet.objects.create(santiye=self.a, baslik='Cozulmus CIMER', detay='x', ada='Sedir', blok='1A',
+                                    daire_mahal='3', atanan_usta=self.ali, bildiren_sef=self.admin,
+                                    resmi_sure_sonu=timezone.now().date(), durum='CLOSED')
+
+        self.client = Client()
+        self.client.login(username='admin_ar', password='Sifre12345!')
+
+    def test_yalnizca_tamamlanmis_isler_arsivde(self):
+        r = self.client.get(reverse('is_arsivi'))
+
+        self.assertContains(r, 'Kapali A isi')
+        self.assertContains(r, 'Cozulmus CIMER')
+        self.assertNotContains(r, 'ACIK is')
+
+    def test_filtreler_calisiyor(self):
+        r = self.client.get(f"{reverse('is_arsivi')}?santiye={self.a.pk}")
+        self.assertContains(r, 'Kapali A isi')
+        self.assertNotContains(r, 'Kapali B isi')
+
+        r = self.client.get(f"{reverse('is_arsivi')}?tur=CIMER")
+        self.assertContains(r, 'Cozulmus CIMER')
+        self.assertNotContains(r, 'Kapali A isi')
+
+    def test_usta_yalnizca_kendi_islerini_gorur(self):
+        c = Client()
+        c.login(username='ali_ar', password='Sifre12345!')
+
+        r = c.get(reverse('is_arsivi'))
+
+        self.assertContains(r, 'Kapali A isi')
+        self.assertNotContains(r, 'Kapali B isi')
+
+    def test_excel_ve_pdf_uretiliyor(self):
+        r = self.client.get(reverse('is_arsivi_excel'))
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+        satirlar = list(wb['İş Arşivi'].iter_rows(min_row=2, values_only=True))
+        self.assertEqual(len(satirlar), 3)
+        self.assertNotIn('ACIK is', [s[1] for s in satirlar])
+
+        r = self.client.get(reverse('is_arsivi_pdf'))
+        self.assertEqual(b''.join(r)[:5], b'%PDF-')
+
+    def test_ustanin_excel_indirmesi_kapsamla_sinirli(self):
+        c = Client()
+        c.login(username='ali_ar', password='Sifre12345!')
+
+        r = c.get(reverse('is_arsivi_excel'))
+
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+        basliklar = [s[1] for s in wb['İş Arşivi'].iter_rows(min_row=2, values_only=True)]
+        self.assertNotIn('Kapali B isi', basliklar)
+
+    def test_yazdirilabilir_sayfa_aciliyor(self):
+        r = self.client.get(reverse('is_arsivi_yazdir'))
+
+        self.assertContains(r, 'Tamamlanmış İşler Arşivi')
+        self.assertContains(r, 'window.print()')
+
+
+class RolYetkileriTest(TestCase):
+    """Şef kontrol eder, usta/personel iş yapar — rol ayrımı korunmalı."""
+
+    def test_kurulum_rolleri_dogru_yetkilerle_olusturur(self):
+        from django.core.management import call_command
+        call_command('kurulum', verbosity=0, stdout=io.StringIO())
+
+        sef = SantiyeRolu.objects.get(name='Şantiye Şefi')
+        kisim = SantiyeRolu.objects.get(name='Kısım Şefi')
+        usta = SantiyeRolu.objects.get(name='Taşeron Usta')
+        personel = SantiyeRolu.objects.get(name='Personel')
+
+        # Şef: kontrol/onay eder, ekip yönetir — sahada iş YAPMAZ
+        self.assertTrue(sef.can_close_defect)
+        self.assertTrue(sef.can_manage_team)
+        self.assertFalse(sef.can_upload_completed_image)
+
+        # Kısım Şefi: ara kontrol yapıp şefe gönderir, kapatamaz
+        self.assertTrue(kisim.can_approve_defect_to_waiting)
+        self.assertFalse(kisim.can_close_defect)
+
+        # Usta ve Personel: işi yapar, tamamlanma fotoğrafı yükler — onaylayamaz
+        for rol in (usta, personel):
+            self.assertTrue(rol.can_upload_completed_image)
+            self.assertFalse(rol.can_close_defect)
+            self.assertFalse(rol.can_manage_team)
+
+    def test_personel_rolu_puantaj_girebilir(self):
+        from django.core.management import call_command
+        call_command('kurulum', verbosity=0, stdout=io.StringIO())
+
+        kisi = User.objects.create_user('personel_x', password='Sifre12345!')
+        kisi.userprofile.role = SantiyeRolu.objects.get(name='Personel')
+        kisi.userprofile.save()
+
+        c = Client()
+        c.login(username='personel_x', password='Sifre12345!')
+        r = c.get(reverse('puantaj'))
+
+        self.assertEqual(r.status_code, 200)

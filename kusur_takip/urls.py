@@ -1,0 +1,90 @@
+from django.urls import path
+from django.contrib.auth import views as auth_views
+from . import views
+
+urlpatterns = [
+    # Dashboard / Ana Sayfa
+    path('', views.DashboardView.as_view(), name='dashboard'),
+    
+    # Kimlik Doğrulama (Auth)
+    path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
+    path('logout/', views.logout_view, name='logout'),
+    
+    # Kusur Yönetim İşlemleri
+    path('kusur/ekle/', views.KusurEkleView.as_view(), name='kusur_ekle'),
+    path('gorev/ata/', views.GorevAtaView.as_view(), name='gorev_ata'),
+    path('kusur/<int:pk>/', views.KusurDetailView.as_view(), name='kusur_detay'),
+    path('kusur/<int:pk>/guncelle/', views.kusur_durum_guncelle, name='kusur_durum_guncelle'),
+
+    # Ekip Yönetim İşlemleri
+    path('ekip/', views.EkipListeleView.as_view(), name='ekip_listesi'),
+    path('ekip/ekle/', views.EkipEkleView.as_view(), name='ekip_ekle'),
+    path('ekip/<int:pk>/duzenle/', views.EkipDuzenleView.as_view(), name='ekip_duzenle'),
+    path('ekip/<int:pk>/sil/', views.ekip_sil, name='ekip_sil'),
+
+    # Rol Yönetim İşlemleri
+    path('roller/', views.RolListeleView.as_view(), name='rol_listesi'),
+    path('roller/ekle/', views.RolEkleView.as_view(), name='rol_ekle'),
+    path('roller/<int:pk>/duzenle/', views.RolDuzenleView.as_view(), name='rol_duzenle'),
+
+    # Şantiye Yönetim İşlemleri (Sadece Yönetici)
+    path('santiyeler/', views.SantiyeListView.as_view(), name='santiye_listesi'),
+    path('santiyeler/ekle/', views.SantiyeEkleView.as_view(), name='santiye_ekle'),
+    path('santiyeler/<int:pk>/', views.SantiyeDetayView.as_view(), name='santiye_detay'),
+    path('santiyeler/<int:pk>/duzenle/', views.SantiyeDuzenleView.as_view(), name='santiye_duzenle'),
+    path('santiyeler/<int:pk>/personel-ata/', views.santiye_personel_ata, name='santiye_personel_ata'),
+    path('santiyeler/<int:pk>/personel-cikar/', views.santiye_personel_cikar, name='santiye_personel_cikar'),
+
+    # Atama Süreleri: süre dolunca yönetici onayı (Sadece Yönetici)
+    path('atama-sureleri/', views.AtamaSureleriView.as_view(), name='atama_sureleri'),
+    path('atama-suresi/<int:pk>/islem/', views.atama_suresi_islem, name='atama_suresi_islem'),
+
+    # Puantaj (Mesai / Mola) İşlemleri
+    path('puantaj/', views.PuantajView.as_view(), name='puantaj'),
+    path('puantaj/baslat/', views.puantaj_baslat, name='puantaj_baslat'),
+    path('puantaj/mola/', views.puantaj_mola, name='puantaj_mola'),
+    path('puantaj/devam/', views.puantaj_devam, name='puantaj_devam'),
+    path('puantaj/paydos/', views.puantaj_paydos, name='puantaj_paydos'),
+    path('puantaj/onay/', views.PuantajOnayListView.as_view(), name='puantaj_onay'),
+    path('puantaj/<int:pk>/onayla/', views.puantaj_onayla, name='puantaj_onayla'),
+    path('puantaj/<int:pk>/reddet/', views.puantaj_reddet, name='puantaj_reddet'),
+
+    # Dışa Aktarma (Excel/CSV + Yazdırılabilir Rapor)
+    path('disa-aktar/kusur.csv', views.kusur_export_csv, name='kusur_export_csv'),
+    path('disa-aktar/puantaj.csv', views.puantaj_export_csv, name='puantaj_export_csv'),
+    path('rapor/kusur/', views.KusurRaporView.as_view(), name='kusur_rapor'),
+    path('rapor/puantaj/', views.PuantajRaporView.as_view(), name='puantaj_rapor'),
+
+    # İş Analizi Rotası
+    path('analiz/', views.IsAnaliziView.as_view(), name='is_analizi'),
+
+    # Genel İş Arşivi (tamamlanmış işler)
+    path('arsiv/', views.IsArsiviView.as_view(), name='is_arsivi'),
+    path('arsiv/yazdir/', views.IsArsiviYazdirView.as_view(), name='is_arsivi_yazdir'),
+    path('arsiv/excel/', views.is_arsivi_excel, name='is_arsivi_excel'),
+    path('arsiv/pdf/', views.is_arsivi_pdf, name='is_arsivi_pdf'),
+
+    # Personel Durumu: Kim Hangi Şantiyede (Sadece Yönetici)
+    path('personel/', views.PersonelDurumView.as_view(), name='personel_durum'),
+
+    # İşten Ayrılan Personel (Sadece Yönetici)
+    path('personel/ayrilanlar/', views.AyrilanlarListView.as_view(), name='ayrilanlar'),
+    path('personel/<int:pk>/ayril/', views.PersonelAyrilView.as_view(), name='personel_ayril'),
+    path('personel/ayrilan/<int:pk>/iade/', views.personel_iade, name='personel_iade'),
+    path('personel/ayrilan/<int:pk>/excel/', views.ayrilan_excel, name='ayrilan_excel'),
+    path('personel/ayrilan/<int:pk>/pdf/', views.ayrilan_pdf, name='ayrilan_pdf'),
+    path('personel/ayrilanlar/excel/', views.ayrilanlar_excel, name='ayrilanlar_excel'),
+
+    # Bildirimler (Uygulama içi 🔔)
+    path('bildirimler/', views.BildirimListView.as_view(), name='bildirim_listesi'),
+    path('bildirimler/oku/', views.bildirim_tumunu_oku, name='bildirim_tumunu_oku'),
+    path('bildirimler/sayi/', views.bildirim_sayisi_json, name='bildirim_sayisi'),
+    path('bildirim/<int:pk>/ac/', views.bildirim_ac, name='bildirim_ac'),
+
+    # CİMER Şikayet Yönetim İşlemleri
+    path('cimer/', views.CimerSikayetListView.as_view(), name='cimer_listesi'),
+    path('cimer/ekle/', views.CimerSikayetEkleView.as_view(), name='cimer_ekle'),
+    path('cimer/<int:pk>/', views.CimerSikayetDetailView.as_view(), name='cimer_detay'),
+    path('cimer/<int:pk>/guncelle/', views.cimer_durum_guncelle, name='cimer_durum_guncelle'),
+    path('cimer/<int:pk>/tutanak/', views.CimerSikayetTutanakView.as_view(), name='cimer_tutanak'),
+]

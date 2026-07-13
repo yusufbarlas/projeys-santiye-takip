@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Personel Durumu - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="personel-container">
+
+    <div class="ekip-header-bar">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-people-group"></i> Personel Durumu</h1>
+            <p class="page-subtitle">Kim hangi şantiyede çalışıyor? Puantaj ve iş bölümü için hızlı referans.</p>
+        </div>
+        <div class="ozet-rozetleri">
+            <span class="ozet-rozet"><i class="fa-solid fa-users"></i> {{ toplam_kisi }} kişi atanmış</span>
+            <span class="ozet-rozet mesai"><i class="fa-solid fa-user-clock"></i> {{ mesaideki_sayi }} kişi şu an mesaide</span>
+        </div>
+    </div>
+
+    {% for grup in gruplar %}
+    <div class="santiye-karti glass-card">
+        <div class="santiye-karti-baslik">
+            <span class="santiye-adi"><i class="fa-solid fa-helmet-safety"></i> {{ grup.santiye.name }}</span>
+            <span class="kisi-sayisi">{{ grup.sayi }} kişi</span>
+        </div>
+        {% if grup.kisiler %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Ad Soyad</th>
+                        <th>Telefon</th>
+                        <th>Rol</th>
+                        <th>Bağlı Olduğu Kısım Şefi</th>
+                        <th>Durum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for k in grup.kisiler %}
+                    <tr>
+                        <td data-label="Ad">
+                            <span class="kisi-ad">{{ k.ad }}</span>
+                            {% if k.ad != k.kullanici_adi %}<span class="kisi-kadi">@{{ k.kullanici_adi }}</span>{% endif %}
+                        </td>
+                        <td data-label="Telefon">
+                            {% if k.telefon %}<span class="ust-text"><i class="fa-solid fa-phone"></i> {{ k.telefon }}</span>{% else %}<span class="ust-text">—</span>{% endif %}
+                        </td>
+                        <td data-label="Rol">
+                            <span class="rol-etiket {% if k.sef %}rol-sef{% endif %}"><i class="fa-solid fa-id-badge"></i> {{ k.rol }}</span>
+                        </td>
+                        <td data-label="Kısım Şefi">
+                            {% if k.kisim_sefi %}<span class="ust-text"><i class="fa-solid fa-user-tie"></i> {{ k.kisim_sefi }}</span>{% else %}<span class="ust-text">—</span>{% endif %}
+                        </td>
+                        <td data-label="Durum">
+                            {% if not k.aktif %}
+                                <span class="badge badge-open">Pasif</span>
+                            {% elif k.mesaide %}
+                                <span class="badge badge-mesai"><i class="fa-solid fa-circle"></i> Mesaide</span>
+                            {% else %}
+                                <span class="badge badge-bos">Mesaide değil</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="bos-satir">Bu şantiyeye henüz kimse atanmamış.</p>
+        {% endif %}
+    </div>
+    {% empty %}
+    <div class="glass-card"><p class="bos-satir">Henüz şantiye oluşturulmamış. Şantiye Yönetimi'nden ekleyebilirsiniz.</p></div>
+    {% endfor %}
+
+    {% if santiyesiz %}
+    <div class="santiye-karti glass-card santiyesiz-karti">
+        <div class="santiye-karti-baslik">
+            <span class="santiye-adi uyari"><i class="fa-solid fa-triangle-exclamation"></i> Şantiyeye Atanmamış Kişiler</span>
+            <span class="kisi-sayisi">{{ santiyesiz|length }} kişi</span>
+        </div>
+        <p class="uyari-not">Bu kişiler hiçbir şantiyeye bağlı değil — kendilerine atanan kayıtları göremezler. Ekip Yönetimi'nden bir şantiyeye bağlayın.</p>
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead><tr><th>Ad Soyad</th><th>Rol</th></tr></thead>
+                <tbody>
+                    {% for k in santiyesiz %}
+                    <tr>
+                        <td data-label="Ad"><span class="kisi-ad">{{ k.ad }}</span> {% if k.ad != k.kullanici_adi %}<span class="kisi-kadi">@{{ k.kullanici_adi }}</span>{% endif %}</td>
+                        <td data-label="Rol"><span class="rol-etiket"><i class="fa-solid fa-id-badge"></i> {{ k.rol }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<style>
+    .personel-container { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 1100px; margin: 0 auto; }
+    .ekip-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
+    .page-subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+    .ozet-rozetleri { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .ozet-rozet { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.82rem; font-weight: 600; }
+    .ozet-rozet.mesai { color: #34d399; border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.1); }
+
+    .santiye-karti { padding: 0; overflow: hidden; }
+    .santiye-karti-baslik { display: flex; justify-content: space-between; align-items: center; padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--border-color); }
+    .santiye-adi { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.5rem; }
+    .santiye-adi i { color: var(--role-santiye-sefi, #38bdf8); }
+    .santiye-adi.uyari, .santiye-adi.uyari i { color: #fbbf24; }
+    .kisi-sayisi { font-size: 0.82rem; color: var(--text-muted); background: var(--bg-subtle); padding: 3px 10px; border-radius: var(--radius); }
+
+    .responsive-table-wrapper { overflow-x: auto; }
+    .dashboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .dashboard-table th { padding: 0.85rem 1.5rem; color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-color); }
+    .dashboard-table td { padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; }
+    .dashboard-table tbody tr:last-child td { border-bottom: none; }
+    .dashboard-table tbody tr:hover { background: var(--bg-subtle); }
+
+    .kisi-ad { font-weight: 600; color: var(--text-primary); }
+    .kisi-kadi { color: var(--text-muted); font-size: 0.8rem; margin-left: 0.35rem; }
+    .rol-etiket { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-secondary); font-size: 0.85rem; }
+    .rol-etiket.rol-sef { color: #38bdf8; font-weight: 600; }
+    .ust-text { color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+
+    .badge { padding: 3px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .badge-mesai { background: rgba(16,185,129,0.15); color: #34d399; display: inline-flex; align-items: center; gap: 0.35rem; }
+    .badge-mesai i { font-size: 0.55rem; }
+    .badge-bos { background: var(--bg-subtle); color: var(--text-muted); }
+
+    .santiyesiz-karti { border-color: rgba(245,158,11,0.3); }
+    .uyari-not { padding: 0.85rem 1.5rem 0; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; }
+    .bos-satir { padding: 1.5rem; color: var(--text-muted); font-size: 0.9rem; text-align: center; }
+</style>
+{% endblock %}

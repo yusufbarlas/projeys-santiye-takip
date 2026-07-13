@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Atama Süreleri - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="as-container">
+
+    <div class="as-header">
+        <div>
+            <h1 class="page-title"><i class="fa-regular fa-clock"></i> Atama Süreleri</h1>
+            <p class="page-subtitle">
+                Görev süresi dolan personel <strong>otomatik çıkarılmaz</strong>. Aşağıdan
+                <strong>siz karar verirsiniz</strong>: şantiyeden kaldırın, süreyi uzatın ya da süresiz yapın.
+            </p>
+        </div>
+        <a href="{% url 'santiye_listesi' %}" class="btn-inspect">
+            <i class="fa-solid fa-helmet-safety"></i> Şantiye Yönetimi
+        </a>
+    </div>
+
+    <!-- Süresi dolanlar: onay bekliyor -->
+    <div class="glass-card as-card">
+        <div class="as-card-head as-danger">
+            <h2><i class="fa-solid fa-triangle-exclamation"></i> Süresi Dolan Atamalar</h2>
+            <span class="as-count">{{ dolanlar|length }} kişi onay bekliyor</span>
+        </div>
+
+        {% if dolanlar %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Personel</th>
+                        <th>Şantiye</th>
+                        <th>Bitiş Tarihi</th>
+                        <th>Gecikme</th>
+                        <th style="text-align:right;">Kararınız</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in dolanlar %}
+                    <tr>
+                        <td>
+                            <span class="title-text">{{ a.user.get_full_name|default:a.user.username }}</span>
+                            <div class="as-sub">
+                                @{{ a.user.username }}
+                                {% if a.user.userprofile.role %} · {{ a.user.userprofile.role.name }}{% endif %}
+                                {% if a.user.userprofile.telefon %} · {{ a.user.userprofile.telefon }}{% endif %}
+                            </div>
+                        </td>
+                        <td><span class="badge badge-site">{{ a.santiye.name }}</span></td>
+                        <td><span class="as-sub">{{ a.bitis_tarihi|date:"d.m.Y" }}</span></td>
+                        <td><span class="badge badge-expired">{{ a.kalan_gun|add:"0"|stringformat:"d"|cut:"-" }} gün geçti</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            <!-- Kaldır -->
+                            <form method="post" action="{% url 'atama_suresi_islem' a.pk %}" style="display:inline;"
+                                  onsubmit="return confirm('{{ a.user.get_full_name|default:a.user.username|escapejs }} → {{ a.santiye.name|escapejs }}\n\nBu şantiyeden çıkarılsın mı?\nHesabı SİLİNMEZ, varsa diğer şantiyelerinde çalışmaya devam eder.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="islem" value="kaldir">
+                                <button type="submit" class="btn-remove"><i class="fa-solid fa-user-minus"></i> Kaldır</button>
+                            </form>
+
+                            <!-- Uzat -->
+                            <form method="post" action="{% url 'atama_suresi_islem' a.pk %}" style="display:inline-flex; gap:0.35rem; align-items:center;">
+                                {% csrf_token %}
+                                <input type="hidden" name="islem" value="uzat">
+                                <input type="date" name="yeni_tarih" class="as-date" required title="Yeni bitiş tarihi">
+                                <button type="submit" class="btn-extend"><i class="fa-solid fa-calendar-plus"></i> Uzat</button>
+                            </form>
+
+                            <!-- Süresiz -->
+                            <form method="post" action="{% url 'atama_suresi_islem' a.pk %}" style="display:inline;"
+                                  onsubmit="return confirm('Bu görev süresiz yapılsın mı?\n\nKişi şantiyede kalmaya devam eder, bir daha süre uyarısı gelmez.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="islem" value="suresiz">
+                                <button type="submit" class="btn-keep"><i class="fa-solid fa-infinity"></i> Süresiz Yap</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <h3>Onay bekleyen atama yok</h3>
+            <p>Süresi dolan görev bulunmuyor. Süreli atama vermek için Şantiye Yönetimi → şantiye detayındaki
+               "Görev Bitişi" alanını kullanın.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Yaklaşan bitişler -->
+    <div class="glass-card as-card">
+        <div class="as-card-head">
+            <h2><i class="fa-regular fa-calendar"></i> Yaklaşan Görev Bitişleri (30 gün)</h2>
+            <span class="as-count">{{ yaklasanlar|length }} atama</span>
+        </div>
+
+        {% if yaklasanlar %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Personel</th>
+                        <th>Şantiye</th>
+                        <th>Bitiş Tarihi</th>
+                        <th>Kalan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in yaklasanlar %}
+                    <tr>
+                        <td>
+                            <span class="title-text">{{ a.user.get_full_name|default:a.user.username }}</span>
+                            <div class="as-sub">@{{ a.user.username }}</div>
+                        </td>
+                        <td><span class="badge badge-site">{{ a.santiye.name }}</span></td>
+                        <td><span class="as-sub">{{ a.bitis_tarihi|date:"d.m.Y" }}</span></td>
+                        <td><span class="badge badge-timed">{{ a.kalan_gun }} gün kaldı</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:2rem;">
+            <p>Önümüzdeki 30 gün içinde biten görev yok.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .as-container { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; max-width: 1200px; margin: 0 auto; }
+    .as-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
+    .page-subtitle { color: var(--text-secondary); font-size: 0.95rem; max-width: 680px; line-height: 1.5; }
+
+    .as-card { padding: 1.25rem 0 0.5rem; }
+    .as-card-head { display: flex; justify-content: space-between; align-items: center; padding: 0 1.5rem 0.9rem; flex-wrap: wrap; gap: 0.5rem; }
+    .as-card-head h2 { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.5rem; }
+    .as-card-head.as-danger h2 i { color: #f87171; }
+    .as-count { color: var(--text-muted); font-size: 0.8rem; }
+
+    .responsive-table-wrapper { overflow-x: auto; }
+    .dashboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .dashboard-table th { padding: 0.85rem 1.5rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-color); }
+    .dashboard-table td { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; vertical-align: middle; }
+    .dashboard-table tbody tr:hover { background-color: var(--bg-subtle); }
+    .title-text { font-weight: 600; color: var(--text-primary); }
+    .as-sub { color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.2rem; }
+
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .badge-site { background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); }
+    .badge-timed { background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.28); color: #cbd5e1; }
+    .badge-expired { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #f87171; }
+
+    .as-date { padding: 0.42rem 0.5rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.8rem; color-scheme: dark; }
+    .as-date:focus { outline: none; border-color: var(--primary); }
+
+    .btn-inspect { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); text-decoration: none; font-size: 0.8rem; font-weight: 600; }
+    .btn-inspect:hover { background: var(--primary); color: #fff; }
+    .btn-remove { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.8rem; border-radius: var(--radius); background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); color: #f87171; cursor: pointer; font-size: 0.78rem; font-weight: 600; margin-right: 0.3rem; }
+    .btn-remove:hover { background: #ef4444; color: #fff; }
+    .btn-extend { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.8rem; border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); cursor: pointer; font-size: 0.78rem; font-weight: 600; margin-right: 0.3rem; }
+    .btn-extend:hover { background: var(--primary); color: #fff; }
+    .btn-keep { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.8rem; border-radius: var(--radius); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #4ade80; cursor: pointer; font-size: 0.78rem; font-weight: 600; }
+    .btn-keep:hover { background: #22c55e; color: #fff; }
+
+    .empty-state { text-align: center; padding: 3rem 2rem; display: flex; flex-direction: column; align-items: center; }
+    .empty-icon { font-size: 2.5rem; color: #4ade80; margin-bottom: 1rem; }
+    .empty-state h3 { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; }
+    .empty-state p { color: var(--text-secondary); max-width: 480px; font-size: 0.88rem; line-height: 1.5; }
+</style>
+{% endblock %}

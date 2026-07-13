@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Ayrılan Personel - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="ay-container">
+
+    <div class="ay-header">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-user-slash"></i> Ayrılan Personel</h1>
+            <p class="page-subtitle">
+                İşten çıkan, istifa eden veya sözleşmesi biten kişilerin arşivi.
+                Bu kişilerin hesapları <strong>kapalıdır</strong> — sisteme giriş yapamazlar.
+            </p>
+        </div>
+        <div class="ay-header-actions">
+            <a href="{% url 'ayrilanlar_excel' %}{% if aktif_neden %}?neden={{ aktif_neden }}{% endif %}" class="btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Tümünü Excel'e Aktar
+            </a>
+            <a href="{% url 'personel_durum' %}" class="btn-inspect">
+                <i class="fa-solid fa-users"></i> Çalışan Personel
+            </a>
+        </div>
+    </div>
+
+    <!-- Neden filtresi -->
+    <div class="ay-filters">
+        <a href="{% url 'ayrilanlar' %}" class="ay-chip {% if not aktif_neden %}active{% endif %}">
+            Tümü <span>{{ toplam }}</span>
+        </a>
+        {% for kod, etiket in neden_secenekleri %}
+        <a href="?neden={{ kod }}" class="ay-chip {% if aktif_neden == kod %}active{% endif %}">{{ etiket }}</a>
+        {% endfor %}
+    </div>
+
+    <div class="glass-card table-container">
+        {% if ayrilanlar %}
+        <div class="ay-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="ay-ara" class="ay-search" placeholder="İsim, telefon, rol veya şantiye ara...">
+        </div>
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table" id="ay-tablo">
+                <thead>
+                    <tr>
+                        <th>Ad Soyad</th>
+                        <th>Telefon</th>
+                        <th>Rolü</th>
+                        <th>Çalıştığı Şantiye(ler)</th>
+                        <th>Ayrılma Nedeni</th>
+                        <th>Tarih</th>
+                        <th style="text-align:right;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in ayrilanlar %}
+                    <tr>
+                        <td>
+                            <span class="title-text">{{ a.ad_soyad }}</span>
+                            <div class="ay-sub">@{{ a.kullanici_adi }}{% if a.email %} · {{ a.email }}{% endif %}</div>
+                            {% if a.aciklama %}<div class="ay-note"><i class="fa-solid fa-quote-left"></i> {{ a.aciklama }}</div>{% endif %}
+                        </td>
+                        <td>{% if a.telefon %}<span class="ay-sub">{{ a.telefon }}</span>{% else %}<span class="ay-empty">—</span>{% endif %}</td>
+                        <td><span class="ay-sub">{{ a.rol_adi|default:"—" }}</span></td>
+                        <td><span class="ay-sub">{{ a.santiyeler_str|default:"—" }}</span></td>
+                        <td>
+                            {% if a.neden == 'ISTIFA' %}<span class="badge badge-istifa">{{ a.get_neden_display }}</span>
+                            {% elif a.neden == 'CIKARILDI' %}<span class="badge badge-cikarildi">{{ a.get_neden_display }}</span>
+                            {% elif a.neden == 'SOZLESME' %}<span class="badge badge-sozlesme">{{ a.get_neden_display }}</span>
+                            {% else %}<span class="badge badge-diger">{{ a.get_neden_display }}</span>{% endif %}
+                        </td>
+                        <td>
+                            <span class="ay-sub">{{ a.ayrilma_tarihi|date:"d.m.Y H:i" }}</span>
+                            {% if a.islemi_yapan %}<div class="ay-empty">İşlem: {{ a.islemi_yapan.get_full_name|default:a.islemi_yapan.username }}</div>{% endif %}
+                        </td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            <a href="{% url 'ayrilan_excel' a.pk %}" class="btn-excel" title="Künye + puantaj + yaptığı işler (Excel)">
+                                <i class="fa-solid fa-file-excel"></i> Excel
+                            </a>
+                            <a href="{% url 'ayrilan_pdf' a.pk %}" class="btn-pdf" title="Ayrıntılı rapor (PDF)">
+                                <i class="fa-solid fa-file-pdf"></i> PDF
+                            </a>
+                            {% if a.geri_alinabilir %}
+                            <form method="post" action="{% url 'personel_iade' a.pk %}" style="display:inline;"
+                                  onsubmit="return confirm('{{ a.ad_soyad|escapejs }} işe iade edilsin mi?\n\nHesabı yeniden açılacak. Şantiye atamasını ayrıca yapmanız gerekir.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-restore" title="Hesabı yeniden aç">
+                                    <i class="fa-solid fa-rotate-left"></i> İşe İade
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-user-check"></i></div>
+            <h3>Ayrılan personel yok</h3>
+            <p>
+                {% if aktif_neden %}
+                    Bu nedenle ayrılan kimse yok. <a href="{% url 'ayrilanlar' %}">Tümünü göster</a>
+                {% else %}
+                    Henüz kimse işten ayrılmadı. Bir personeli ayırmak için Ekip Yönetimi ekranındaki
+                    <strong>"İşten Ayrıldı"</strong> butonunu kullanın.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+(function () {
+    const kutu = document.getElementById('ay-ara');
+    if (!kutu) return;
+    const satirlar = document.querySelectorAll('#ay-tablo tbody tr');
+    kutu.addEventListener('input', function () {
+        const q = this.value.toLocaleLowerCase('tr');
+        satirlar.forEach(function (tr) {
+            tr.style.display = tr.innerText.toLocaleLowerCase('tr').includes(q) ? '' : 'none';
+        });
+    });
+})();
+</script>
+
+<style>
+    .ay-container { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; max-width: 1200px; margin: 0 auto; }
+    .ay-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
+    .page-subtitle { color: var(--text-secondary); font-size: 0.95rem; max-width: 640px; line-height: 1.5; }
+
+    .ay-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .ay-chip { padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-secondary); text-decoration: none; font-size: 0.82rem; font-weight: 600; transition: all 0.2s; }
+    .ay-chip:hover { border-color: var(--primary); color: var(--text-primary); }
+    .ay-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .ay-chip span { opacity: 0.7; margin-left: 0.25rem; }
+
+    .table-container { padding: 1.25rem 0 0.5rem; }
+    .ay-search-wrap { position: relative; padding: 0 1.5rem 1rem; }
+    .ay-search-wrap i { position: absolute; left: 2.25rem; top: 0.7rem; color: var(--text-muted); font-size: 0.85rem; }
+    .ay-search { width: 100%; padding: 0.6rem 0.9rem 0.6rem 2.2rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.9rem; }
+    .ay-search:focus { outline: none; border-color: var(--primary); }
+
+    .responsive-table-wrapper { overflow-x: auto; }
+    .dashboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .dashboard-table th { padding: 0.85rem 1.5rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-color); }
+    .dashboard-table td { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; vertical-align: top; }
+    .dashboard-table tbody tr:hover { background-color: var(--bg-subtle); }
+    .title-text { font-weight: 600; color: var(--text-primary); }
+    .ay-sub { color: var(--text-secondary); font-size: 0.82rem; margin-top: 0.2rem; }
+    .ay-empty { color: var(--text-muted); font-size: 0.78rem; margin-top: 0.2rem; }
+    .ay-note { color: var(--text-muted); font-size: 0.78rem; margin-top: 0.35rem; font-style: italic; }
+
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .badge-istifa { background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); }
+    .badge-cikarildi { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #f87171; }
+    .badge-sozlesme { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.3); color: #fbbf24; }
+    .badge-diger { background: rgba(148,163,184,0.12); border: 1px solid rgba(148,163,184,0.3); color: #cbd5e1; }
+
+    .btn-inspect { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); text-decoration: none; font-size: 0.8rem; font-weight: 600; }
+    .btn-inspect:hover { background: var(--primary); color: #fff; }
+    .btn-restore { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #4ade80; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: all 0.2s; }
+    .btn-restore:hover { background: #22c55e; color: #fff; }
+    .ay-header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .btn-excel { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(22,163,74,0.12); border: 1px solid rgba(22,163,74,0.3); color: #4ade80; text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; margin-right: 0.25rem; }
+    .btn-excel:hover { background: #16a34a; color: #fff; }
+    .btn-pdf { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: var(--radius); background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.28); color: #f87171; text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; margin-right: 0.25rem; }
+    .btn-pdf:hover { background: #ef4444; color: #fff; }
+
+    .empty-state { text-align: center; padding: 3.5rem 2rem; display: flex; flex-direction: column; align-items: center; }
+    .empty-icon { font-size: 2.5rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .empty-state h3 { font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; }
+    .empty-state p { color: var(--text-secondary); max-width: 460px; font-size: 0.9rem; line-height: 1.5; }
+    .empty-state a { color: var(--primary); }
+</style>
+{% endblock %}

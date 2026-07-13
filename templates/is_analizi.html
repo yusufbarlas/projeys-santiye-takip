@@ -1,0 +1,973 @@
+{% extends 'base.html' %}
+{% block title %}İş Analizi ve Şantiye Raporları | Şantiye Takip{% endblock %}
+
+{% block extra_head %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    /* Premium Analiz Ekranı Özel CSS */
+    .analysis-container {
+        width: 100%;
+        max-width: 1300px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2.5rem;
+    }
+
+    .analysis-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+    }
+
+    .page-title {
+        font-size: 2.4rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .page-title i { color: var(--primary); }
+
+    .page-subtitle {
+        color: var(--text-secondary);
+        font-size: 1.05rem;
+        margin-top: 0.35rem;
+    }
+
+    /* Etkileşimli Filtre Barı (Glassmorphic) */
+    .filter-dashboard-bar {
+        padding: 1.25rem 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+        border-radius: var(--radius);
+        background: var(--bg-card);
+        border: 1px solid var(--bg-subtle);
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .filter-title {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .filter-form-group {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .filter-select {
+        background: var(--bg-input);
+        border: 1px solid var(--border-color);
+        color: #fff;
+        padding: 0.65rem 1.2rem;
+        border-radius: var(--radius);
+        outline: none;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        min-width: 180px;
+        transition: all 0.3s;
+    }
+
+    .filter-select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    .filter-reset-btn {
+        padding: 0.65rem 1.2rem;
+        background: var(--bg-subtle);
+        color: #fff;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.9rem;
+        font-weight: 600;
+        transition: all 0.25s;
+    }
+
+    .filter-reset-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        transform: translateY(-1px);
+    }
+
+    /* KPI Metrik Sayaç Kartları Grid */
+    .metrics-dashboard-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 1.25rem;
+    }
+
+    .metric-card-kpi {
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        border-radius: var(--radius);
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s;
+    }
+
+    .metric-card-kpi:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    .kpi-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .kpi-icon-box {
+        width: 42px;
+        height: 42px;
+        border-radius: var(--radius);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+
+    .kpi-title {
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        letter-spacing: 0.05em;
+    }
+
+    .kpi-value {
+        font-size: 2rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1.2;
+    }
+
+    .kpi-footer {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    /* Farklı Sayaç Renkleri */
+    .kpi-blue { border-left: 4px solid #3b82f6; }
+    .kpi-blue .kpi-icon-box { background: rgba(59, 130, 246, 0.12); color: #3b82f6; }
+
+    .kpi-rose { border-left: 4px solid #f43f5e; }
+    .kpi-rose .kpi-icon-box { background: rgba(244, 63, 94, 0.12); color: #f43f5e; }
+
+    .kpi-emerald { border-left: 4px solid #10b981; }
+    .kpi-emerald .kpi-icon-box { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+
+    .kpi-amber { border-left: 4px solid #f59e0b; }
+    .kpi-amber .kpi-icon-box { background: rgba(245, 158, 11, 0.12); color: #f59e0b; }
+
+    .kpi-purple { border-left: 4px solid #8b5cf6; }
+    .kpi-purple .kpi-icon-box { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
+
+    /* Sağlık Skoru Radial Progress / KPI */
+    .health-score-value {
+        font-family: 'Outfit', sans-serif;
+        text-shadow: 0 0 20px currentColor;
+    }
+
+    /* Performans Hız Kartları */
+    .performance-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+    }
+
+    @media (max-width: 768px) {
+        .performance-row { grid-template-columns: 1fr; }
+    }
+
+    .perf-card {
+        padding: 1.5rem 2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        border-radius: var(--radius);
+    }
+
+    .perf-card-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 0.75rem;
+    }
+
+    .perf-card-header i { font-size: 1.8rem; }
+    .perf-card-header h4 { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+    .perf-card-header small { color: var(--text-muted); font-size: 0.8rem; }
+
+    .perf-row-data {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.95rem;
+    }
+
+    .perf-label { color: var(--text-secondary); font-weight: 500; }
+    .perf-val { font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem; }
+
+    .time-badge-glowing {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        padding: 3px 10px;
+        border-radius: var(--radius);
+        font-size: 0.8rem;
+        color: #fff;
+    }
+
+    /* Dashboard İki Sütunlu Gridler */
+    .charts-dashboard-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.2fr;
+        gap: 1.5rem;
+    }
+
+    .charts-dashboard-grid.equal {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 992px) {
+        .charts-dashboard-grid { grid-template-columns: 1fr !important; }
+    }
+
+    .chart-box-card {
+        padding: 1.75rem;
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        min-height: 400px;
+    }
+
+    .chart-box-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 0.85rem;
+    }
+
+    .chart-box-header h3 {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .chart-canvas-wrapper {
+        flex-grow: 1;
+        position: relative;
+        width: 100%;
+        height: 100%;
+    }
+
+    /* Usta Liderlik Tablosu (Leaderboard) CSS */
+    .leaderboard-wrapper {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        max-height: 310px;
+        overflow-y: auto;
+        padding-right: 0.25rem;
+    }
+
+    .leaderboard-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
+        transition: all 0.2s;
+    }
+
+    .leaderboard-row:hover {
+        background: var(--bg-subtle);
+        border-color: rgba(255, 255, 255, 0.15);
+        transform: scale(1.01);
+    }
+
+    .leaderboard-left {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .rank-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.85rem;
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+    }
+
+    .rank-first { background: rgba(253, 224, 71, 0.15); color: #fde047; border: 1px solid rgba(253, 224, 71, 0.3); }
+    .rank-second { background: rgba(226, 232, 240, 0.15); color: #cbd5e1; border: 1px solid rgba(226, 232, 240, 0.3); }
+    .rank-third { background: rgba(203, 109, 81, 0.15); color: #fda4af; border: 1px solid rgba(203, 109, 81, 0.3); }
+
+    .leaderboard-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+
+    .leaderboard-name {
+        font-weight: 600;
+        color: var(--text-primary);
+        font-size: 0.95rem;
+    }
+
+    .leaderboard-details {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    .leaderboard-right {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .progress-micro-bar {
+        width: 100px;
+        height: 6px;
+        background: var(--bg-subtle);
+        border-radius: 3px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .progress-micro-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--primary), #06b6d4);
+        border-radius: 3px;
+    }
+
+    .leaderboard-rate {
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--text-primary);
+        width: 50px;
+        text-align: right;
+    }
+
+    .leaderboard-speed {
+        font-size: 0.8rem;
+        color: #60a5fa;
+        font-weight: 600;
+        background: rgba(96, 165, 250, 0.08);
+        padding: 2px 6px;
+        border-radius: 6px;
+        min-width: 65px;
+        text-align: center;
+    }
+
+    /* Ada Analiz Matrisi Tablosu */
+    .analysis-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .custom-analiz-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.9rem;
+    }
+
+    .custom-analiz-table th {
+        background: var(--bg-subtle);
+        padding: 1rem 1.25rem;
+        font-weight: 700;
+        color: #fff;
+        border-bottom: 2px solid var(--border-color);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+
+    .custom-analiz-table td {
+        padding: 1.1rem 1.25rem;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--text-secondary);
+    }
+
+    .custom-analiz-table tr:hover td {
+        background: var(--bg-subtle);
+        color: #fff;
+    }
+
+    .badge-tag {
+        display: inline-block;
+        padding: 3px 7px;
+        border-radius: 6px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        margin-right: 0.25rem;
+    }
+
+    .badge-open-tag { background: rgba(244, 63, 94, 0.1); color: var(--status-open); }
+    .badge-master-tag { background: rgba(245, 158, 11, 0.1); color: var(--status-master); }
+    .badge-awaiting-tag { background: rgba(14, 165, 233, 0.1); color: var(--status-awaiting); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="analysis-container">
+    
+    <!-- Başlık Bloğu -->
+    <div class="analysis-header">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-chart-pie"></i> Şantiye Performans Analizi</h1>
+            <p class="page-subtitle">Şantiye Takip imalat noksanları ve CİMER taleplerine ait iş yükü & usta analiz merkezi.</p>
+        </div>
+    </div>
+
+    <!-- Etkileşimli Filtre Barı (Form) -->
+    <form method="get" class="filter-dashboard-bar">
+        <div class="filter-title">
+            <i class="fa-solid fa-sliders" style="color: var(--primary);"></i>
+            <span>Grafikleri ve Raporları Filtrele:</span>
+        </div>
+        
+        <div class="filter-form-group">
+            <!-- Şantiye Filtresi: admin tümünü, çoklu şantiyedeki şef/usta kendi şantiyelerini seçer -->
+            {% if santiye_list %}
+            <select name="santiye" class="filter-select" onchange="this.form.submit()">
+                <option value="all" {% if active_santiye_id == 'all' %}selected{% endif %}>--- Tüm Şantiyeler ---</option>
+                {% for s in santiye_list %}
+                <option value="{{ s.id }}" {% if active_santiye_id == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            <!-- Ada Filtresi (dinamik) -->
+            <select name="ada" class="filter-select" onchange="this.form.submit()">
+                <option value="all" {% if active_ada == 'all' %}selected{% endif %}>--- Tüm Adalar ---</option>
+                {% for ada in ada_list %}
+                <option value="{{ ada }}" {% if active_ada == ada %}selected{% endif %}>{{ ada }}</option>
+                {% endfor %}
+            </select>
+
+            <!-- Zaman Filtresi -->
+            <select name="timeframe" class="filter-select" onchange="this.form.submit()">
+                <option value="all" {% if active_timeframe == 'all' %}selected{% endif %}>Tüm Zamanlar</option>
+                <option value="30" {% if active_timeframe == '30' %}selected{% endif %}>Son 30 Gün</option>
+                <option value="90" {% if active_timeframe == '90' %}selected{% endif %}>Son 90 Gün</option>
+            </select>
+
+            {% if active_ada != 'all' or active_timeframe != 'all' %}
+                <a href="{% url 'is_analizi' %}" class="filter-reset-btn">
+                    <i class="fa-solid fa-rotate-left"></i> Filtreleri Temizle
+                </a>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- KPI Sayaç Paneli -->
+    <div class="metrics-dashboard-grid">
+        <!-- Toplam İş Yükü -->
+        <div class="metric-card-kpi glass-card tilt-card kpi-blue">
+            <div class="kpi-header">
+                <span class="kpi-title">Toplam İş Yükü</span>
+                <div class="kpi-icon-box"><i class="fa-solid fa-list-check"></i></div>
+            </div>
+            <div class="kpi-value">{{ total_defects }}</div>
+            <div class="kpi-footer"><i class="fa-solid fa-info-circle"></i> Kayıtlı Kusur + CİMER</div>
+        </div>
+
+        <!-- Aktif Açık İşler -->
+        <div class="metric-card-kpi glass-card tilt-card kpi-amber">
+            <div class="kpi-header">
+                <span class="kpi-title">Aktif Açık İş</span>
+                <div class="kpi-icon-box"><i class="fa-solid fa-folder-open"></i></div>
+            </div>
+            <div class="kpi-value">{{ open_defects }}</div>
+            <div class="kpi-footer"><i class="fa-solid fa-hourglass-start"></i> Onarım Bekleyenler</div>
+        </div>
+
+        <!-- Aktif CİMER Sayacı -->
+        <div class="metric-card-kpi glass-card tilt-card kpi-rose">
+            <div class="kpi-header">
+                <span class="kpi-title">Aktif CİMER</span>
+                <div class="kpi-icon-box"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+            <div class="kpi-value">{{ cimer_active_count }}</div>
+            <div class="kpi-footer" style="color: #fda4af;"><i class="fa-solid fa-bolt"></i> Düzeltme Aşamasında</div>
+        </div>
+
+        <!-- Çözülen Toplam -->
+        <div class="metric-card-kpi glass-card tilt-card kpi-emerald">
+            <div class="kpi-header">
+                <span class="kpi-title">Kapatılan İşler</span>
+                <div class="kpi-icon-box"><i class="fa-solid fa-circle-check"></i></div>
+            </div>
+            <div class="kpi-value">{{ closed_defects }}</div>
+            <div class="kpi-footer"><i class="fa-solid fa-check-double"></i> Çözülmüş ve Onaylanmış</div>
+        </div>
+
+        <!-- Proje Sağlık Skoru (Yeni) -->
+        <div class="metric-card-kpi glass-card tilt-card" style="border-left: 4px solid {{ health_color }};">
+            <div class="kpi-header">
+                <span class="kpi-title">Proje Sağlık Skoru</span>
+                <div class="kpi-icon-box" style="background: var(--bg-subtle); color: {{ health_color }};"><i class="fa-solid fa-heart-pulse"></i></div>
+            </div>
+            <div class="kpi-value health-score-value" style="color: {{ health_color }};">{{ health_score }}<span style="font-size: 1.1rem; font-weight: 500;">/100</span></div>
+            <div class="kpi-footer" style="color: {{ health_color }}; font-weight: 700;"><i class="fa-solid fa-award"></i> {{ health_label }}</div>
+        </div>
+
+        <!-- CİMER Çözüm Başarı Yüzdesi (Yeni) -->
+        <div class="metric-card-kpi glass-card tilt-card kpi-purple">
+            <div class="kpi-header">
+                <span class="kpi-title">CİMER Başarı Oranı</span>
+                <div class="kpi-icon-box"><i class="fa-solid fa-percent"></i></div>
+            </div>
+            <div class="kpi-value">{{ cimer_success_rate }}<span style="font-size: 1.1rem; font-weight: 500;">%</span></div>
+            <div class="kpi-footer"><i class="fa-solid fa-shield-halved"></i> Çözüm Başarı Yüzdesi</div>
+        </div>
+    </div>
+
+    <!-- Hız ve Performans Kronometresi -->
+    <div class="performance-row">
+        <!-- Usta Kronometresi -->
+        <div class="perf-card glass-card">
+            <div class="perf-card-header">
+                <i class="fa-solid fa-user-clock text-rose" style="text-shadow: 0 0 10px rgba(244, 63, 94, 0.3);"></i>
+                <div>
+                    <h4>Usta Onarım Kronometresi</h4>
+                    <small>Kusurun açılışından ustanın tamamlanma fotoğrafı yüklemesine kadar geçen süre</small>
+                </div>
+            </div>
+            <div class="perf-row-data">
+                <span class="perf-label">En Hızlı Çalışan Usta:</span>
+                <span class="perf-val text-emerald">
+                    {{ fastest_usta_name }} 
+                    <span class="time-badge-glowing">{% if fastest_usta_time > 0 %}{{ fastest_usta_time }} Saat{% else %}-{% endif %}</span>
+                </span>
+            </div>
+            <div class="perf-row-data" style="margin-top: 0.25rem;">
+                <span class="perf-label">En Düşük Reaksiyonlu Usta:</span>
+                <span class="perf-val text-rose">
+                    {{ slowest_usta_name }} 
+                    <span class="time-badge-glowing">{% if slowest_usta_time > 0 %}{{ slowest_usta_time }} Saat{% else %}-{% endif %}</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Ada Kronometresi -->
+        <div class="perf-card glass-card">
+            <div class="perf-card-header">
+                <i class="fa-solid fa-map-location-dot text-amber" style="text-shadow: 0 0 10px rgba(245, 158, 11, 0.3);"></i>
+                <div>
+                    <h4>Ada Çözüm Hızı Kronometresi</h4>
+                    <small>Kusurun oluşturulmasından nihai şef onayına kadar geçen toplam süre</small>
+                </div>
+            </div>
+            <div class="perf-row-data">
+                <span class="perf-label">En Hızlı Çözümlenen Ada:</span>
+                <span class="perf-val text-emerald">
+                    {{ fastest_ada_name }} 
+                    <span class="time-badge-glowing">{% if fastest_ada_time > 0 %}{{ fastest_ada_time }} Saat{% else %}-{% endif %}</span>
+                </span>
+            </div>
+            <div class="perf-row-data" style="margin-top: 0.25rem;">
+                <span class="perf-label">En Yavaş Çözümlenen Ada:</span>
+                <span class="perf-val text-rose">
+                    {{ slowest_ada_name }} 
+                    <span class="time-badge-glowing">{% if slowest_ada_time > 0 %}{{ slowest_ada_time }} Saat{% else %}-{% endif %}</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafik Panelleri Row 1: Yoğunluk & Trend -->
+    <div class="charts-dashboard-grid">
+        <!-- Ada Kusur & CİMER Dağılımı -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-chart-pie" style="color: #60a5fa;"></i> Adalara Göre İmalat Yoğunluğu (Çift Halka)</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+                <canvas id="adaChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Aylık Trend Eğrisi -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-chart-line" style="color: #f43f5e;"></i> Aylık Kusur / Şikayet Açılış & Kapanış Trendi</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafik Panelleri Row 2: Usta Analizleri & Liderlik Tablosu -->
+    <div class="charts-dashboard-grid">
+        <!-- Usta Sorumluluk Dağılımı -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-user-gear" style="color: #f59e0b;"></i> Usta Sorumluluk ve Başarı Grafiği</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+                <canvas id="ustaChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Usta Liderlik Tablosu (Gamification) -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-medal" style="color: #fde047; text-shadow: 0 0 10px rgba(253, 224, 71, 0.3);"></i> Usta Performans Liderlik Tablosu</h3>
+            </div>
+            <div class="leaderboard-wrapper">
+                {% for usta in leaderboard %}
+                <div class="leaderboard-row">
+                    <div class="leaderboard-left">
+                        <div class="rank-badge {% if forloop.counter == 1 %}rank-first{% elif forloop.counter == 2 %}rank-second{% elif forloop.counter == 3 %}rank-third{% endif %}">
+                            {{ forloop.counter }}
+                        </div>
+                        <div class="leaderboard-info">
+                            <span class="leaderboard-name">{{ usta.name }}</span>
+                            <span class="leaderboard-details">Toplam Görev: {{ usta.total }} | Açık: {{ usta.open }} | Kapatılan: {{ usta.closed }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="leaderboard-right">
+                        <div class="progress-micro-bar">
+                            <div class="progress-micro-fill" style="width: {{ usta.rate }}%;"></div>
+                        </div>
+                        <span class="leaderboard-rate">{{ usta.rate }}%</span>
+                        {% if usta.avg_hours > 0 %}
+                            <span class="leaderboard-speed" title="Ortalama İş Bitirme Hızı"><i class="fa-regular fa-clock"></i> {{ usta.avg_hours }} sa</span>
+                        {% else %}
+                            <span class="leaderboard-speed" style="background: var(--bg-subtle); color: var(--text-muted);">-</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-secondary" style="text-align: center; padding: 2rem;">Kayıtlı usta bulunmuyor.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafik Panelleri Row 3: Hız Performans Grafikleri -->
+    <div class="charts-dashboard-grid equal">
+        <!-- Usta Süreleri -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-clock-rotate-left" style="color: #60a5fa;"></i> Ustaların Ortalama İş Tamamlama Hızları (Saat)</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+                <canvas id="ustaTimeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Ada Süreleri -->
+        <div class="chart-box-card glass-card lift-card">
+            <div class="chart-box-header">
+                <h3><i class="fa-solid fa-stopwatch-20" style="color: #10b981;"></i> Adaların Ortalama Çözüm Hızları (Saat)</h3>
+            </div>
+            <div class="chart-canvas-wrapper">
+                <canvas id="adaTimeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ada Bazlı İş Yükü ve Rapor Matrisi -->
+    <div class="chart-box-card glass-card lift-card" style="min-height: auto;">
+        <div class="chart-box-header">
+            <h3><i class="fa-solid fa-table-cells" style="color: var(--primary);"></i> Ada Bazlı İş Yükü ve Süre Analiz Matrisi</h3>
+        </div>
+        
+        <div class="analysis-table-wrapper">
+            <table class="custom-analiz-table">
+                <thead>
+                    <tr>
+                        <th>Ada Adı</th>
+                        <th style="text-align: center;">Toplam Kusur/Şikayet</th>
+                        <th style="text-align: center;">Aktif Aşamalar</th>
+                        <th style="text-align: center;">Giderilen / Çözüldü</th>
+                        <th style="text-align: center;">Ortalama Çözüm Hızı</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ada in ada_analytics %}
+                    <tr>
+                        <td class="ada-name-cell">{{ ada.name }}</td>
+                        <td style="text-align: center; font-weight: 700; color: #fff;">{{ ada.total }}</td>
+                        <td style="text-align: center;">
+                            <span class="badge-tag badge-open-tag">{{ ada.open }} Açık</span>
+                            <span class="badge-tag badge-master-tag">{{ ada.master }} Kısım Şefi</span>
+                            <span class="badge-tag badge-awaiting-tag">{{ ada.awaiting }} Şantiye Şefi</span>
+                        </td>
+                        <td style="text-align: center; color: var(--status-closed); font-weight: 700;">{{ ada.closed }}</td>
+                        <td style="text-align: center; font-weight: 600; color: #60a5fa;">
+                            {% if ada.avg_hours > 0 %}
+                                {{ ada.avg_hours }} Saat
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Chart.js Yapılandırma Scripti -->
+<script>
+    // Chart.js Gece Modu Stilleri
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.borderColor = 'var(--bg-subtle)';
+
+    // 1. Doughnut Çift Halka Çizimi (Ada Dağılımı)
+    const adaLabels = {{ ada_labels|safe }};
+    const adaValuesDefect = {{ ada_values_defect|safe }};
+    const adaValuesCimer = {{ ada_values_cimer|safe }};
+    
+    new Chart(document.getElementById('adaChart'), {
+        type: 'doughnut',
+        data: {
+            labels: adaLabels,
+            datasets: [
+                {
+                    label: 'CİMER Şikayetleri',
+                    data: adaValuesCimer,
+                    backgroundColor: [
+                        'rgba(244, 63, 94, 0.8)',   // Rose
+                        'rgba(239, 68, 68, 0.8)',   // Red
+                        'rgba(245, 158, 11, 0.8)',  // Amber
+                        'rgba(251, 146, 60, 0.8)'   // Orange
+                    ],
+                    borderColor: 'var(--bg-card)',
+                    borderWidth: 2
+                },
+                {
+                    label: 'Normal Kusurlar',
+                    data: adaValuesDefect,
+                    backgroundColor: [
+                        'rgba(240, 169, 33, 0.70)',  // Amber (vurgu rengi)
+                        'rgba(59, 130, 246, 0.65)',  // Mavi
+                        'rgba(56, 189, 248, 0.65)',  // Açık mavi
+                        'rgba(34, 197, 94, 0.65)'    // Yeşil
+                    ],
+                    borderColor: 'var(--bg-card)',
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        font: { size: 11, weight: '500' }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.dataset.label || '';
+                            const val = context.raw || 0;
+                            const ada = context.label || '';
+                            return `${label} (${ada}): ${val} adet`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // 2. Usta İş Yükü ve Başarı Çubuğu (Kusur + CİMER)
+    const ustaNames = {{ usta_names|safe }};
+    const ustaOpen = {{ usta_open|safe }};
+    const ustaClosed = {{ usta_closed|safe }};
+
+    new Chart(document.getElementById('ustaChart'), {
+        type: 'bar',
+        data: {
+            labels: ustaNames,
+            datasets: [
+                {
+                    label: 'Aktif İşler',
+                    data: ustaOpen,
+                    backgroundColor: 'rgba(245, 158, 11, 0.75)',
+                    borderRadius: 6
+                },
+                {
+                    label: 'Tamamlananlar',
+                    data: ustaClosed,
+                    backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                    borderRadius: 6
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { font: { size: 11, weight: '500' } }
+                }
+            }
+        }
+    });
+
+    // 3. Usta Hız Grafiği (Saat)
+    const ustaAvgHours = {{ usta_avg_hours|safe }};
+    new Chart(document.getElementById('ustaTimeChart'), {
+        type: 'bar',
+        data: {
+            labels: ustaNames,
+            datasets: [{
+                label: 'Ortalama Süre (Saat)',
+                data: ustaAvgHours,
+                backgroundColor: 'rgba(59, 130, 246, 0.75)',
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, title: { display: true, text: 'Saat' } }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    // 4. Ada Hız Grafiği (Saat)
+    const adaClosedTimes = {{ ada_closed_times|safe }};
+    new Chart(document.getElementById('adaTimeChart'), {
+        type: 'bar',
+        data: {
+            labels: adaLabels,
+            datasets: [{
+                label: 'Ortalama Çözüm Süresi (Saat)',
+                data: adaClosedTimes,
+                backgroundColor: [
+                    'rgba(244, 63, 94, 0.65)',
+                    'rgba(245, 158, 11, 0.65)',
+                    'rgba(59, 130, 246, 0.65)',
+                    'rgba(16, 185, 129, 0.65)'
+                ],
+                borderColor: [
+                    'rgba(244, 63, 94, 1)',
+                    'rgba(245, 158, 11, 1)',
+                    'rgba(59, 130, 246, 1)',
+                    'rgba(16, 185, 129, 1)'
+                ],
+                borderWidth: 1.5,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, title: { display: true, text: 'Saat' } }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    // 5. Aylık Trend Çizgisi
+    const trendMonths = {{ trend_months|safe }};
+    const trendCreated = {{ trend_created|safe }};
+    const trendClosed = {{ trend_closed|safe }};
+
+    new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+            labels: trendMonths,
+            datasets: [
+                {
+                    label: 'Açılan Kayıtlar',
+                    data: trendCreated,
+                    borderColor: 'rgba(244, 63, 94, 0.85)',
+                    backgroundColor: 'rgba(244, 63, 94, 0.04)',
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 3
+                },
+                {
+                    label: 'Kapatılan Kayıtlar',
+                    data: trendClosed,
+                    borderColor: 'rgba(16, 185, 129, 0.85)',
+                    backgroundColor: 'rgba(16, 185, 129, 0.04)',
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true }
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { font: { size: 11, weight: '500' } }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

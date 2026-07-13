@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}Yeni Kusur Bildir - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    
+    <!-- Başlık Çubuğu -->
+    <div class="form-header-bar">
+        <a href="{% url 'dashboard' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Geri Dön
+        </a>
+        <h1 class="page-title">Yeni Kusur Bildirimi</h1>
+    </div>
+
+    <!-- Kusur Ekleme Kartı -->
+    <div class="glass-card form-card">
+        <form method="post" enctype="multipart/form-data" class="defect-form">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen formdaki hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Başlık -->
+            <div class="form-group">
+                <label for="{{ form.title.id_for_label }}">
+                    <i class="fa-solid fa-heading"></i> Kusur Başlığı <span class="required">*</span>
+                </label>
+                {{ form.title }}
+                <small class="form-help">Kusuru veya eksik imalatı kısaca tanımlayan bir başlık giriniz (Örn: Duvar Boya Çatlağı).</small>
+            </div>
+
+            <!-- Açıklama -->
+            <div class="form-group">
+                <label for="{{ form.description.id_for_label }}">
+                    <i class="fa-solid fa-align-left"></i> Detaylı Açıklama <span class="required">*</span>
+                </label>
+                {{ form.description }}
+                <small class="form-help">Kusurun durumu ve yapılması gereken müdahaleyi detaylandırın.</small>
+            </div>
+
+            <!-- Şantiye Seçimi -->
+            {% if form.santiye.field.queryset.exists %}
+            <div class="form-group">
+                <label for="{{ form.santiye.id_for_label }}">
+                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
+                </label>
+                {{ form.santiye }}
+                <small class="form-help">Bu kaydın ait olduğu şantiyeyi seçin.</small>
+            </div>
+            {% endif %}
+
+            <!-- Lokasyon / Konum Bilgileri -->
+            <div class="location-dropdown-grid">
+                <!-- Ada -->
+                <div class="form-group">
+                    <label for="id_ada">
+                        <i class="fa-solid fa-map-location-dot"></i> Ada <span class="required">*</span>
+                    </label>
+                    {{ form.ada }}
+                </div>
+
+                <!-- Blok -->
+                <div class="form-group">
+                    <label for="id_blok">
+                        <i class="fa-solid fa-cubes"></i> Blok Seçimi <span class="required">*</span>
+                    </label>
+                    {{ form.blok }}
+                </div>
+
+                <!-- Daire / Mahal -->
+                <div class="form-group">
+                    <label for="id_daire_mahal">
+                        <i class="fa-solid fa-house-chimney-window"></i> Daire / Mahal <span class="required">*</span>
+                    </label>
+                    {{ form.daire_mahal }}
+                </div>
+            </div>
+
+            <!-- Taşeron Usta Atama -->
+            <div class="form-group">
+                <label for="{{ form.assigned_to.id_for_label }}">
+                    <i class="fa-solid fa-user-gear"></i> Atanacak Taşeron Usta <span class="required">*</span>
+                </label>
+                {{ form.assigned_to }}
+                <small class="form-help">Bu kusurun giderilmesinden sorumlu olacak kayıtlı ustayı seçiniz.</small>
+            </div>
+
+            <!-- Kusur Görseli (İlk Görsel) -->
+            <div class="form-group">
+                <label for="{{ form.initial_image.id_for_label }}">
+                    <i class="fa-solid fa-camera"></i> Kusur Fotoğrafı Yükle <span class="required">*</span>
+                </label>
+                {{ form.initial_image }}
+                <small class="form-help">Mevcut kusuru gösteren net bir fotoğraf yüklenmesi zorunludur.</small>
+            </div>
+
+            <!-- Butonlar -->
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Kaydet ve Ustaya Ata
+                </button>
+                <a href="{% url 'dashboard' %}" class="btn-secondary">
+                    İptal Et
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<style>
+    .location-dropdown-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+    }
+
+    @media (max-width: 600px) {
+        .location-dropdown-grid {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+    }
+
+    .form-container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-header-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .btn-back:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+
+    .page-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .form-card {
+        padding: 2.5rem;
+    }
+
+    .defect-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .required {
+        color: var(--status-open);
+        font-weight: 700;
+        margin-left: 2px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    .form-errors-box {
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+        padding: 1rem;
+        border-radius: var(--radius);
+        color: #fb7185;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-errors-box h4 {
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .form-errors-box ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+        font-size: 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+</style>
+
+{% endblock %}

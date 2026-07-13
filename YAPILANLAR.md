@@ -1,0 +1,185 @@
+# Şantiye Takip — Yapılanlar Günlüğü
+
+## 📅 13 Temmuz 2026 — (3. tur)
+
+### 🎨 Arayüz Yenileme: İnşaat Kurumsal Tema + Daraltılabilir Menü
+
+**Görsel dil değişti:** Koyu cam (glassmorphism) + neon + 3D tilt →
+**koyu antrasit + baret sarısı (amber) vurgu, düz opak yüzeyler, keskin kenarlar, az gölge.**
+
+- **Palet:** `--primary` indigo (#6366f1) → **amber (#f0a921)**. Amber üstünde beyaz okunmadığı için
+  `--primary-ink` (koyu mürekkep) değişkeni eklendi — butonlarda yazı koyu.
+- **Yüzeyler:** `backdrop-filter` (cam) tamamen kaldırıldı, kartlar opak. Köşeler 20px → **6px**.
+  Neon glow gölgeler kaldırıldı; durum kartları artık **kalın sol kenar şeridiyle** ayrışıyor.
+  3D tilt/kalkma efektleri kaldırıldı (hover'da yalnızca kenar belirginleşiyor).
+- **Durum renkleri korundu** (açık/kontrolde/onayda/kapalı) ama neon parlaklığı düşürüldü.
+- **Daraltılabilir yan menü:** başlıktaki `«` butonu menüyü 280px → 76px **ikon moduna** alır;
+  ikon üstüne gelince isim baloncuğu çıkar. Tercih `localStorage`'da saklanır ve sayfa boyanmadan
+  önce uygulanır (titreme yok). Mobilde devre dışı — menü orada zaten tam ekran açılıyor.
+- **Açık tema** yeni palete uyarlandı (kağıt beyazı zemin + koyulaştırılmış amber).
+
+**Teknik temizlik:**
+- Şablonlarda **sabit kodlanmış 49 indigo renk** ve tüm cam efekti kalıntıları temizlendi;
+  hepsi CSS değişkenlerine bağlandı. Artık **tek yerden** (`:root`) renk değiştirilebiliyor.
+- Sayfa içi `<style>` bloklarındaki sabit `color: #fff` metinler temaya bağlandı (açık temada
+  görünmez metin sorunu önlendi) — buton/rozet üstündeki beyazlar korundu.
+- **Yedek:** eski tema `static/css/styles_eski.css` olarak duruyor, geri dönülebilir.
+
+**Test:** 49/49 test geçiyor, 22 sayfanın tamamı açılıyor. İşlevde değişiklik yok.
+
+---
+
+## 📅 13 Temmuz 2026 — (2. tur)
+
+### 📄 Gerçek Excel/PDF Çıktıları, Şantiye Sekmeleri, Süreli Atama, İş Arşivi
+
+**Aşama 7 — Excel/PDF altyapısı**
+- `openpyxl` + `reportlab` kuruldu (`requirements.txt`'e eklendi).
+- Yeni `kusur_takip/export.py`: gerçek `.xlsx` (biçimli başlık, çok sekme, donmuş satır) ve
+  gerçek `.pdf` (A4, künye kutusu, özet kartları, tablo, sayfa numarası, imza alanı) üretir.
+- **Türkçe karakter notu:** PDF'te standart Helvetica `ş/ğ/ı/İ` basamıyor. reportlab ile gelen
+  **Vera.ttf gömülüyor** — Windows'ta da Linux sunucuda da çalışır, ek font kurulumu gerekmez.
+
+**Aşama 8 — Ayrılan personel dosyası**
+- Ayrılanlar ekranında her kişi için **Excel** ve **PDF** butonu + "Tümünü Excel'e Aktar".
+- **Excel:** 3 sekme — `Künye` (bilgiler + özet), `Puantaj` (tüm mesailer), `Yaptığı İşler` (kusur + CİMER).
+- **PDF (daha detaylı):** künye, çalışma özeti (toplam çalışma/mola, kapatılan/açık iş),
+  puantaj dökümü (toplam satırlı), iş dökümü (**her işin durum geçmişiyle**), CİMER tablosu, imza alanı.
+
+**Aşama 9 — Çoklu şantiye sekmeleri**
+- Şantiye seçici artık sadece admin'de değil: **birden fazla şantiyede çalışan usta/şef** de
+  panelde **sekmelerle** (`Tümü | rams2 | rams3`) geçiş yapıyor. İş Analizi ekranında da geçerli.
+- Tek şantiyedeki kullanıcıya sekme gösterilmez (kalabalık yapmasın).
+- **Güvenlik:** URL'den (`?santiye=<id>`) çalışmadığı bir şantiye zorlanamaz — filtre yok sayılır.
+
+**Aşama 10 — Süreli atama + yönetici onayı**
+- Yeni `AtamaSuresi` modeli. Şantiye detayında "Ata" satırında **Görev Bitişi** tarihi (boş = süresiz).
+- Süre dolunca kişi **otomatik çıkarılmaz**: yöneticiye **bir kez** bildirim gider ve yeni
+  **"Atama Süreleri"** ekranına düşer. Yan menüde kırmızı sayı rozeti çıkar.
+- Yönetici üç seçenekten birini seçer: **Kaldır** / **Uzat** (yeni tarih) / **Süresiz Yap**.
+- "Kaldır" kişiyi yalnızca o şantiyeden çıkarır — hesabı kapatılmaz, diğer şantiyeleri korunur.
+- Şantiye detayında süreli görevler "Bitiş: gg.aa.yyyy", süresi geçenler kırmızı "Süre doldu" rozetiyle.
+
+**Aşama 11 — Genel iş arşivi**
+- Yeni **"İş Arşivi"** ekranı (yan menüde): kapatılmış kusurlar + çözülmüş CİMER şikayetleri.
+- Filtreler: şantiye, ada, işi yapan, tür, tarih aralığı + canlı arama.
+- **Yazdır** (temiz rapor sayfası), **Excel** ve **PDF** çıktıları — filtreler çıktıya da yansır.
+- Kapsam: admin tümünü, şef kendi şantiyelerini, **usta yalnızca kendi tamamladığı işleri** görür.
+
+**Aşama 12 — "Personel" rolü + rol doğrulaması**
+- Yeni **Personel** rolü: usta gibi **iş yapar** (tamamlanma fotoğrafı + puantaj), kontrol/onay yetkisi yok.
+  Demo hesabı: `personel / Santiye123!`
+- Rol ayrımı testle sabitlendi: **Şef kontrol eder/kapatır/ekip yönetir ama sahada iş yapmaz;
+  Kısım Şefi ara kontrol yapıp şefe gönderir; Usta ve Personel işi yapar.**
+
+**Test:** Test sayısı **25 → 49**. Tüm sayfalar (22 rota) gerçek veritabanıyla açılıyor.
+
+---
+
+## 📅 13 Temmuz 2026
+
+### 👥 Çoklu Şantiye Ataması + Ayrılan Personel Arşivi
+
+**Sorun:** Bir kişi (şef/usta) yalnızca **tek şantiyeye** bağlanabiliyordu. Aynı kişiyi ikinci
+şantiyede çalıştırmak için **ikinci bir hesap açmak** gerekiyordu. Ayrıca işten ayrılanlar için
+bir akış yoktu; "Sil" butonu kişiyi gerçekten siliyor ve **tüm iş geçmişini de yok ediyordu**.
+
+**Aşama 1 — Veri modeli**
+- `UserProfile.telefon` alanı eklendi.
+- `UserProfile.santiyeler` (**çoklu şantiye**, M2M) eklendi. `santiye` alanı **"birincil şantiye"**
+  olarak kaldı (yeni kayıt/puantaj bunun üstüne açılır).
+- Yeni `AyrilanPersonel` modeli (ad, telefon, rol, şantiyeler, neden, tarih, işlemi yapan).
+- Migrationlar: `0012_userprofile_santiyeler_...`, `0013_santiye_baglarini_tasi` (mevcut şantiye
+  bağları otomatik yeni alana kopyalandı — eski veriler bozulmadı).
+
+**Aşama 2 — Çoklu şantiye izolasyonu**
+- `visible_santiye_ids()` artık şeflik + çoklu atama + birincil şantiyenin **birleşimini** döndürür.
+- İki şantiyede çalışan bir usta **tek hesapla** ikisinin de işlerini/bildirimlerini görür.
+- Ekip listesi, personel durumu, usta seçim listeleri çoklu atamaya göre çalışıyor.
+- Ekip Ekle/Düzenle formunda **telefon** ve **çoklu şantiye seçimi** (Ctrl ile birden fazla).
+
+**Aşama 3+4 — Şantiye detay sayfası + tek tuşla atama** (Şantiye Yönetimi → şantiye adına tıkla)
+- Rol başlıkları altında gruplu personel: Şantiye Şefleri / Kısım Şefleri / Taşeron Ustalar / Diğer.
+- Her satırda ad, **telefon**, e-posta, bağlı kısım şefi, "Mesaide" ve **"Ayrıca: X Şantiyesi"** rozeti.
+- **"Mevcut Personeli Bu Şantiyeye Ata"** paneli: arama + **tek tuşla "Ata"**. Kişi başka şantiyede
+  çalışıyor olsa bile **ek olarak** atanır, eski şantiyesinden kopmaz — **yeni hesap açılmaz**.
+- Rolü "Şantiye Şefi" olan kişi atanınca şantiyenin şef listesine de eklenir. Kişiye bildirim gider.
+- "Çıkar" butonu: kişiyi sadece o şantiyeden çıkarır, hesabı silmez.
+
+**Aşama 5 — İşten ayrılan personel**
+- Ekip Yönetimi ve şantiye detayındaki **"İşten Ayrıldı"** butonu → neden (İstifa / İşten Çıkarıldı /
+  Sözleşme Bitti / Diğer) + açıklama + onay kutusu.
+- İşlem: hesap **kapatılır (bir daha giriş yapamaz)**, şantiye bağları koparılır, açık mesaisi
+  otomatik paydos edilir, kişi **Ayrılanlar** arşivine yazılır.
+- **Geçmiş kusur/CİMER/puantaj kayıtları korunur.** (Gerçek silme, `Kusur.assigned_to` CASCADE
+  olduğu için iş geçmişini de yok ederdi — bu yüzden "kapat + arşivle" tercih edildi.)
+- **Ayrılan Personel** ekranı (yan menüde): arama + neden filtresi + **"İşe İade"** butonu.
+- Eski tehlikeli "Sil" rotası artık silmiyor, güvenli ayrılma ekranına yönlendiriyor.
+
+**Aşama 6 — Test**
+- Test sayısı **10 → 25**. Yeni testler: çoklu atama yeni hesap açmıyor mu, iki şantiyedeki usta
+  ikisinin işlerini görüyor mu, ayrılan giriş yapabiliyor mu (yapamamalı), **ayrılınca iş geçmişi
+  duruyor mu**, işe iade, yetki kontrolleri.
+- 16 sayfanın tamamı gerçek veritabanıyla açılıyor (smoke test).
+
+**Not:** Tüm bu ekranlar **yalnızca yönetici (admin)** erişimine açıktır.
+
+---
+
+## 📅 12 Temmuz 2026
+
+### 🚚 Taşıma & Altyapı Düzeltmeleri
+- Proje **OneDrive dışına** taşındı: artık `C:\santiye_takip` (kırmızı X / senkron sorunları bitti).
+  - Masaüstünde **"Santiye Takip Baslat"** kısayolu oluşturuldu → tek tıkla çalışır.
+  - Eski `OneDrive\Desktop\santiye_takip` klasörü **kullanılmıyor** (silinmedi, VS Code açık tutuyor).
+  - ⚠️ Bundan sonra hep `C:\santiye_takip` kopyası kullanılacak.
+- `baslat.bat` sağlamlaştırıldı: PATH yerine önce `venv` Python'ını kullanır, hata olursa pencere açık kalır.
+- **Hata düzeltmesi:** Şantiye Yönetimi sayfası açılışta 500 (`FieldError`) veriyordu — eski `manager`
+  alanı `sefler` (M2M) ile değiştirildi. Düzeltildi.
+
+### 🔔 Yeni Özellik Seti (Bildirim + Görev + Panel + Personel)
+
+**Aşama 0 — Uygulama içi bildirim (🔔)**
+- Zil + kırmızı okunmamış rozeti (yan menü + mobil üst bar), ~20 sn'de bir otomatik tazeleme.
+- Bildirimler sayfası, tıkla → ilgili kayda git + okundu işaretle, "Tümünü okundu işaretle".
+- Django admin'de Bildirimler kaydı.
+
+**Aşama 1 — Sorun bildiriminde anlık bildirim**
+- Yeni kusur/sorun açılınca: yönetici + şantiye şefi "Yeni sorun bildirildi", atanan usta "git bak"
+  bildirimi alır (kaydı açan hariç).
+
+**Aşama 2 — Görev atama (admin + şantiye şefi)**
+- "Görev Ata" ekranı: kişi seç → görev otomatik onun şantiyesine bağlanır, kişiye anlık bildirim.
+- Fotoğraf **zorunlu değil** (daire sakini bildirince fotoğrafsız görev açılabilir).
+- Şef yalnızca **kendi şantiyesindeki** kişiye atayabilir; başka şantiyeye atama reddedilir.
+
+**Aşama 3 — Kontrol paneli "sorunlu daireler" netleştirme**
+- Listeye **fotoğraf sütunu** (thumbnail; yoksa placeholder) eklendi.
+- Ada seçilince **"{Ada} — Sorunlu Daireler"** bağlam başlığı + kayıt sayısı.
+- Durum filtresi korundu.
+
+**Aşama 4 — Personel durumu ("kim hangi şantiyede")**
+- Admin ekranı: her şantiye altında kişiler + rolleri + bağlı kısım şefi + "Mesaide" rozeti.
+- Şantiyeye atanmamış kişiler ayrı uyarı kartında.
+
+**Ek — Şantiye Şefi yetkileri**
+- Şef artık **görev atayabilir** (kendi şantiyesine) ve **puantajlara onay/red** verebilir
+  (puantaj zaten `can_manage_team` ile açıktı, doğrulandı).
+
+### 🗄️ Teknik Notlar
+- Yeni migrationlar: `0010_bildirim`, `0011_alter_kusur_initial_image`.
+- Yeni dosyalar: `context_processors.py`, `templates/bildirim_listesi.html`, `templates/gorev_ata.html`,
+  `templates/personel_durum.html`.
+- Demo giriş: **admin / Santiye123!** (sef / kisim / usta / toki / ubm aynı şifre).
+- Tüm aşamalar tek tek test edildi (giriş → gezinme → bildirim → görev → puantaj → personel).
+
+---
+
+## 🔜 Yarın için olası devam maddeleri (öneriler)
+- [ ] E-posta / telefon push bildirimi (Aşama 5 — opsiyoneldi).
+- [ ] Kısım Şefi'ne de görev atama / puantaj onay yetkisi vermek (istenirse).
+- [ ] Bildirim sesi / masaüstü tarayıcı bildirimi.
+- [ ] "Görev Ata" için CİMER şikayetlerini de kapsama.
+- [ ] Personel ekranından doğrudan şantiye atama/değiştirme kısayolu.
+
+> Not: Bu liste sadece fikir; yarın ne isteyeceğine sen karar verirsin.

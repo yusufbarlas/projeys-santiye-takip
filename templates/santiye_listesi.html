@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Şantiye Yönetimi - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="ekip-container">
+
+    <div class="ekip-header-bar">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-helmet-safety"></i> Şantiye Yönetimi</h1>
+            <p class="page-subtitle">Tüm şantiyeleri buradan oluşturun, şantiye şefi atayın ve yönetin.</p>
+        </div>
+        <a href="{% url 'santiye_ekle' %}" class="btn-primary">
+            <i class="fa-solid fa-plus"></i> Yeni Şantiye Oluştur
+        </a>
+    </div>
+
+    <div class="table-container glass-card">
+        {% if santiyeler %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Şantiye Adı</th>
+                        <th>Adres / Konum</th>
+                        <th>Şantiye Şefleri</th>
+                        <th>Personel</th>
+                        <th>Durum</th>
+                        <th style="text-align: right;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in santiyeler %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'santiye_detay' s.pk %}" class="title-text santiye-link" title="Personel listesini aç">
+                                <i class="fa-solid fa-helmet-safety" style="color: var(--role-santiye-sefi);"></i> {{ s.name }}
+                            </a>
+                        </td>
+                        <td><span class="location-text"><i class="fa-solid fa-location-dot"></i> {{ s.address|default:"-" }}</span></td>
+                        <td>
+                            <span class="master-name">
+                                <i class="fa-solid fa-user-tie"></i> {{ s.sefler_str }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="master-name">
+                                <i class="fa-solid fa-users"></i> {{ s.personel_sayisi }} kişi
+                            </span>
+                        </td>
+                        <td>
+                            {% if s.is_active %}
+                                <span class="badge badge-closed">Aktif</span>
+                            {% else %}
+                                <span class="badge badge-open">Pasif</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align: right; white-space: nowrap;">
+                            <a href="{% url 'santiye_detay' s.pk %}" class="btn-inspect" title="Personel listesi ve atama">
+                                <i class="fa-solid fa-users"></i> Personel
+                            </a>
+                            <a href="{% url 'santiye_duzenle' s.pk %}" class="btn-inspect" title="Şantiyeyi Düzenle">
+                                <i class="fa-solid fa-pen"></i> Düzenle
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-helmet-safety"></i></div>
+            <h3>Henüz Şantiye Yok</h3>
+            <p>İlk şantiyeyi oluşturup bir şantiye şefi atayın. Her şantiye kendi ayrı panelini görecektir.</p>
+            <a href="{% url 'santiye_ekle' %}" class="btn-primary" style="margin-top: 1rem;">
+                <i class="fa-solid fa-plus"></i> İlk Şantiyeyi Oluştur
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<style>
+    .ekip-container { display: flex; flex-direction: column; gap: 2rem; width: 100%; max-width: 1200px; margin: 0 auto; }
+    .ekip-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .page-title { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.2rem; }
+    .page-subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+    .table-container { padding: 1.5rem 0; overflow: hidden; }
+    .responsive-table-wrapper { overflow-x: auto; }
+    .dashboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .dashboard-table th { padding: 1rem 1.5rem; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; border-bottom: 1px solid var(--border-color); }
+    .dashboard-table td { padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; }
+    .dashboard-table tbody tr:hover { background-color: var(--bg-subtle); }
+    .title-text { font-weight: 600; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.5rem; }
+    .santiye-link { text-decoration: none; transition: color 0.2s; }
+    .santiye-link:hover { color: var(--primary); text-decoration: underline; }
+    .location-text, .master-name { color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+    .btn-inspect { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.85rem; border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary); text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: all 0.2s; }
+    .btn-inspect:hover { background: var(--primary); color: #fff; border-color: var(--primary); transform: translateY(-1px); }
+    .empty-state { text-align: center; padding: 4rem 2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .empty-icon { font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .empty-state h3 { font-size: 1.3rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; }
+    .empty-state p { color: var(--text-secondary); max-width: 400px; font-size: 0.9rem; line-height: 1.5; }
+</style>
+{% endblock %}

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Tema ve menü tercihi: sayfa boyanmadan önce uygulanır (yanıp sönme olmaz) -->
+    <script>(function(){try{var t=localStorage.getItem('theme');if(t){document.documentElement.setAttribute('data-theme',t);}
+    if(localStorage.getItem('sidebarCollapsed')==='1'){document.documentElement.classList.add('sidebar-collapsed');}}catch(e){}})();</script>
+    <title>{% block title %}Şantiye Takip{% endblock %}</title>
+    {% load static cache_bust %}
+    <!-- Ortak CSS (önbellek kırma: dosya değişince otomatik tazelenir) -->
+    <link rel="stylesheet" href="{% static_v 'css/styles.css' %}">
+    <!-- FontAwesome (İkonlar için) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Bildirim zili rozeti (üst bar) */
+        .bell-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+        .bildirim-badge {
+            position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px;
+            border-radius: var(--radius); background: #ef4444; color: #fff; font-size: 0.68rem; font-weight: 700;
+            line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bg, #0f172a);
+        }
+        .bildirim-badge.hidden { display: none; }
+        /* Mobil üst bardaki zil */
+        .mobile-bell { color: inherit; text-decoration: none; font-size: 1.15rem; margin-left: auto; margin-right: 0.75rem; }
+        .menu-item .bildirim-badge { position: static; margin-left: auto; box-shadow: none; }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    {% if user.is_authenticated %}
+    <!-- Mobil Header -->
+    <header class="mobile-header">
+        <a href="{% url 'dashboard' %}" class="sidebar-logo">
+            <i class="fa-solid fa-helmet-safety"></i>
+            <span class="logo-text">Şantiye</span> <span>TAKİP</span>
+        </a>
+        <a href="{% url 'bildirim_listesi' %}" class="mobile-bell bell-wrap" aria-label="Bildirimler">
+            <i class="fa-solid fa-bell"></i>
+            <span class="bildirim-badge {% if not bildirim_okunmamis_sayisi %}hidden{% endif %}">{{ bildirim_okunmamis_sayisi }}</span>
+        </a>
+        <button class="menu-toggle" id="menuToggle" aria-label="Menüyü Aç">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+    </header>
+
+    <!-- Yan Menü (Sidebar) -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <a href="{% url 'dashboard' %}" class="sidebar-logo">
+                <i class="fa-solid fa-helmet-safety"></i>
+                <span class="logo-text">Şantiye</span> <span>TAKİP</span>
+            </a>
+            <button type="button" class="sidebar-collapse-btn" id="sidebarCollapse"
+                    aria-label="Menüyü daralt/genişlet" title="Menüyü daralt / genişlet">
+                <i class="fa-solid fa-angles-left"></i>
+            </button>
+        </div>
+        
+        <!-- Giriş Yapan Kullanıcı Detayları -->
+        <div class="sidebar-user">
+            <div class="user-avatar" data-role="{{ user.userprofile.role.name }}">
+                {{ user.username|slice:":2"|upper }}
+            </div>
+            <div class="user-info">
+                <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
+                <span class="user-role">{{ user.userprofile.role.name|default:"Rol Tanımsız" }}</span>
+                <span class="user-santiye" style="font-size: 0.72rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.3rem;">
+                    <i class="fa-solid fa-helmet-safety" style="font-size: 0.7rem;"></i>
+                    {% if user.is_superuser or user.is_staff %}Tüm Şantiyeler{% else %}{{ user.userprofile.santiye.name|default:"Şantiye atanmadı" }}{% endif %}
+                </span>
+            </div>
+        </div>
+        
+        <!-- Navigasyon Linkleri.
+             Not: menü daraltıldığında yalnızca ikon kalır; metin .menu-text ile gizlenir,
+             data-title ise ikonun yanında çıkan isim baloncuğunu besler. -->
+        <ul class="sidebar-menu">
+            <li class="menu-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <a href="{% url 'dashboard' %}" data-title="Kontrol Paneli">
+                    <i class="fa-solid fa-gauge-high"></i> <span class="menu-text">Kontrol Paneli</span>
+                </a>
+            </li>
+
+            <li class="menu-item {% if request.resolver_match.url_name == 'bildirim_listesi' %}active{% endif %}">
+                <a href="{% url 'bildirim_listesi' %}" data-title="Bildirimler">
+                    <i class="fa-solid fa-bell"></i> <span class="menu-text">Bildirimler</span>
+                    <span class="bildirim-badge {% if not bildirim_okunmamis_sayisi %}hidden{% endif %}">{{ bildirim_okunmamis_sayisi }}</span>
+                </a>
+            </li>
+
+            {% if user.is_superuser or user.is_staff %}
+            <li class="menu-item {% if 'santiye' in request.path %}active{% endif %}">
+                <a href="{% url 'santiye_listesi' %}" data-title="Şantiye Yönetimi">
+                    <i class="fa-solid fa-helmet-safety"></i> <span class="menu-text">Şantiye Yönetimi</span>
+                </a>
+            </li>
+            {% endif %}
+
+            {% if user.userprofile.can_manage_team or user.is_superuser or user.is_staff %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'gorev_ata' %}active{% endif %}">
+                <a href="{% url 'gorev_ata' %}" data-title="Görev Ata">
+                    <i class="fa-solid fa-list-check"></i> <span class="menu-text">Görev Ata</span>
+                </a>
+            </li>
+            {% endif %}
+
+            {% if user.userprofile.can_create_defect %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'kusur_ekle' %}active{% endif %}">
+                <a href="{% url 'kusur_ekle' %}" data-title="Yeni Kusur Bildir">
+                    <i class="fa-solid fa-circle-plus"></i> <span class="menu-text">Yeni Kusur Bildir</span>
+                </a>
+            </li>
+            {% endif %}
+
+            <li class="menu-item cimer-item {% if 'cimer' in request.path %}active{% endif %}">
+                <a href="{% url 'cimer_listesi' %}" data-title="CİMER Şikayetleri">
+                    <i class="fa-solid fa-circle-exclamation"></i> <span class="menu-text">CİMER Şikayetleri</span>
+                </a>
+            </li>
+
+            <!-- İş Arşivi: herkes görür (usta kendi tamamladığı işleri, şef şantiyesini, admin tümünü) -->
+            <li class="menu-item {% if 'arsiv' in request.path %}active{% endif %}">
+                <a href="{% url 'is_arsivi' %}" data-title="İş Arşivi">
+                    <i class="fa-solid fa-box-archive"></i> <span class="menu-text">İş Arşivi</span>
+                </a>
+            </li>
+
+            {% if user.userprofile.can_upload_completed_image %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'puantaj' %}active{% endif %}">
+                <a href="{% url 'puantaj' %}" data-title="Puantajım">
+                    <i class="fa-solid fa-user-clock"></i> <span class="menu-text">Puantajım</span>
+                </a>
+            </li>
+            {% endif %}
+
+            {% if user.userprofile.can_manage_team or user.is_superuser or user.is_staff %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'puantaj_onay' %}active{% endif %}">
+                <a href="{% url 'puantaj_onay' %}" data-title="Puantaj Onay">
+                    <i class="fa-solid fa-clipboard-check"></i> <span class="menu-text">Puantaj Onay</span>
+                </a>
+            </li>
+            <li class="menu-item {% if 'ekip' in request.path %}active{% endif %}">
+                <a href="{% url 'ekip_listesi' %}" data-title="Ekip Yönetimi">
+                    <i class="fa-solid fa-users-gear"></i> <span class="menu-text">Ekip Yönetimi</span>
+                </a>
+            </li>
+            <li class="menu-item {% if 'roller' in request.path %}active{% endif %}">
+                <a href="{% url 'rol_listesi' %}" data-title="Rol Yönetimi">
+                    <i class="fa-solid fa-shield-halved"></i> <span class="menu-text">Rol Yönetimi</span>
+                </a>
+            </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'is_analizi' %}active{% endif %}">
+                <a href="{% url 'is_analizi' %}" data-title="İş Analizi">
+                    <i class="fa-solid fa-chart-pie"></i> <span class="menu-text">İş Analizi</span>
+                </a>
+            </li>
+            {% if user.is_superuser or user.is_staff %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'personel_durum' %}active{% endif %}">
+                <a href="{% url 'personel_durum' %}" data-title="Personel Durumu">
+                    <i class="fa-solid fa-people-group"></i> <span class="menu-text">Personel Durumu</span>
+                </a>
+            </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'atama_sureleri' %}active{% endif %}">
+                <a href="{% url 'atama_sureleri' %}" data-title="Atama Süreleri">
+                    <i class="fa-regular fa-clock"></i> <span class="menu-text">Atama Süreleri</span>
+                    {% if suresi_dolan_atama_sayisi %}
+                    <span class="menu-rozet" title="Onayınızı bekleyen süresi dolmuş atama">{{ suresi_dolan_atama_sayisi }}</span>
+                    {% endif %}
+                </a>
+            </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'ayrilanlar' %}active{% endif %}">
+                <a href="{% url 'ayrilanlar' %}" data-title="Ayrılan Personel">
+                    <i class="fa-solid fa-user-slash"></i> <span class="menu-text">Ayrılan Personel</span>
+                </a>
+            </li>
+            {% endif %}
+            {% endif %}
+
+            <li class="menu-item" style="margin-top: auto;">
+                <button type="button" class="theme-toggle-btn" id="themeToggle" aria-label="Temayı Değiştir">
+                    <i class="fa-solid fa-moon theme-icon-dark"></i>
+                    <i class="fa-solid fa-sun theme-icon-light"></i>
+                    <span class="theme-text"><span class="theme-icon-dark">Açık</span><span class="theme-icon-light">Koyu</span> Temaya Geç</span>
+                </button>
+            </li>
+
+            <li class="menu-item logout-btn">
+                <a href="{% url 'logout' %}" data-title="Çıkış Yap">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> <span class="menu-text">Çıkış Yap</span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+    {% endif %}
+
+    <!-- Django Message/Alert Kutuları -->
+    {% if messages %}
+    <div class="alert-container" id="alertContainer">
+        {% for message in messages %}
+        <div class="alert-box alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}">
+            <span>{{ message }}</span>
+            <button class="alert-close" onclick="this.parentElement.remove()" aria-label="Kapat">&times;</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Sağ Taraf: Ana İçerik Alanı -->
+    <main class="main-wrapper" style="{% if not user.is_authenticated %}margin-left: 0; padding: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh;{% endif %}">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Mobil Menü ve Alert Otomatik Kapanma Script'i -->
+    {% if user.is_authenticated %}
+    <script>
+        const menuToggle = document.getElementById('menuToggle');
+        const sidebar = document.getElementById('sidebar');
+
+        if (menuToggle && sidebar) {
+            menuToggle.addEventListener('click', (e) => {
+                sidebar.classList.toggle('open');
+                e.stopPropagation();
+            });
+
+            // Mobil cihazda menü dışına tıklandığında menüyü kapat
+            document.addEventListener('click', (e) => {
+                if (window.innerWidth <= 992 && !sidebar.contains(e.target) && e.target !== menuToggle) {
+                    sidebar.classList.remove('open');
+                }
+            });
+        }
+
+        // Alert bildirimlerinin 5 saniye sonra yumuşakça kaybolması
+        setTimeout(() => {
+            const container = document.getElementById('alertContainer');
+            if (container) {
+                container.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+                container.style.opacity = '0';
+                container.style.transform = 'translateY(-20px)';
+                setTimeout(() => container.remove(), 600);
+            }
+        }, 5000);
+
+        // Not: 3D tilt efekti kurumsal temada kaldırıldı (düz yüzey tasarımı).
+
+        // Yan menüyü daralt/genişlet — tercih localStorage'da saklanır.
+        // Sınıf <html> üzerinde tutulur ki sayfa boyanmadan önce uygulanabilsin (titreme olmaz).
+        const collapseBtn = document.getElementById('sidebarCollapse');
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', () => {
+                const daraldi = document.documentElement.classList.toggle('sidebar-collapsed');
+                try { localStorage.setItem('sidebarCollapsed', daraldi ? '1' : '0'); } catch (e) {}
+            });
+        }
+
+        // Açık/Koyu tema geçişi — tercih localStorage'da saklanır
+        const themeToggle = document.getElementById('themeToggle');
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+                const next = cur === 'light' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', next);
+                try { localStorage.setItem('theme', next); } catch (e) {}
+            });
+        }
+
+        // Canlı arama/filtre — .list-search-input[data-target] ile bağlı tabloyu süzer
+        document.querySelectorAll('.list-search-input').forEach(inp => {
+            const table = document.querySelector(inp.getAttribute('data-target'));
+            if (!table) return;
+            const emptySel = inp.getAttribute('data-empty');
+            const emptyEl = emptySel ? document.querySelector(emptySel) : null;
+            inp.addEventListener('input', () => {
+                const q = inp.value.toLowerCase().trim();
+                let visible = 0;
+                table.querySelectorAll('tbody tr').forEach(tr => {
+                    const match = tr.textContent.toLowerCase().includes(q);
+                    tr.style.display = match ? '' : 'none';
+                    if (match) visible++;
+                });
+                if (emptyEl) emptyEl.style.display = (visible === 0) ? 'block' : 'none';
+            });
+        });
+
+        // Bildirim zili — okunmamış sayısını ~20 sn'de bir sessizce tazele
+        (function () {
+            const badges = document.querySelectorAll('.bildirim-badge');
+            if (!badges.length) return;
+            function tazele() {
+                fetch('{% url "bildirim_sayisi" %}', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(d => {
+                        if (!d) return;
+                        const n = d.okunmamis || 0;
+                        badges.forEach(b => {
+                            b.textContent = n;
+                            b.classList.toggle('hidden', n === 0);
+                        });
+                    })
+                    .catch(() => {});
+            }
+            setInterval(tazele, 20000);
+        })();
+    </script>
+    {% endif %}
+
+</body>
+</html>

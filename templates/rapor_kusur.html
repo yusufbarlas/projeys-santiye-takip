@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Kusur Raporu</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: Arial, sans-serif; color:#111; padding:2rem; background:#fff; }
+        h1 { font-size:1.4rem; margin-bottom:0.25rem; }
+        .meta { color:#555; font-size:0.85rem; margin-bottom:1.25rem; }
+        table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+        th, td { border:1px solid #ccc; padding:6px 8px; text-align:left; }
+        th { background:#f0f0f0; }
+        .no-print { margin-bottom:1rem; }
+        button { padding:0.5rem 1rem; cursor:pointer; }
+        @media print { .no-print { display:none; } body { padding:0; } }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Yazdır / PDF olarak kaydet</button>
+    </div>
+    <h1>Kusur / Eksik Raporu</h1>
+    <div class="meta">Oluşturulma: {{ now|date:"d.m.Y H:i" }} — Toplam {{ kusurlar|length }} kayıt</div>
+    <table>
+        <thead>
+            <tr><th>Başlık</th><th>Şantiye</th><th>Ada</th><th>Blok</th><th>Daire/Mahal</th><th>Atanan Usta</th><th>Durum</th><th>Tarih</th></tr>
+        </thead>
+        <tbody>
+            {% for k in kusurlar %}
+            <tr>
+                <td>{{ k.title }}</td>
+                <td>{{ k.santiye.name|default:"-" }}</td>
+                <td>{{ k.ada }}</td>
+                <td>{{ k.blok }}</td>
+                <td>{{ k.daire_mahal }}</td>
+                <td>{{ k.assigned_to.get_full_name|default:k.assigned_to.username }}</td>
+                <td>{{ k.get_status_display }}</td>
+                <td>{{ k.created_at|date:"d.m.Y" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align:center;">Kayıt yok.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 400); };</script>
+</body>
+</html>

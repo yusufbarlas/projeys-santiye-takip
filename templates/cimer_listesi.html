@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}CİMER Şikayetleri - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    
+    <!-- Başlık ve Ekleme Alanı -->
+    <div class="dashboard-header-bar">
+        <div>
+            <h1 class="welcome-title"><i class="fa-solid fa-circle-exclamation" style="color: #ef4444;"></i> CİMER Şikayet Takip Paneli</h1>
+            <p class="welcome-subtitle">Resmi CİMER başvuruları ve düzeltme süreçleri takip modülü.</p>
+        </div>
+        {% if user.userprofile.can_create_defect %}
+        <a href="{% url 'cimer_ekle' %}" class="btn-primary" style="background: #e11d48; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);">
+            <i class="fa-solid fa-plus"></i> CİMER Şikayeti Ekle
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Şikayet Listesi Tablosu -->
+    <div class="table-container glass-card" style="margin-top: 1rem;">
+        {% if cimer_listesi or sikayetler %}
+        <div class="list-search-bar" style="margin: 0 1.5rem 1rem;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="list-search-input" placeholder="Şikayet, lokasyon veya usta ara..." data-target="#cimerTable" data-empty="#cimerEmpty">
+        </div>
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table" id="cimerTable">
+                <thead>
+                    <tr>
+                        <th>CİMER Başvuru No / Konu</th>
+                        <th>Lokasyon</th>
+                        <th>Atanan Usta</th>
+                        <th>Resmi Süre Sonu</th>
+                        <th>Durum</th>
+                        <th>Oluşturulma Tarihi</th>
+                        <th style="text-align: right;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sikayet in sikayetler %}
+                    <tr>
+                        <td data-label="Konu">
+                            <div class="defect-title-cell">
+                                <i class="fa-solid fa-circle-exclamation defect-dot {% if sikayet.durum == 'OPEN' %}dot-open{% elif sikayet.durum == 'IN_PROGRESS' %}dot-master{% elif sikayet.durum == 'CONTROL' %}dot-awaiting{% else %}dot-closed{% endif %}"></i>
+                                <span class="title-text">{{ sikayet.baslik }}</span>
+                            </div>
+                        </td>
+                        <td data-label="Lokasyon">
+                            <span class="location-text"><i class="fa-solid fa-location-dot"></i> {{ sikayet.location }}</span>
+                        </td>
+                        <td data-label="Usta">
+                            <span class="master-name"><i class="fa-solid fa-user-gear"></i> {{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}</span>
+                        </td>
+                        <td data-label="Süre Sonu">
+                            <span class="date-text" style="color: #fda4af;"><i class="fa-regular fa-calendar-xmark"></i> {{ sikayet.resmi_sure_sonu|date:"d.m.Y" }}</span>
+                        </td>
+                        <td data-label="Durum">
+                            {% if sikayet.durum == 'OPEN' %}
+                                <span class="badge badge-open">Açık</span>
+                            {% elif sikayet.durum == 'IN_PROGRESS' %}
+                                <span class="badge badge-master">Usta İşleminde</span>
+                            {% elif sikayet.durum == 'CONTROL' %}
+                                <span class="badge badge-awaiting">Şef Kontrolünde</span>
+                            {% elif sikayet.durum == 'CLOSED' %}
+                                <span class="badge badge-closed">Çözüldü/Kapatıldı</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Tarih">
+                            <span class="date-text"><i class="fa-solid fa-clock"></i> {{ sikayet.created_at|date:"d.m.Y H:i" }}</span>
+                        </td>
+                        <td data-label="İşlem" style="text-align: right;">
+                            <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
+                                {% if sikayet.durum == 'CLOSED' %}
+                                <a href="{% url 'cimer_tutanak' sikayet.pk %}" target="_blank" class="btn-inspect btn-print" style="background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.25); color: #a7f3d0;" title="Tutanak Çıktısı Al">
+                                    <i class="fa-solid fa-print"></i> Tutanak
+                                </a>
+                                {% endif %}
+                                <a href="{% url 'cimer_detay' sikayet.pk %}" class="btn-inspect" style="background: rgba(225, 29, 72, 0.1); border-color: rgba(225, 29, 72, 0.25); color: #fca5a5;" title="Şikayeti İncele">
+                                    <i class="fa-solid fa-eye"></i> İncele
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="list-search-empty" id="cimerEmpty" style="display:none;">Aramanızla eşleşen kayıt bulunamadı.</div>
+        {% else %}
+        <!-- Boş Durum (Empty State) -->
+        <div class="empty-state">
+            <div class="empty-icon" style="color: rgba(244, 63, 94, 0.4);"><i class="fa-solid fa-folder-open"></i></div>
+            <h3>Kayıt Bulunamadı</h3>
+            <p>Seçilen kategoride veya size atananlar arasında şu anda kayıtlı herhangi bir CİMER şikayeti bulunmuyor.</p>
+            {% if user.userprofile.can_create_defect %}
+            <a href="{% url 'cimer_ekle' %}" class="btn-primary" style="margin-top: 1rem; background: #e11d48; box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);">
+                <i class="fa-solid fa-plus"></i> İlk CİMER Şikayetini Bildir
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Tablo ve Metrikler İçin Ek CSS -->
+<style>
+    .dashboard-container {
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        width: 100%;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .dashboard-header-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .welcome-title {
+        font-size: 2.2rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.2rem;
+    }
+
+    .welcome-subtitle {
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+    }
+
+    /* Tablo Tasarımı */
+    .table-container {
+        padding: 1.5rem 0;
+        overflow: hidden;
+    }
+
+    .responsive-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .dashboard-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .dashboard-table th {
+        padding: 1rem 1.5rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .dashboard-table td {
+        padding: 1.1rem 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 0.9rem;
+    }
+
+    .dashboard-table tbody tr {
+        transition: background-color 0.2s;
+    }
+
+    .dashboard-table tbody tr:hover {
+        background-color: var(--bg-subtle);
+    }
+
+    /* Tablo Hücre Detayları */
+    .defect-title-cell {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .defect-dot {
+        font-size: 0.95rem;
+    }
+    .dot-open { color: var(--status-open); }
+    .dot-master { color: var(--status-master); }
+    .dot-awaiting { color: var(--status-awaiting); }
+    .dot-closed { color: var(--status-closed); }
+
+    .title-text {
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .location-text, .master-name, .date-text {
+        color: var(--text-secondary);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.85rem;
+    }
+
+    .btn-inspect {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.85rem;
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.8rem;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+
+    .btn-inspect:hover {
+        background: #e11d48 !important;
+        color: #fff !important;
+        border-color: #e11d48 !important;
+        box-shadow: 0 4px 10px rgba(225, 29, 72, 0.3);
+        transform: translateY(-1px);
+    }
+
+    .btn-print:hover {
+        background: #10b981 !important;
+        color: #fff !important;
+        border-color: #10b981 !important;
+        box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3) !important;
+        transform: translateY(-1px);
+    }
+
+    /* Boş Durum (Empty State) */
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .empty-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+
+    .empty-state h3 {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+    }
+
+    .empty-state p {
+        color: var(--text-secondary);
+        max-width: 400px;
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+</style>
+{% endblock %}
