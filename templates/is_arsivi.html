@@ -190,9 +190,23 @@
     .ar-field label { color: var(--text-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
     .ar-input { padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.85rem; color-scheme: dark; }
     .ar-input:focus { outline: none; border-color: var(--primary); }
-    .ar-actions { flex-direction: row; gap: 0.5rem; align-items: center; flex: 0; }
-    .btn-clear { padding: 0.6rem 1rem; border-radius: var(--radius); border: 1px solid var(--border-color); color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600; }
-    .btn-clear:hover { color: var(--text-primary); border-color: var(--text-muted); }
+    /* Filtre butonları: yükseklikleri eşit, yazı taşmaz, dar ekranda alt satıra düşmez */
+    .ar-actions { flex-direction: row; gap: 0.5rem; align-items: stretch; flex: 0 0 auto; }
+    .ar-actions .btn-primary,
+    .btn-clear {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.6rem 1.1rem;
+        border-radius: var(--radius);
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+        line-height: 1.2;
+    }
+    .btn-clear { border: 1px solid var(--border-color); color: var(--text-secondary); text-decoration: none; background: transparent; }
+    .btn-clear:hover { color: var(--text-primary); border-color: var(--text-muted); background: var(--bg-subtle); }
 
     .ar-table-card { padding: 1.25rem 0 0.5rem; }
     .ar-search-wrap { position: relative; padding: 0 1.5rem 1rem; }

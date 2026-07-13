@@ -1,5 +1,39 @@
 # Şantiye Takip — Yapılanlar Günlüğü
 
+## 📅 13 Temmuz 2026 — (5. tur)
+
+### 🔒 GÜVENLİK: Dışa aktarmada veri sızıntısı kapatıldı
+
+Görünürlük kuralı **yalnızca ekranlarda** uygulanıyordu. Kusur CSV'si (`kusur_export_csv`) ve
+yazdırma raporu (`KusurRaporView`) yalnızca şantiye izolasyonu yapıyordu:
+**usta, `/disa-aktar/kusur.csv` adresini açarak panelde göremediği (başkasına atanmış) tüm
+kusurları indirebiliyordu.**
+
+- Kural **tek merkeze** taşındı: `gorunur_kusurlar()` / `gorunur_cimerler()`.
+- Kontrol paneli, CİMER listesi, iş arşivi, CSV, Excel, PDF ve yazdırma — **hepsi** artık bu
+  yardımcıları kullanıyor. Kural bir yerde tanımlı olduğu için yeni ekran/çıktı eklenince
+  kapsam dışı kalamıyor.
+- Kural: Yönetici → her şey · Şantiye Şefi → kendi şantiyeleri · Kısım Şefi → kendi ustaları ·
+  **Usta/Personel → yalnızca kendine atanan işler + kendi geçmişi**.
+- Sızıntıyı ispatlayan **7 regresyon testi** yazıldı.
+
+### 📊 Excel çıktıları düzeltildi (taşma)
+- Uzun metinler (açıklama, şikayet metni, durum geçmişi) artık **hücre içinde kaydırılıyor** —
+  yandaki hücrenin üstüne taşmıyor.
+- Sütun genişlikleri içerik tipine göre: tarih dar, açıklama geniş (üst sınır korunuyor).
+- Başlık satırı sabit + **otomatik filtre okları**.
+- Özet sayıları (mesai günü, kapatılan iş…) artık **gerçek sayı** — Excel'de toplanabiliyor.
+- Üç Excel çıktısının hepsini kapsıyor (ayrılan personel, ayrılanlar listesi, iş arşivi).
+
+### 🎨 Arayüz
+- İş Arşivi'ndeki **"Temizle" butonunun yazısı taşıyordu** (`display` tanımı yoktu, satır içi
+  eleman olarak davranıp dikey dolguyu taşırıyordu). Düzeltildi; filtre butonları artık eşit
+  yükseklikte ve yazı kırılmıyor. Diğer tüm butonlar tarandı, benzer sorun yok.
+
+**Test:** 54 → **65 test**, hepsi geçiyor.
+
+---
+
 ## 📅 13 Temmuz 2026 — (4. tur)
 
 ### 🗂️ Proje artık Git'te (önemli)

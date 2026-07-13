@@ -49,12 +49,45 @@ _BASLIK_DOLGU = PatternFill('solid', fgColor='1F2937')
 _BASLIK_YAZI = Font(bold=True, color='FFFFFF', size=11)
 _KENAR = Border(*[Side(style='thin', color='D1D5DB')] * 4)
 
+# Uzun serbest metin taşıyan sütunlar: dar tutulup metin kaydırılır (yandaki hücreye taşmasın)
+GENIS_SUTUNLAR = {
+    'açıklama', 'detay', 'şikayet metni', 'not', 'gerekçe', 'konum', 'durum geçmişi',
+    'değer',            # künye sekmesindeki serbest metin sütunu
+    'çalıştığı şantiyeler', 'iş başlığı', 'başlık',
+}
+GENIS_SUTUN_GENISLIGI = 45
+EN_DAR = 10
+EN_GENIS = 32   # normal sütunlar için üst sınır
+
+
+def _sutun_genisligi(baslik, degerler):
+    """Sütun genişliği: başlığa göre tip belirlenir, içeriğe göre ölçülür."""
+    if baslik.strip().lower() in GENIS_SUTUNLAR:
+        return GENIS_SUTUN_GENISLIGI
+
+    en_uzun = len(str(baslik))
+    for d in degerler:
+        if d is not None:
+            en_uzun = max(en_uzun, len(str(d)))
+    return max(EN_DAR, min(en_uzun + 3, EN_GENIS))
+
+
+def _hucre_degeri(deger):
+    """Sayı gibi görünen metinleri gerçek sayıya çevirir — Excel'de toplanabilsin."""
+    if isinstance(deger, bool) or deger is None:
+        return '' if deger is None else deger
+    if isinstance(deger, (int, float)):
+        return deger
+    return deger
+
 
 def xlsx_response(filename, sayfalar):
     """Çok sekmeli Excel dosyası üretir.
 
     sayfalar: [(sekme_adi, [başlıklar], [[satır], ...]), ...]
-    Başlık satırı biçimlendirilir, sütun genişlikleri içeriğe göre ayarlanır.
+
+    Biçim: başlık satırı sabit + otomatik filtre; uzun metin sütunlarında hücre içi
+    kaydırma (metin yandaki hücrenin üstüne taşmaz); sayılar gerçek sayı olarak yazılır.
     """
     wb = Workbook()
     wb.remove(wb.active)
@@ -66,21 +99,32 @@ def xlsx_response(filename, sayfalar):
         for hucre in ws[1]:
             hucre.fill = _BASLIK_DOLGU
             hucre.font = _BASLIK_YAZI
-            hucre.alignment = Alignment(horizontal='center', vertical='center')
+            hucre.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
             hucre.border = _KENAR
+        ws.row_dimensions[1].height = 28
+
+        # Hangi sütunlar uzun metin taşıyor? (kaydırma yalnızca onlarda)
+        kaydir = [b.strip().lower() in GENIS_SUTUNLAR for b in basliklar]
 
         for satir in satirlar:
-            ws.append(['' if h is None else h for h in satir])
+            ws.append([_hucre_degeri(h) for h in satir])
+            son = ws.max_row
+            for i in range(1, len(basliklar) + 1):
+                hucre = ws.cell(row=son, column=i)
+                hucre.border = _KENAR
+                hucre.alignment = Alignment(
+                    vertical='top',
+                    wrap_text=kaydir[i - 1] if i - 1 < len(kaydir) else False,
+                )
 
-        # Sütun genişliği: en uzun hücreye göre (üst sınır 50)
-        for i, _ in enumerate(basliklar, start=1):
-            en_uzun = len(str(basliklar[i - 1]))
-            for satir in satirlar:
-                if i <= len(satir) and satir[i - 1] is not None:
-                    en_uzun = max(en_uzun, len(str(satir[i - 1])))
-            ws.column_dimensions[get_column_letter(i)].width = min(en_uzun + 4, 50)
+        for i, baslik in enumerate(basliklar, start=1):
+            degerler = [s[i - 1] for s in satirlar if i <= len(s)]
+            ws.column_dimensions[get_column_letter(i)].width = _sutun_genisligi(baslik, degerler)
 
-        ws.freeze_panes = 'A2'  # başlık satırı sabit kalsın
+        ws.freeze_panes = 'A2'   # başlık satırı kaydırırken sabit kalır
+        if satirlar:
+            # Başlıklara filtre okları — kullanıcı Excel'de kendi süzmesini yapabilsin
+            ws.auto_filter.ref = f"A1:{get_column_letter(len(basliklar))}{len(satirlar) + 1}"
 
     resp = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

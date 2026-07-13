@@ -79,7 +79,7 @@ Resmi CİMER başvuruları için ayrı modül; benzer onay akışı + kapatıld�
 - **Şef/Admin (Puantaj Onay):** kimin ne kadar çalıştığını/mola verdiğini görür, **onaylar veya reddeder** (gerekçeyle).
 
 ### 3.5. Dışa aktarma
-- **Gerçek Excel (`.xlsx`):** Ayrılan personel raporu (3 sekmeli) ve İş Arşivi — biçimli, çift tıkla açılır.
+- **Gerçek Excel (`.xlsx`):** Ayrılan personel raporu (3 sekmeli) ve İş Arşivi — biçimli, çift tıkla açılır. Başlık satırı sabit + filtre okları; uzun metinler hücre içinde kaydırılır (yandaki hücreye taşmaz); sayılar gerçek sayı olarak yazılır (Excel'de toplanabilir).
 - **Gerçek PDF:** Ayrılan personel raporu (ayrıntılı) ve İş Arşivi — tek tıkla iner, imza alanlı.
 - **CSV + Yazdır:** Kusur ve puantaj listeleri (Dashboard / Puantaj Onay), yazdırılabilir rapor sayfaları.
 - PDF'lerde Türkçe karakter sorunu yoktur (gömülü font — bkz. Teknik Notlar).
@@ -129,6 +129,21 @@ Grafikler (Chart.js): ada yoğunluğu, aylık trend, usta performansı/hızı, p
 **İş bölümü:** **Şef kontrol eder** (işi onaylar/kapatır, ekibi yönetir — sahada iş yapmaz).
 **Kısım Şefi** ara kontrolü yapıp şefe gönderir. **Usta ve Personel işi yapar** (tamamlanma fotoğrafı
 yükler, puantaj girer — onay yetkisi yoktur).
+
+### Kim neyi görür (görünürlük kuralı)
+
+| Rol | Ne görür |
+|-----|----------|
+| Yönetici | Her şey |
+| Şantiye Şefi | Kendi şantiye(ler)inin tamamı |
+| Kısım Şefi | Kendine bağlı ustaların işleri |
+| Taşeron Usta / Personel | **Yalnızca kendine atanan işler + kendi geçmişi** (tamamladığı işler, kendi puantajı) |
+
+Bu kural **tek merkezde** tanımlıdır (`views.py` → `gorunur_kusurlar()` / `gorunur_cimerler()`) ve
+**ekranlar, listeler, CSV / Excel / PDF / yazdırma çıktılarının hepsi** bu yardımcıları kullanır.
+Yeni bir ekran veya çıktı eklerken **mutlaka bu yardımcıları kullanın** — doğrudan
+`Kusur.objects.all()` üzerinden sorgu yazmayın, aksi halde kullanıcı panelde göremediği veriyi
+dosya olarak indirebilir.
 
 | Rol | Ne yapar | İş yapar mı? | Onaylar mı? |
 |-----|----------|--------------|-------------|
@@ -204,7 +219,7 @@ python manage.py createsuperuser    # Yeni yönetici oluştur
 
 ## 7. Otomatik Testler
 
-`python manage.py test kusur_takip` — **54 test**: şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
+`python manage.py test kusur_takip` — **65 test**: şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
 
 > Not: Testler Python 3.14 uyumu için doğrudan view mantığı (RequestFactory) üzerinden yazılmıştır.
 

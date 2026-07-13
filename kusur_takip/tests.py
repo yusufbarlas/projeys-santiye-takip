@@ -17,6 +17,7 @@ from django.urls import reverse
 from datetime import timedelta
 from django.utils import timezone
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 from PIL import Image
 
 from kusur_takip.gorsel import kucult
@@ -685,6 +686,171 @@ class IsArsiviTest(TestCase):
 
         self.assertContains(r, 'Tamamlanmış İşler Arşivi')
         self.assertContains(r, 'window.print()')
+
+
+class ExcelBicimTest(TestCase):
+    """Excel çıktıları: uzun metin taşmaz, sütunlar makul, sayılar gerçek sayı."""
+
+    UZUN = ("Salon duvarında yaklaşık iki metre uzunluğunda boya kabarması tespit edilmiştir. "
+            "Nem kaynağının giderilip raspa yapılması ve yeniden boyanması gerekmektedir.")
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_x', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_x', password='Sifre12345!')
+
+        self.santiye = Santiye.objects.create(name='Kayaşehir 522 Konut Şantiyesi')
+        self.ali = User.objects.create_user('ali_x', password='Sifre12345!', first_name='Ali', last_name='Uğurlu')
+        self.ali.userprofile.role = _usta_rol()
+        self.ali.userprofile.santiye = self.santiye
+        self.ali.userprofile.save()
+        self.ali.userprofile.santiyeler.add(self.santiye)
+
+        Kusur.objects.create(santiye=self.santiye, title='Salon duvarı boya kabarması',
+                             description=self.UZUN, ada='Sedir Adası', blok='1A', daire_mahal='3',
+                             created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+
+    def _sayfa(self, url, sekme):
+        r = self.client.get(url)
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+        return wb[sekme]
+
+    def test_uzun_metin_hucrede_kaydirilir(self):
+        ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
+
+        uzun_hucreler = [h for satir in ws.iter_rows(min_row=2) for h in satir
+                         if isinstance(h.value, str) and len(h.value) > 60]
+        self.assertTrue(uzun_hucreler, "test verisi uzun metin içermeli")
+        for h in uzun_hucreler:
+            self.assertTrue(h.alignment.wrap_text, "uzun metin kaydırılmalı, yandaki hücreye taşmamalı")
+
+    def test_sutun_genislikleri_makul(self):
+        ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
+
+        for i in range(1, ws.max_column + 1):
+            genislik = ws.column_dimensions[get_column_letter(i)].width
+            self.assertLessEqual(genislik, 46, "sütun aşırı geniş olmamalı")
+            self.assertGreaterEqual(genislik, 10, "sütun aşırı dar olmamalı")
+
+    def test_baslik_satiri_sabit_ve_filtreli(self):
+        ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
+
+        self.assertEqual(ws.freeze_panes, 'A2')
+        self.assertIsNotNone(ws.auto_filter.ref)
+
+    def test_ozet_sayilari_gercek_sayi_olarak_yazilir(self):
+        self.client.post(reverse('personel_ayril', args=[self.ali.pk]),
+                         {'neden': 'ISTIFA', 'aciklama': self.UZUN, 'onay': 'on'})
+        kayit = AyrilanPersonel.objects.get(kullanici_adi='ali_x')
+
+        ws = self._sayfa(reverse('ayrilan_excel', args=[kayit.pk]), 'Künye')
+
+        kunye = {row[0]: row[1] for row in ws.iter_rows(min_row=2, values_only=True) if row[0]}
+        # Excel'de toplanabilmesi için metin değil sayı olmalı
+        self.assertIsInstance(kunye['Kapatılan İş'], int)
+        self.assertIsInstance(kunye['Toplam Mesai Günü'], int)
+
+
+class GorunurlukTest(TestCase):
+    """Usta/personel yalnızca KENDİ işlerini görür — ekranda da, dosya çıktısında da.
+
+    Regresyon: kusur CSV'si ve yazdırma raporu eskiden yalnızca şantiye izolasyonu
+    uyguluyordu; usta panelde göremediği işleri dosya olarak indirebiliyordu.
+    """
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('admin_v', 'a@a.com', 'Sifre12345!')
+        self.santiye = Santiye.objects.create(name='A Şantiyesi')
+        rol = _usta_rol()
+
+        self.ali = User.objects.create_user('ali_v', password='Sifre12345!')
+        self.ali.userprofile.role = rol
+        self.ali.userprofile.santiye = self.santiye
+        self.ali.userprofile.save()
+        self.ali.userprofile.santiyeler.add(self.santiye)
+
+        self.veli = User.objects.create_user('veli_v', password='Sifre12345!')
+        self.veli.userprofile.role = SantiyeRolu.objects.create(name='Usta9', can_upload_completed_image=True)
+        self.veli.userprofile.santiye = self.santiye
+        self.veli.userprofile.save()
+        self.veli.userprofile.santiyeler.add(self.santiye)
+
+        # Aynı şantiyede: biri Ali'nin, biri Veli'nin işi
+        Kusur.objects.create(santiye=self.santiye, title='ALI isi', description='x', ada='1', blok='A',
+                             daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
+        Kusur.objects.create(santiye=self.santiye, title='VELI isi', description='x', ada='1', blok='A',
+                             daire_mahal='2', created_by=self.admin, assigned_to=self.veli)
+        CimerSikayet.objects.create(santiye=self.santiye, baslik='VELI CIMER', detay='x', ada='1', blok='A',
+                                    daire_mahal='2', atanan_usta=self.veli, bildiren_sef=self.admin,
+                                    resmi_sure_sonu=timezone.now().date())
+
+        self.client = Client()
+        self.client.login(username='ali_v', password='Sifre12345!')
+
+    def test_panelde_baskasinin_isi_gorunmez(self):
+        r = self.client.get(reverse('dashboard'))
+
+        self.assertContains(r, 'ALI isi')
+        self.assertNotContains(r, 'VELI isi')
+
+    def test_cimer_listesinde_baskasinin_sikayeti_gorunmez(self):
+        r = self.client.get(reverse('cimer_listesi'))
+
+        self.assertNotContains(r, 'VELI CIMER')
+
+    def test_kusur_csv_baskasinin_isini_sizdirmaz(self):
+        r = self.client.get(reverse('kusur_export_csv'))
+
+        icerik = b''.join(r).decode('utf-8')
+        self.assertIn('ALI isi', icerik)
+        self.assertNotIn('VELI isi', icerik, "usta başkasının işini indiremez")
+
+    def test_yazdirma_raporu_baskasinin_isini_sizdirmaz(self):
+        r = self.client.get(reverse('kusur_rapor'))
+
+        self.assertContains(r, 'ALI isi')
+        self.assertNotContains(r, 'VELI isi')
+
+    def test_puantaj_csv_baskasinin_kaydini_sizdirmaz(self):
+        giris = timezone.now() - timedelta(hours=8)
+        Puantaj.objects.create(usta=self.veli, santiye=self.santiye, giris=giris,
+                               cikis=timezone.now(), durum='APPROVED')
+
+        r = self.client.get(reverse('puantaj_export_csv'))
+
+        self.assertNotIn('veli_v', b''.join(r).decode('utf-8'))
+
+    def test_sef_kendi_santiyesinin_tamamini_gorur(self):
+        sef = User.objects.create_user('sef_v', password='Sifre12345!')
+        sef.userprofile.role = _sef_rol()
+        sef.userprofile.save()
+        self.santiye.sefler.add(sef)
+
+        c = Client()
+        c.login(username='sef_v', password='Sifre12345!')
+        r = c.get(reverse('dashboard'))
+
+        # Şef ikisini de görür (usta gibi kendi işiyle sınırlı değil)
+        self.assertContains(r, 'ALI isi')
+        self.assertContains(r, 'VELI isi')
+
+    def test_kisim_sefi_yalnizca_kendi_ustalarini_gorur(self):
+        kisim = User.objects.create_user('kisim_v', password='Sifre12345!')
+        kisim.userprofile.role = SantiyeRolu.objects.create(name='Kısım Şefi', can_create_defect=True)
+        kisim.userprofile.santiye = self.santiye
+        kisim.userprofile.save()
+        kisim.userprofile.santiyeler.add(self.santiye)
+
+        # Ali bu kısım şefine bağlı, Veli değil
+        self.ali.userprofile.parent_manager = kisim
+        self.ali.userprofile.save()
+
+        c = Client()
+        c.login(username='kisim_v', password='Sifre12345!')
+        r = c.get(reverse('dashboard'))
+
+        self.assertContains(r, 'ALI isi')
+        self.assertNotContains(r, 'VELI isi')
 
 
 class GorselTest(TestCase):

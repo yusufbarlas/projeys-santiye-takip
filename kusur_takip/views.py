@@ -75,6 +75,53 @@ def secilebilir_santiyeler(user):
     return Santiye.objects.filter(id__in=ids)
 
 
+# --- GÖRÜNÜRLÜK KURALI (TEK MERKEZ) ---
+# Ekranlar, listeler, CSV/Excel/PDF çıktıları — hepsi bu iki yardımcıyı kullanır.
+# Kural tek yerde tanımlı olduğu için yeni bir ekran/çıktı eklenince kapsam dışı kalamaz.
+#
+#   Yönetici      -> her şey
+#   Şantiye Şefi  -> kendi şantiyelerinin tamamı
+#   Kısım Şefi    -> kendine bağlı ustaların işleri
+#   Usta/Personel -> YALNIZCA kendine atanan işler
+#
+# Not: Bu daha önce yalnızca ekranlarda uygulanıyordu; kusur CSV'si ve yazdırma raporu
+# sadece şantiye izolasyonu yapıyordu ve usta, panelde göremediği işleri indirebiliyordu.
+
+def _kisim_sefi_mi(profile):
+    return bool(profile and profile.role and profile.role.name == 'Kısım Şefi')
+
+
+def gorunur_kusurlar(user, qs=None):
+    """Kullanıcının görmeye yetkili olduğu kusurlar (rol + şantiye kapsamı)."""
+    qs = Kusur.objects.all() if qs is None else qs
+    profile = getattr(user, 'userprofile', None)
+
+    if not is_admin(user):
+        if _kisim_sefi_mi(profile):
+            qs = qs.filter(assigned_to__userprofile__parent_manager=user)
+        elif not (profile and profile.can_view_all_defects):
+            # Usta / personel: yalnızca kendi işleri
+            qs = qs.filter(assigned_to=user)
+
+    return apply_santiye_scope(qs, user)
+
+
+def gorunur_cimerler(user, qs=None):
+    """Kullanıcının görmeye yetkili olduğu CİMER şikayetleri (rol + şantiye kapsamı)."""
+    qs = CimerSikayet.objects.all() if qs is None else qs
+    profile = getattr(user, 'userprofile', None)
+
+    if not is_admin(user):
+        sef = profile and profile.role and profile.role.name == 'Şantiye Şefi'
+        if not (sef or (profile and profile.can_view_all_defects)):
+            if _kisim_sefi_mi(profile):
+                qs = qs.filter(atanan_usta__userprofile__parent_manager=user)
+            else:
+                qs = qs.filter(atanan_usta=user)
+
+    return apply_santiye_scope(qs, user)
+
+
 def apply_santiye_scope(qs, user):
     """Kusur/CimerSikayet/Puantaj queryset'ini kullanıcının şantiye(ler)ine göre süzer.
     Admin tümünü görür; şantiyesi olmayan kullanıcı hiçbir şey görmez."""
@@ -151,22 +198,8 @@ class DashboardView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        profile = user.userprofile
-
-        if is_admin(user):
-            # Yönetici tüm şantiyelerin kusurlarını görür
-            qs = Kusur.objects.all()
-        elif profile.role and profile.role.name == 'Kısım Şefi':
-            # Kısım Şefi sadece kendi altındaki zimmetli ustaların kusurlarını görebilir
-            qs = Kusur.objects.filter(assigned_to__userprofile__parent_manager=user)
-        elif not profile.can_view_all_defects:
-            # Taşeron Usta sadece kendisine atanan kusurları görebilir
-            qs = Kusur.objects.filter(assigned_to=user)
-        else:
-            # Şantiye Şefi ve diğer yetkililer tüm kusurları görür
-            qs = Kusur.objects.all()
-        # Şantiye izolasyonu: kullanıcı yalnızca kendi şantiyesini görür (admin hariç)
-        qs = apply_santiye_scope(qs, user)
+        # Rol + şantiye kapsamı tek merkezden (bkz. gorunur_kusurlar)
+        qs = gorunur_kusurlar(user)
         # Aktif şantiye sekmesi seçiliyse ona daralt
         sel = self.request.GET.get('santiye')
         if sel and sel.isdigit() and secilebilir_santiyeler(user).filter(id=sel).exists():
@@ -177,28 +210,10 @@ class DashboardView(LoginRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         
         user = self.request.user
-        profile = user.userprofile
 
-        # 1. Base Querysets (Rol yetki düzeyine göre süzülmüş)
-        if is_admin(user):
-            kusur_qs = Kusur.objects.all()
-        elif profile.role and profile.role.name == 'Kısım Şefi':
-            kusur_qs = Kusur.objects.filter(assigned_to__userprofile__parent_manager=user)
-        elif not profile.can_view_all_defects:
-            kusur_qs = Kusur.objects.filter(assigned_to=user)
-        else:
-            kusur_qs = Kusur.objects.all()
-
-        if user.is_superuser or user.is_staff or profile.can_view_all_defects or (profile.role and profile.role.name == 'Şantiye Şefi'):
-            cimer_qs = CimerSikayet.objects.all()
-        elif profile.role and profile.role.name == 'Kısım Şefi':
-            cimer_qs = CimerSikayet.objects.filter(atanan_usta__userprofile__parent_manager=user)
-        else:
-            cimer_qs = CimerSikayet.objects.filter(atanan_usta=user)
-
-        # 1b. Şantiye izolasyonu (admin hariç kullanıcı yalnızca kendi şantiyesini görür)
-        kusur_qs = apply_santiye_scope(kusur_qs, user)
-        cimer_qs = apply_santiye_scope(cimer_qs, user)
+        # 1. Rol + şantiye kapsamı tek merkezden gelir (usta yalnızca kendi işlerini görür)
+        kusur_qs = gorunur_kusurlar(user)
+        cimer_qs = gorunur_cimerler(user)
 
         # 1c. Şantiye sekmeleri (?santiye=<id>): admin tümünü, diğerleri yalnızca
         # çalıştıkları şantiyeleri seçebilir. Birden fazla şantiyede çalışan bir usta/şef
@@ -277,15 +292,8 @@ class DashboardView(LoginRequiredMixin, ListView):
         context['tum_isler'] = tum_isler
         context['kusurlar'] = tum_isler  # Geriye dönük uyum için
         
-        # CİMER Şikayet İstatistikleri (Ada Filtreli ve Genel)
-        if user.is_superuser or user.is_staff or profile.can_view_all_defects or (profile.role and profile.role.name == 'Şantiye Şefi'):
-            cimer_stats_qs = CimerSikayet.objects.all()
-        elif profile.role and profile.role.name == 'Kısım Şefi':
-            cimer_stats_qs = CimerSikayet.objects.filter(atanan_usta__userprofile__parent_manager=user)
-        else:
-            cimer_stats_qs = CimerSikayet.objects.filter(atanan_usta=user)
-
-        cimer_stats_qs = apply_santiye_scope(cimer_stats_qs, user)
+        # CİMER Şikayet İstatistikleri (Ada Filtreli ve Genel) — kapsam yine tek merkezden
+        cimer_stats_qs = gorunur_cimerler(user)
         if is_admin(user) and active_santiye_id != 'all':
             cimer_stats_qs = cimer_stats_qs.filter(santiye_id=active_santiye_id)
 
@@ -1053,18 +1061,8 @@ class CimerSikayetListView(LoginRequiredMixin, ListView):
     context_object_name = 'sikayetler'
 
     def get_queryset(self):
-        user = self.request.user
-        profile = user.userprofile
-        
-        # Yetkilere göre listeleme
-        if user.is_superuser or user.is_staff or profile.can_view_all_defects or (profile.role and profile.role.name == 'Şantiye Şefi'):
-            qs = CimerSikayet.objects.all()
-        elif profile.role and profile.role.name == 'Kısım Şefi':
-            qs = CimerSikayet.objects.filter(atanan_usta__userprofile__parent_manager=user)
-        else:
-            qs = CimerSikayet.objects.filter(atanan_usta=user)
-        # Şantiye izolasyonu
-        return apply_santiye_scope(qs, user)
+        # Rol + şantiye kapsamı tek merkezden (bkz. gorunur_cimerler)
+        return gorunur_cimerler(self.request.user)
 
 
 # CİMER Şikayet Bildirimi Ekleme Görünümü
@@ -1770,8 +1768,9 @@ def _puantaj_scope(request):
 
 @login_required
 def kusur_export_csv(request):
-    qs = apply_santiye_scope(
-        Kusur.objects.select_related('santiye', 'assigned_to'), request.user
+    # Rol kapsamı şart: usta, panelde göremediği işleri dosya olarak da indirememeli
+    qs = gorunur_kusurlar(
+        request.user, Kusur.objects.select_related('santiye', 'assigned_to')
     ).order_by('-created_at')
     rows = [[
         k.title, k.santiye.name if k.santiye else '', k.ada, k.blok, k.daire_mahal,
@@ -1805,8 +1804,9 @@ class KusurRaporView(LoginRequiredMixin, ListView):
     context_object_name = 'kusurlar'
 
     def get_queryset(self):
-        return apply_santiye_scope(
-            Kusur.objects.select_related('santiye', 'assigned_to'), self.request.user
+        # Rol kapsamı şart: usta yalnızca kendi işlerini yazdırabilir
+        return gorunur_kusurlar(
+            self.request.user, Kusur.objects.select_related('santiye', 'assigned_to')
         ).order_by('-created_at')
 
     def get_context_data(self, **kwargs):
@@ -1835,23 +1835,10 @@ def _arsiv_filtreleri(request):
     """Arşiv ekranının ortak kapsamı ve filtreleri.
     Kapsam: admin tümünü, şef kendi şantiyelerini, usta kendi işlerini görür."""
     user = request.user
-    prof = getattr(user, 'userprofile', None)
 
-    kusur_qs = Kusur.objects.filter(status='CLOSED')
-    cimer_qs = CimerSikayet.objects.filter(durum='CLOSED')
-
-    # Rol kapsamı: kusuru görme yetkisi olmayan (usta/personel) yalnızca kendi işlerini görür
-    if not is_admin(user) and not (prof and prof.can_view_all_defects):
-        if prof and prof.role and prof.role.name == 'Kısım Şefi':
-            kusur_qs = kusur_qs.filter(assigned_to__userprofile__parent_manager=user)
-            cimer_qs = cimer_qs.filter(atanan_usta__userprofile__parent_manager=user)
-        else:
-            kusur_qs = kusur_qs.filter(assigned_to=user)
-            cimer_qs = cimer_qs.filter(atanan_usta=user)
-
-    # Şantiye izolasyonu
-    kusur_qs = apply_santiye_scope(kusur_qs, user)
-    cimer_qs = apply_santiye_scope(cimer_qs, user)
+    # Rol + şantiye kapsamı tek merkezden; arşiv yalnızca tamamlanmış işleri gösterir
+    kusur_qs = gorunur_kusurlar(user, Kusur.objects.filter(status='CLOSED'))
+    cimer_qs = gorunur_cimerler(user, CimerSikayet.objects.filter(durum='CLOSED'))
 
     secilebilir = secilebilir_santiyeler(user)
     f = {
