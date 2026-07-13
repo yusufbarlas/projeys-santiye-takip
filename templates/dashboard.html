@@ -38,49 +38,49 @@
         </div>
     </div>
 
-    <!-- Metrik Özet Kartları -->
+    <!-- Metrik Özet Kartları (sırayla belirir, rakamlar sayarak yükselir) -->
     <div class="metrics-grid">
         <!-- Toplam Kartı -->
-        <a href="{% url 'dashboard' %}{% if active_ada and active_ada != 'all' %}?ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card tilt-card {% if active_filter == 'all' or not active_filter %}active-card{% endif %}">
+        <a href="{% url 'dashboard' %}{% if active_ada and active_ada != 'all' %}?ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card gir gir-1 {% if active_filter == 'all' or not active_filter %}active-card{% endif %}">
             <div class="metric-icon total-icon"><i class="fa-solid fa-list-check"></i></div>
             <div class="metric-info">
-                <h3>{{ total_count }}</h3>
+                <h3 class="sayac" data-sayi="{{ total_count }}">{{ total_count }}</h3>
                 <p>Toplam Kusur</p>
             </div>
         </a>
 
         <!-- Açık Kartı -->
-        <a href="{% url 'dashboard' %}?status=OPEN{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card tilt-card status-open {% if active_filter == 'OPEN' %}active-card open-border{% endif %}">
+        <a href="{% url 'dashboard' %}?status=OPEN{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card gir gir-2 status-open {% if active_filter == 'OPEN' %}active-card open-border{% endif %}">
             <div class="metric-icon open-icon"><i class="fa-solid fa-folder-open"></i></div>
             <div class="metric-info">
-                <h3 style="color: var(--status-open);">{{ open_count }}</h3>
+                <h3 class="sayac" data-sayi="{{ open_count }}" style="color: var(--status-open);">{{ open_count }}</h3>
                 <p>Açık Kusurlar</p>
             </div>
         </a>
 
         <!-- Kısım Şefi Kontrolünde Kartı -->
-        <a href="{% url 'dashboard' %}?status=MASTER_CONTROL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card tilt-card status-master {% if active_filter == 'MASTER_CONTROL' %}active-card master-border{% endif %}">
+        <a href="{% url 'dashboard' %}?status=MASTER_CONTROL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card gir gir-3 status-master {% if active_filter == 'MASTER_CONTROL' %}active-card master-border{% endif %}">
             <div class="metric-icon master-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <div class="metric-info">
-                <h3 style="color: var(--status-master);">{{ master_control_count }}</h3>
+                <h3 class="sayac" data-sayi="{{ master_control_count }}" style="color: var(--status-master);">{{ master_control_count }}</h3>
                 <p>Kısım Şefi Kontrolünde</p>
             </div>
         </a>
 
         <!-- Şantiye Şefi Onayında Kartı -->
-        <a href="{% url 'dashboard' %}?status=AWAITING_APPROVAL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card tilt-card status-awaiting {% if active_filter == 'AWAITING_APPROVAL' %}active-card awaiting-border{% endif %}">
+        <a href="{% url 'dashboard' %}?status=AWAITING_APPROVAL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="metric-card glass-card lift-card gir gir-4 status-awaiting {% if active_filter == 'AWAITING_APPROVAL' %}active-card awaiting-border{% endif %}">
             <div class="metric-icon awaiting-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
             <div class="metric-info">
-                <h3 style="color: var(--status-awaiting);">{{ awaiting_approval_count }}</h3>
+                <h3 class="sayac" data-sayi="{{ awaiting_approval_count }}" style="color: var(--status-awaiting);">{{ awaiting_approval_count }}</h3>
                 <p>Şantiye Şefi Onayında</p>
             </div>
         </a>
 
         <!-- CİMER Şikayetleri Kartı -->
-        <a href="{% url 'cimer_listesi' %}" class="metric-card glass-card lift-card tilt-card cimer-metric-card">
+        <a href="{% url 'cimer_listesi' %}" class="metric-card glass-card lift-card gir gir-5 cimer-metric-card">
             <div class="metric-icon cimer-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
             <div class="metric-info">
-                <h3 style="color: #f43f5e;">{{ cimer_total_count }}</h3>
+                <h3 class="sayac" data-sayi="{{ cimer_total_count }}" style="color: var(--status-open);">{{ cimer_total_count }}</h3>
                 <p>CİMER Şikayeti <span class="cimer-pending-badge">({{ cimer_pending_count }} Bekleyen)</span></p>
             </div>
         </a>

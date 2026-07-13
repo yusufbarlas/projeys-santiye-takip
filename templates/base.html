@@ -29,6 +29,9 @@
 </head>
 <body>
 
+    <!-- Sayfa geçişi ilerleme çubuğu (tıklayınca üstte ince amber şerit) -->
+    <div id="sayfa-ilerleme"></div>
+
     {% if user.is_authenticated %}
     <!-- Mobil Header -->
     <header class="mobile-header">
@@ -243,7 +246,94 @@
             }
         }, 5000);
 
-        // Not: 3D tilt efekti kurumsal temada kaldırıldı (düz yüzey tasarımı).
+        // ================= MİKRO-ETKİLEŞİMLER =================
+        // Kullanıcı "hareketi azalt" dediyse hiçbiri çalışmaz.
+        const hareketVar = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // 1) Sayaçlar: paneldeki rakamlar 0'dan hedefe sayar (sayfa başına bir kez)
+        if (hareketVar) {
+            document.querySelectorAll('.sayac').forEach(el => {
+                const hedef = parseInt(el.dataset.sayi ?? el.textContent, 10);
+                if (!Number.isFinite(hedef) || hedef === 0) return;
+                const sure = 600;
+                const basla = performance.now();
+                el.textContent = '0';
+                const adim = (simdi) => {
+                    const t = Math.min((simdi - basla) / sure, 1);
+                    // yumuşak yavaşlama (ease-out)
+                    el.textContent = Math.round(hedef * (1 - Math.pow(1 - t, 3))).toString();
+                    if (t < 1) requestAnimationFrame(adim);
+                };
+                requestAnimationFrame(adim);
+            });
+        }
+
+        // 1b) İçerik girişi: ana karta/tabloya sıralı belirme ver.
+        // Şablonlarda tek tek sınıf eklemek yerine burada otomatik uygulanır.
+        if (hareketVar) {
+            const kartlar = document.querySelectorAll(
+                '.main-wrapper .glass-card:not(.metric-card):not(.gir)'
+            );
+            kartlar.forEach((kart, i) => {
+                kart.classList.add('gir');
+                // İlk 6 kart sırayla, sonrakiler beklemesin
+                if (i < 6) kart.style.animationDelay = (i * 30) + 'ms';
+            });
+        }
+
+        // 2) Sayfa geçişi: bir bağlantıya tıklanınca üstte ince ilerleme çubuğu
+        const ilerleme = document.getElementById('sayfa-ilerleme');
+        if (ilerleme && hareketVar) {
+            const baslat = () => {
+                ilerleme.classList.add('aktif');
+                ilerleme.style.width = '70%';
+            };
+            document.addEventListener('click', (e) => {
+                const a = e.target.closest('a');
+                // Yeni sekmede açılanlar, indirmeler ve çapa bağlantıları hariç
+                if (!a || !a.href || a.target === '_blank' || a.hasAttribute('download')) return;
+                if (a.getAttribute('href')?.startsWith('#')) return;
+                if (a.href.startsWith('javascript:') || a.href.startsWith('tel:') || a.href.startsWith('mailto:')) return;
+                baslat();
+            });
+            // Form gönderimlerinde de göster
+            document.addEventListener('submit', baslat);
+            // Geri tuşuyla dönülünce (bfcache) çubuk takılı kalmasın
+            window.addEventListener('pageshow', () => {
+                ilerleme.classList.remove('aktif');
+                ilerleme.style.width = '0';
+            });
+        }
+
+        // 3) Form gönderimi: buton kilitlenir.
+        // Görsel geri bildirimin yanında ASIL işi: çift tıklamayla mükerrer kayıt açılmasını engeller.
+        document.querySelectorAll('form').forEach(form => {
+            form.addEventListener('submit', () => {
+                const btn = form.querySelector('button[type="submit"], input[type="submit"]');
+                if (!btn || btn.dataset.kilitli) return;
+                btn.dataset.kilitli = '1';
+                const eskiMetin = btn.innerHTML;
+
+                // Kilidi bir sonraki döngüye ertele: tarayıcı form verisini toplamayı bitirsin,
+                // erken disabled etmek gönderimi bozabilir.
+                setTimeout(() => {
+                    btn.disabled = true;
+                    if (btn.tagName === 'BUTTON') {
+                        btn.innerHTML = '<i class="fa-solid fa-circle-notch dondur"></i> ' +
+                                        (btn.dataset.bekleme || 'Kaydediliyor…');
+                    }
+                }, 0);
+
+                // Sunucu doğrulama hatası verip sayfa değişmezse butonu geri aç
+                setTimeout(() => {
+                    if (document.body.contains(btn)) {
+                        btn.disabled = false;
+                        if (btn.tagName === 'BUTTON') btn.innerHTML = eskiMetin;
+                        delete btn.dataset.kilitli;
+                    }
+                }, 8000);
+            });
+        });
 
         // Yan menüyü daralt/genişlet — tercih localStorage'da saklanır.
         // Sınıf <html> üzerinde tutulur ki sayfa boyanmadan önce uygulanabilsin (titreme olmaz).

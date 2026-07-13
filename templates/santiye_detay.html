@@ -31,11 +31,11 @@
     <div class="sd-stats">
         <div class="sd-stat glass-card">
             <div class="sd-stat-icon"><i class="fa-solid fa-users"></i></div>
-            <div><div class="sd-stat-num">{{ toplam_kisi }}</div><div class="sd-stat-label">Toplam Personel</div></div>
+            <div><div class="sd-stat-num sayac" data-sayi="{{ toplam_kisi }}">{{ toplam_kisi }}</div><div class="sd-stat-label">Toplam Personel</div></div>
         </div>
         <div class="sd-stat glass-card">
             <div class="sd-stat-icon" style="color:#4ade80;"><i class="fa-solid fa-user-clock"></i></div>
-            <div><div class="sd-stat-num">{{ mesaideki_sayi }}</div><div class="sd-stat-label">Şu An Mesaide</div></div>
+            <div><div class="sd-stat-num sayac" data-sayi="{{ mesaideki_sayi }}">{{ mesaideki_sayi }}</div><div class="sd-stat-label">Şu An Mesaide</div></div>
         </div>
     </div>
 

@@ -30,15 +30,15 @@
     <div class="ar-stats">
         <div class="ar-stat glass-card">
             <div class="ar-stat-icon"><i class="fa-solid fa-box-archive"></i></div>
-            <div><div class="ar-stat-num">{{ toplam }}</div><div class="ar-stat-label">Toplam Kayıt</div></div>
+            <div><div class="ar-stat-num sayac" data-sayi="{{ toplam }}">{{ toplam }}</div><div class="ar-stat-label">Toplam Kayıt</div></div>
         </div>
         <div class="ar-stat glass-card">
             <div class="ar-stat-icon" style="color:#4ade80;"><i class="fa-solid fa-circle-check"></i></div>
-            <div><div class="ar-stat-num">{{ kusur_sayisi }}</div><div class="ar-stat-label">Kapatılan Kusur</div></div>
+            <div><div class="ar-stat-num sayac" data-sayi="{{ kusur_sayisi }}">{{ kusur_sayisi }}</div><div class="ar-stat-label">Kapatılan Kusur</div></div>
         </div>
         <div class="ar-stat glass-card">
             <div class="ar-stat-icon" style="color:#fbbf24;"><i class="fa-solid fa-circle-exclamation"></i></div>
-            <div><div class="ar-stat-num">{{ cimer_sayisi }}</div><div class="ar-stat-label">Çözülen CİMER</div></div>
+            <div><div class="ar-stat-num sayac" data-sayi="{{ cimer_sayisi }}">{{ cimer_sayisi }}</div><div class="ar-stat-label">Çözülen CİMER</div></div>
         </div>
     </div>
 
