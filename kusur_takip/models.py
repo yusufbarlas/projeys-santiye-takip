@@ -19,6 +19,11 @@ def _sure_str(dakika):
 class Santiye(models.Model):
     name = models.CharField(max_length=200, unique=True, verbose_name="Şantiye Adı")
     address = models.CharField(max_length=300, blank=True, null=True, verbose_name="Adres / Konum")
+    kapak = models.ImageField(
+        upload_to='santiyeler/kapak/', blank=True, null=True,
+        verbose_name="Kapak Fotoğrafı",
+        help_text="Şantiye listesinde ve detay sayfasında görünür.",
+    )
     # Bir şantiyenin birden fazla şefi olabilir; bir şef birden fazla şantiyenin şefi olabilir.
     sefler = models.ManyToManyField(
         User,
@@ -70,6 +75,11 @@ class UserProfile(models.Model):
     role = models.ForeignKey(SantiyeRolu, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Şantiye Rolü", related_name="profiles")
     parent_manager = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='subordinates', verbose_name="Bağlı Olduğu Kısım Şefi")
     telefon = models.CharField(max_length=30, blank=True, default='', verbose_name="Telefon")
+    foto = models.ImageField(
+        upload_to='personel/', blank=True, null=True,
+        verbose_name="Profil Fotoğrafı",
+        help_text="Yüklenmezse ad-soyad baş harfleri gösterilir.",
+    )
     # Birincil şantiye: yeni kayıt/puantaj oluşturulurken varsayılan olarak kullanılır.
     santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='uyeler', verbose_name="Birincil Şantiye")
     # Bir kişi birden fazla şantiyede çalışabilir; ikinci hesap açmaya gerek yok.

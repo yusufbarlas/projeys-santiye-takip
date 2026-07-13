@@ -178,7 +178,33 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--primary-ink);
     font-size: 1.1rem;
     flex-shrink: 0;
+    overflow: hidden;
 }
+
+/* Profil fotoğrafı varsa baş harflerin yerini alır */
+.user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Listelerde kullanılan küçük personel avatarı (fotoğraf ya da baş harf) */
+.kisi-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.kisi-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .user-info {
     display: flex;
@@ -761,6 +787,17 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
 @keyframes iskelet-kayma {
     from { background-position: 100% 50%; }
     to   { background-position: 0 50%; }
+}
+
+/* --- 6b. Boş durum görselleri (SVG) ---
+   Renkler currentColor ve --primary üzerinden gelir, açık/koyu temada uyumlu kalır. */
+.bos-gorsel {
+    width: 200px;
+    max-width: 70%;
+    height: auto;
+    margin-bottom: 1.25rem;
+    color: var(--text-muted);
+    animation: belir var(--gecis-yavas) var(--egri) both;
 }
 
 /* --- 7. ERİŞİLEBİLİRLİK: "hareketi azalt" tercihi açıksa her şey durur --- */

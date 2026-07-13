@@ -6,14 +6,20 @@ RequestFactory ile doğrudan view mantığı çağrılarak test edilir — hem h
 hatasından kaçınır hem de daha isabetli birim testtir.
 """
 import io
+import shutil
+import tempfile
 
-from django.test import TestCase, RequestFactory, Client
+from django.test import TestCase, RequestFactory, Client, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import User
 from django.urls import reverse
 
 from datetime import timedelta
 from django.utils import timezone
 from openpyxl import load_workbook
+from PIL import Image
+
+from kusur_takip.gorsel import kucult
 
 from kusur_takip.models import (
     Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
@@ -679,6 +685,84 @@ class IsArsiviTest(TestCase):
 
         self.assertContains(r, 'Tamamlanmış İşler Arşivi')
         self.assertContains(r, 'window.print()')
+
+
+class GorselTest(TestCase):
+    """Fotoğraf yükleme: otomatik küçültme ve arayüzde görünme."""
+
+    def setUp(self):
+        self.gecici_medya = tempfile.mkdtemp()
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_g', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_g', password='Sifre12345!')
+        self.rol = _usta_rol()
+
+    def tearDown(self):
+        shutil.rmtree(self.gecici_medya, ignore_errors=True)
+
+    @staticmethod
+    def _foto(genislik=3000, yukseklik=2000, ad='telefon.jpg'):
+        """Telefondan çekilmiş gibi büyük bir fotoğraf."""
+        img = Image.new('RGB', (genislik, yukseklik), (200, 150, 60))
+        tampon = io.BytesIO()
+        img.save(tampon, format='JPEG', quality=95)
+        return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
+
+    def test_santiye_kapagi_otomatik_kuculur(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self.client.post(reverse('santiye_ekle'), {
+                'name': 'Kayaşehir', 'address': 'İstanbul', 'is_active': 'on', 'kapak': self._foto(),
+            })
+
+            st = Santiye.objects.get(name='Kayaşehir')
+            self.assertTrue(st.kapak)
+            with Image.open(st.kapak.path) as img:
+                genislik, yukseklik = img.size
+            # 1600x900 kutusuna sığdırılır (oran korunarak)
+            self.assertLessEqual(genislik, 1600)
+            self.assertLessEqual(yukseklik, 900)
+
+    def test_profil_fotografi_kuculur_ve_menude_gorunur(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self.client.post(reverse('ekip_ekle'), {
+                'username': 'ali_g', 'first_name': 'Ali', 'last_name': 'Usta', 'email': 'a@x.com',
+                'password': 'Sifre12345!', 'role': self.rol.pk, 'foto': self._foto(1200, 1200, 'p.jpg'),
+            })
+
+            prof = User.objects.get(username='ali_g').userprofile
+            self.assertTrue(prof.foto)
+            with Image.open(prof.foto.path) as img:
+                self.assertLessEqual(max(img.size), 400)
+
+            c = Client()
+            c.login(username='ali_g', password='Sifre12345!')
+            self.assertContains(c.get(reverse('dashboard')), prof.foto.url)
+
+    def test_fotografsiz_kiside_bas_harfler_gosterilir(self):
+        kisi = User.objects.create_user('veli_g', password='Sifre12345!')
+        kisi.userprofile.role = self.rol
+        kisi.userprofile.save()
+        santiye = Santiye.objects.create(name='A Şantiyesi')
+        kisi.userprofile.santiyeler.add(santiye)
+
+        r = self.client.get(reverse('santiye_detay', args=[santiye.pk]))
+
+        self.assertContains(r, 'kisi-avatar')
+        self.assertContains(r, 'VE')  # veli_g -> VE
+
+    def test_bozuk_gorsel_yuklemeyi_cokertmez(self):
+        # Küçültme başarısızsa orijinal dosya kullanılır — kullanıcı yüklemesi kaybolmasın
+        bozuk = SimpleUploadedFile('bozuk.jpg', b'bu bir resim degil', content_type='image/jpeg')
+
+        sonuc = kucult(bozuk)
+
+        self.assertIsNotNone(sonuc)
+
+    def test_bos_ekranda_svg_gorsel_var(self):
+        r = self.client.get(reverse('santiye_listesi'))
+
+        self.assertContains(r, 'bos-gorsel')
+        self.assertContains(r, '<svg')
 
 
 class RolYetkileriTest(TestCase):

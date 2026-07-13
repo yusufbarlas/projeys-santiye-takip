@@ -64,7 +64,11 @@
         <!-- Giriş Yapan Kullanıcı Detayları -->
         <div class="sidebar-user">
             <div class="user-avatar" data-role="{{ user.userprofile.role.name }}">
+                {% if user.userprofile.foto %}
+                <img src="{{ user.userprofile.foto.url }}" alt="{{ user.get_full_name|default:user.username }}">
+                {% else %}
                 {{ user.username|slice:":2"|upper }}
+                {% endif %}
             </div>
             <div class="user-info">
                 <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
