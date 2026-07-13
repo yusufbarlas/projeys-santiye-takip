@@ -114,6 +114,14 @@ Grafikler (Chart.js): ada yoğunluğu, aylık trend, usta performansı/hızı, p
 - **Mobilde** listeler otomatik **kartlara** dönüşür; menü tam ekran açılır.
 - Her listede **canlı arama/filtre** kutusu.
 
+### 3.12. Görseller ve hareket
+- **Şantiye kapak fotoğrafı:** Şantiye Yönetimi listesi kapak fotoğraflı kartlar halinde görünür (şantiye düzenleme ekranından yüklenir, anında önizlemeli).
+- **Profil fotoğrafı:** kişilere fotoğraf eklenebilir (Ekip Ekle/Düzenle). Yan menü avatarında ve şantiye personel listesinde görünür; **yoksa baş harfler** gösterilir.
+- **Otomatik küçültme:** yüklenen fotoğraflar kaydedilmeden önce küçültülür (kapak en fazla 1600×900, profil 400×400). Telefondan çektiğiniz 5–8 MB'lık görseli doğrudan yükleyebilirsiniz; EXIF dönüş bilgisi uygulanır, fotoğraf yan yatmaz.
+- **Ölçülü hareket:** panel rakamları sayarak yükselir, kartlar sırayla belirir, sayfa geçişinde üstte ince ilerleme çubuğu çıkar. Form gönderilirken buton kilitlenir — bu aynı zamanda **çift tıklamayla mükerrer kayıt açılmasını engeller**.
+- **Erişilebilirlik:** işletim sisteminde "hareketi azalt" açıksa tüm animasyonlar otomatik kapanır.
+- **Boş ekran görselleri:** şantiye/arşiv/personel boşken elle çizilmiş SVG görseller gösterilir (dış bağımlılık yok, temayla uyumlu).
+
 ---
 
 ## 4. Roller ve Yetkiler
@@ -196,7 +204,7 @@ python manage.py createsuperuser    # Yeni yönetici oluştur
 
 ## 7. Otomatik Testler
 
-`python manage.py test kusur_takip` — **49 test**: şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
+`python manage.py test kusur_takip` — **54 test**: şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
 
 > Not: Testler Python 3.14 uyumu için doğrudan view mantığı (RequestFactory) üzerinden yazılmıştır.
 
