@@ -413,7 +413,10 @@
     .detail-grid {
         display: grid;
         grid-template-columns: 1.7fr 1.3fr;
-        gap: 1.5rem;
+        gap: var(--sp-4);
+        /* Sütunlar birbirinin boyuna uzamaz: işlem paneli eskiden sol sütun kadar
+           uzuyor ve altında koca bir boşluk kalıyordu. */
+        align-items: start;
     }
 
     @media (max-width: 992px) {
@@ -517,33 +520,33 @@
         transform: scale(1.05);
     }
 
+    /* Boş fotoğraf kutusu: bilgi taşımıyor, yer kaplamasın */
     .no-image-placeholder {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         text-align: center;
-        padding: 2rem;
+        padding: var(--sp-4);
         color: var(--text-muted);
-        gap: 0.75rem;
+        gap: var(--sp-2);
     }
 
     .no-image-placeholder i {
-        font-size: 2.5rem;
+        font-size: var(--fs-xl);
     }
 
     .no-image-placeholder p {
-        font-size: 0.8rem;
+        font-size: var(--fs-sm);
         max-width: 180px;
         line-height: 1.4;
     }
 
     /* Süreç Yönetim Paneli */
     .right-column .action-card {
-        height: 100%;
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
+        gap: var(--sp-4);
     }
 
     .current-state-box {
@@ -586,16 +589,16 @@
 
     .empty-action-msg {
         text-align: center;
-        padding: 3rem 1.5rem;
+        padding: var(--sp-6) var(--sp-4);
         color: var(--text-muted);
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 1rem;
+        gap: var(--sp-3);
     }
 
     .empty-action-msg i {
-        font-size: 2.5rem;
+        font-size: 1.5rem;
     }
 
     .empty-action-msg p {
@@ -733,17 +736,20 @@
         font-size: 0.8rem;
     }
 
+    /* Not kutusu: bu alan her işlemin açıklamasını taşır (atama, onay, kapatma…),
+       yalnızca reddi değil. Eskiden hepsi kırmızıydı ve normal notlar hata gibi
+       görünüyordu. Artık nötr; yalnızca gerçek red kırmızı olur. */
     .rejection-reason-box {
-        background: rgba(244, 63, 94, 0.08);
-        border-left: 3px solid var(--status-open);
-        padding: 0.5rem 0.75rem;
-        border-radius: 0 8px 8px 0;
-        font-size: 0.85rem;
-        color: #fda4af;
-        margin-top: 0.75rem;
+        background: var(--bg-subtle);
+        border-left: 3px solid var(--border-strong);
+        padding: var(--sp-2) var(--sp-3);
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        font-size: var(--fs-sm);
+        color: var(--text-secondary);
+        margin-top: var(--sp-3);
         display: flex;
         align-items: flex-start;
-        gap: 0.5rem;
+        gap: var(--sp-2);
     }
 
     .rejection-reason-box i {
@@ -756,7 +762,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 180px;
+        min-height: 110px;
     }
 
     .image-thumbnails-grid {

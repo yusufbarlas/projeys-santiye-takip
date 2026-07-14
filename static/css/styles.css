@@ -46,6 +46,28 @@
     --status-pending-bg: rgba(240, 169, 33, 0.14);
     --status-red-bg: rgba(148, 163, 184, 0.14);
 
+    /* ===== BOŞLUK ÖLÇEĞİ =====
+       Her padding/margin BU değerlerden seçilir. Rastgele 0.85rem / 1.75rem yok.
+       Tutarlı boşluk, "profesyonel" hissinin en büyük tek kaynağıdır. */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-8: 32px;
+    --sp-10: 40px;
+    --sp-12: 48px;
+
+    /* ===== TİPOGRAFİ ÖLÇEĞİ ===== */
+    --fs-xs: 0.6875rem;   /* 11px — tablo başlığı, üst etiket */
+    --fs-sm: 0.8125rem;   /* 13px — yardımcı metin, rozet */
+    --fs-md: 0.875rem;    /* 14px — gövde, tablo hücresi */
+    --fs-lg: 1rem;        /* 16px — vurgulu gövde */
+    --fs-xl: 1.25rem;     /* 20px — kart başlığı */
+    --fs-2xl: 1.75rem;    /* 28px — sayfa başlığı */
+    --fs-3xl: 2rem;       /* 32px — metrik sayısı */
+
     --sidebar-width: 280px;
     --sidebar-width-collapsed: 76px;
     --transition-speed: 0.25s;
@@ -75,12 +97,11 @@
     --status-awaiting-glow: none;
     --status-closed-glow: none;
 
-    /* Rol renkleri (semantik) */
-    --role-santiye-sefi: #f0a921;   /* Amber — üst yönetim (vurgu rengiyle aynı) */
-    --role-kisim-sefi: #38bdf8;     /* Cyan — orta kademe */
-    --role-usta: #fb923c;           /* Turuncu — saha/uygulama */
-    --role-toki: #2dd4bf;           /* Teal — dış denetim/onay */
-    --role-ubm: #f472b6;            /* Pembe — dış denetim/onay */
+    /* Rol renkleri — KALDIRILDI.
+       Eskiden her rolün kendi rengi vardı (amber/cyan/turuncu/teal/pembe): ekip
+       listesi gökkuşağına dönüyordu. Rol bir DURUM değil, bir sıfattır — renk
+       taşımaz. Artık hepsi nötr gri rozet; yalnızca dış denetçi (TOKİ/UBM) amber
+       bir noktayla ayrışır. Renk bütçesi durumlara saklanır. */
 }
 
 * {
@@ -135,32 +156,39 @@ h1, h2, h3, h4, h5, h6 {
     gap: 0.5rem;
 }
 
+/* Logo: tek amber işaret + kelime markası.
+   Eskiden yan yana iki amber çip vardı ([ŞANTİYE][TAKİP]) — logo değil,
+   bozuk bir rozet gibi duruyordu. */
 .sidebar-logo {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--text-primary);
-    text-decoration: none;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
+    gap: var(--sp-3);
+    color: var(--text-primary);
+    text-decoration: none;
     white-space: nowrap;
 }
 
-/* Logodaki amber blok — baret/şantiye işareti */
-.sidebar-logo i {
-    color: var(--primary);
-}
-
-.sidebar-logo span {
-    font-size: 0.7rem;
-    padding: 2px 6px;
+.logo-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
     background: var(--primary);
     color: var(--primary-ink);
-    border-radius: var(--radius-sm);
-    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fs-md);
+    flex-shrink: 0;
 }
+
+.logo-text {
+    font-family: 'Outfit', sans-serif;
+    font-size: var(--fs-lg);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+}
+.logo-text strong { font-weight: 700; }
 
 .sidebar-user {
     padding: 1.5rem;
@@ -304,8 +332,7 @@ h1, h2, h3, h4, h5, h6 {
 .sidebar-collapsed .sidebar { width: var(--sidebar-width-collapsed); }
 .sidebar-collapsed .main-wrapper { margin-left: var(--sidebar-width-collapsed); }
 
-/* Daraltılmışken yalnızca ikonlar kalır */
-.sidebar-collapsed .sidebar-logo span,
+/* Daraltılmışken yalnızca ikonlar kalır (logo işareti kalır, kelime markası gider) */
 .sidebar-collapsed .sidebar-logo .logo-text,
 .sidebar-collapsed .user-info,
 .sidebar-collapsed .menu-item a .menu-text,
@@ -867,7 +894,6 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
        yoksa açılan menü ikon moduna sıkışır ve içerik 76px sağa kayar. */
     .sidebar-collapsed .sidebar { width: var(--sidebar-width); }
     .sidebar-collapsed .main-wrapper { margin-left: 0; }
-    .sidebar-collapsed .sidebar-logo span,
     .sidebar-collapsed .sidebar-logo .logo-text,
     .sidebar-collapsed .user-info,
     .sidebar-collapsed .menu-item a .menu-text,
@@ -920,20 +946,16 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
 .glass-card.status-awaiting { border-left: 4px solid var(--status-awaiting); }
 .glass-card.status-closed   { border-left: 4px solid var(--status-closed); }
 
-/* --- Rol rozetleri (her rol kendi rengiyle) --- */
-/* color-mix() modern tarayıcılarda (Chrome 111+, Edge, Safari 16.4+) desteklenir. */
-.role-badge[data-role="Şantiye Şefi"]   { background: color-mix(in srgb, var(--role-santiye-sefi) 18%, transparent); color: var(--role-santiye-sefi); border: 1px solid color-mix(in srgb, var(--role-santiye-sefi) 40%, transparent); }
-.role-badge[data-role="Kısım Şefi"]     { background: color-mix(in srgb, var(--role-kisim-sefi) 18%, transparent);   color: var(--role-kisim-sefi);   border: 1px solid color-mix(in srgb, var(--role-kisim-sefi) 40%, transparent); }
-.role-badge[data-role="Taşeron Usta"]   { background: color-mix(in srgb, var(--role-usta) 18%, transparent);        color: var(--role-usta);         border: 1px solid color-mix(in srgb, var(--role-usta) 40%, transparent); }
-.role-badge[data-role="TOKİ Yetkilisi"] { background: color-mix(in srgb, var(--role-toki) 18%, transparent);        color: var(--role-toki);         border: 1px solid color-mix(in srgb, var(--role-toki) 40%, transparent); }
-.role-badge[data-role="UBM Yetkilisi"]  { background: color-mix(in srgb, var(--role-ubm) 18%, transparent);         color: var(--role-ubm);          border: 1px solid color-mix(in srgb, var(--role-ubm) 40%, transparent); }
-
-/* --- Sidebar kullanıcı avatarı: rolüne göre renkli halka (glow yok) --- */
-.user-avatar[data-role="Şantiye Şefi"]   { background: var(--role-santiye-sefi); color: var(--primary-ink); }
-.user-avatar[data-role="Kısım Şefi"]     { background: var(--role-kisim-sefi);   color: #06212e; }
-.user-avatar[data-role="Taşeron Usta"]   { background: var(--role-usta);         color: #2a1204; }
-.user-avatar[data-role="TOKİ Yetkilisi"] { background: var(--role-toki);         color: #04231f; }
-.user-avatar[data-role="UBM Yetkilisi"]  { background: var(--role-ubm);          color: #2e0b1c; }
+/* --- Rol rozetleri: hepsi nötr. Dış denetçi (TOKİ/UBM) amber noktayla ayrışır. --- */
+.role-badge[data-role="TOKİ Yetkilisi"]::before,
+.role-badge[data-role="UBM Yetkilisi"]::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+}
 
 
 /* ===================================================================== */
@@ -1134,6 +1156,444 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
     .dashboard-table td > *,
     .ekip-table td > * { text-align: right; margin-left: auto; }
     .defect-title-cell { justify-content: flex-end; flex-wrap: wrap; }
+}
+
+
+/* =====================================================================
+   TASARIM SİSTEMİ — ORTAK BİLEŞENLER
+
+   Buradaki her şey TEK yerde tanımlıdır. Daha önce .dashboard-table
+   6 ayrı şablonda farklı padding (0.85/0.9/1rem) ve farklı font boyutuyla
+   (0.72–0.9rem) yeniden tanımlanıyordu; .btn-inspect 5 şablonda vardı ama
+   ekip_listesi'nde YOKTU — o yüzden orada ham mavi link olarak düşüyordu.
+   Hiçbir şeyin hizalanmamasının sebebi buydu.
+
+   KURAL: Yeni bir ekran yaparken bu sınıfları KULLAN, şablon içinde
+   yeniden TANIMLAMA. Sayfaya özgü yerleşim (grid, sütun sayısı) şablonda
+   kalabilir; buton/rozet/tablo/boş ekran burada yaşar.
+   ===================================================================== */
+
+/* --- Bağlantılar: hiçbir yerde ham mavi altı çizili link kalmasın --- */
+a {
+    color: var(--primary);
+    text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+/* Buton/menü/sekme gibi zaten stillenmiş linkler alt çizgi almaz */
+a.btn-primary, a.btn-secondary, a.btn-danger, a.btn-success,
+a.btn-inspect, a.btn-delete, a.btn-back, a.menu-item, a.filter-btn,
+a.santiye-sekme, a.metric-card, a.sidebar-logo, .menu-item a, .sidebar a {
+    text-decoration: none;
+}
+
+/* --- Sayfa başlığı --- */
+.welcome-title, .page-title {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    /* Eski gradyan metin kaldırıldı: koyu zeminde gri-beyaz gradyan
+       başlığı soluk gösteriyordu ve açık temada ayrıca ezmek gerekiyordu. */
+    background: none;
+    -webkit-text-fill-color: currentColor;
+}
+
+.welcome-subtitle {
+    font-size: var(--fs-md);
+    color: var(--text-secondary);
+    margin-top: var(--sp-1);
+}
+
+.dashboard-header-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    flex-wrap: wrap;
+    margin-bottom: var(--sp-6);
+}
+
+/* --- Kart --- */
+.glass-card {
+    padding: var(--sp-6);
+}
+
+/* Kart başlıkları: ikon yazıya yapışmasın, başlık ölçeğe uysun */
+.glass-card > h2,
+.glass-card > h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: var(--fs-xl);
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: var(--sp-4);
+}
+.glass-card > h2 > i,
+.glass-card > h3 > i {
+    color: var(--text-muted);
+    font-size: var(--fs-md);
+}
+/* Tablo taşıyan kart: kenar boşluğu hücrelere ait, karta değil */
+.table-container.glass-card { padding: var(--sp-5) 0 0; }
+
+/* --- Tablolar: TEK tanım (eskiden 6 şablonda farklı farklıydı) --- */
+.dashboard-table,
+.ekip-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.dashboard-table th,
+.ekip-table th {
+    padding: var(--sp-3) var(--sp-5);
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;           /* başlıklar iki satıra kırılmasın */
+    border-bottom: 1px solid var(--border-color);
+    background: transparent;
+}
+
+.dashboard-table td,
+.ekip-table td {
+    padding: var(--sp-4) var(--sp-5);
+    border-bottom: 1px solid var(--border-color);
+    font-size: var(--fs-md);
+    color: var(--text-primary);
+    vertical-align: middle;        /* satır yükseklikleri eşitlenir */
+}
+
+.dashboard-table tbody tr:last-child td,
+.ekip-table tbody tr:last-child td { border-bottom: none; }
+
+.dashboard-table tbody tr,
+.ekip-table tbody tr { transition: background var(--gecis-hizli) var(--egri); }
+
+.dashboard-table tbody tr:hover,
+.ekip-table tbody tr:hover { background: var(--bg-subtle); }
+
+/* Tabloda ikincil metin (lokasyon, usta, tarih) sessizleşir — asıl bilgi başlıktır.
+   Hücre içi süs ikonları (📍🕐👤) kaldırıldı: bilgi taşımıyorlardı, gürültüydüler. */
+.location-text, .master-name, .date-text, .email-cell, .date-cell {
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+.location-text i, .master-name i, .date-text i, .date-cell i { display: none; }
+
+.title-text {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.username-cell { font-weight: 600; }
+
+.defect-title-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+/* Satır başındaki durum noktası */
+.defect-dot { font-size: 0.5rem; }
+.dot-open { color: var(--status-open); }
+.dot-master { color: var(--status-master); }
+.dot-awaiting { color: var(--status-awaiting); }
+.dot-closed { color: var(--status-closed); }
+.dot-pending { color: var(--status-pending); }
+.dot-red { color: var(--status-red); }
+
+/* --- Rozetler: yumuşak dolgu + renkli yazı. Sert currentColor çerçeve kaldırıldı. --- */
+.badge {
+    padding: var(--sp-1) var(--sp-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    border: none;
+    white-space: nowrap;
+}
+
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-1) var(--sp-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+
+/* --- Satır içi işlem butonları: TEK tanım --- */
+.btn-inspect,
+.btn-delete,
+.self-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    white-space: nowrap;          /* buton yazısı iki satıra kırılmasın */
+    cursor: pointer;
+    text-decoration: none;
+    transition: background var(--gecis-hizli) var(--egri), color var(--gecis-hizli) var(--egri), border-color var(--gecis-hizli) var(--egri);
+}
+
+/* Birincil satır işlemi ("İncele", "Düzenle") — sessiz, sadece hover'da amber */
+.btn-inspect {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+}
+.btn-inspect:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+    color: var(--primary);
+    text-decoration: none;
+}
+
+/* Yıkıcı satır işlemi — normalde sessiz, hover'da kırmızıya döner.
+   Sürekli kırmızı durmasın: listede 8 satır varsa 8 kırmızı buton bağırır. */
+.btn-delete {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+}
+.btn-delete:hover {
+    background: var(--status-open-bg);
+    border-color: var(--status-open);
+    color: var(--status-open);
+    text-decoration: none;
+}
+
+.self-tag {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    cursor: default;
+}
+
+/* --- Filtre çubuğu --- */
+.filter-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    margin-bottom: var(--sp-4);
+}
+
+.filter-title {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.filter-buttons {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+}
+
+.filter-btn {
+    padding: var(--sp-1) var(--sp-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--gecis-hizli) var(--egri), color var(--gecis-hizli) var(--egri);
+}
+.filter-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    text-decoration: none;
+}
+.filter-btn.active {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* --- Metrik kartları --- */
+.metrics-grid {
+    display: grid;
+    /* Sabit 4 sütun: eskiden auto-fit idi ve 5. kart tek başına alta düşüp
+       "yetim" kalıyordu. Artık ızgara hesaplı. */
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--sp-4);
+    margin-bottom: var(--sp-6);
+}
+
+.metric-card {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-5);
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    /* 3D kalkma yok — kurumsal temada kart hover'da yalnızca kenarını belli eder */
+    transition: border-color var(--gecis-hizli) var(--egri), background var(--gecis-hizli) var(--egri);
+}
+.metric-card:hover {
+    transform: none;
+    border-color: var(--border-strong);
+    text-decoration: none;
+}
+
+.metric-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fs-lg);
+    background: var(--bg-subtle);
+    flex-shrink: 0;
+}
+
+.metric-info h3 {
+    font-size: var(--fs-3xl);
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-info p {
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    font-weight: 500;
+    margin-top: var(--sp-1);
+}
+
+@media (max-width: 1200px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+    .metrics-grid { grid-template-columns: 1fr; gap: var(--sp-2); }
+    .metric-card { padding: var(--sp-4); }
+    .metric-info h3 { font-size: var(--fs-xl); }
+}
+
+/* --- Arama kutusu --- */
+.list-search-bar { margin: 0 var(--sp-5) var(--sp-4); }
+.list-search-input {
+    padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-10);
+    border-radius: var(--radius);
+    font-size: var(--fs-md);
+    box-shadow: none;
+}
+.list-search-bar i { left: var(--sp-4); }
+
+/* --- Boş ekran: TEK tanım --- */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: var(--sp-12) var(--sp-6);
+}
+.empty-state h3 {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: var(--sp-2);
+}
+.empty-state p {
+    color: var(--text-secondary);
+    font-size: var(--fs-md);
+    max-width: 440px;
+    line-height: 1.55;
+}
+
+/* --- Şantiye sekmeleri --- */
+.santiye-sekmeler {
+    display: flex;
+    gap: var(--sp-1);
+    margin-top: var(--sp-4);
+    border-bottom: 1px solid var(--border-color);
+}
+.santiye-sekme {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    color: var(--text-secondary);
+    font-size: var(--fs-md);
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    white-space: nowrap;
+}
+.santiye-sekme:hover { color: var(--text-primary); text-decoration: none; }
+.santiye-sekme.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    font-weight: 600;
+    background: transparent;
+}
+
+/* --- Mobil: satırlar kompakt karta döner (eskiden tek kayıt 7 satır yer kaplıyordu) --- */
+@media (max-width: 640px) {
+    .dashboard-table tr,
+    .ekip-table tr {
+        padding: var(--sp-3) var(--sp-4);
+        margin-bottom: var(--sp-2);
+        border-radius: var(--radius);
+        box-shadow: none;
+    }
+
+    .dashboard-table td,
+    .ekip-table td {
+        padding: var(--sp-1) 0 !important;
+        border-bottom: none !important;
+        font-size: var(--fs-sm);
+    }
+
+    .dashboard-table td::before,
+    .ekip-table td::before {
+        font-size: var(--fs-xs);
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+    }
+
+    /* Başlık satırı öne çıkar, etiketi gizlenir */
+    .dashboard-table td[data-label="Başlık"],
+    .dashboard-table td[data-label="Kusur / Şikayet Başlığı"] {
+        padding-bottom: var(--sp-2) !important;
+        font-size: var(--fs-lg);
+    }
+    .dashboard-table td[data-label="Başlık"]::before,
+    .dashboard-table td[data-label="Kusur / Şikayet Başlığı"]::before,
+    .dashboard-table td[data-label="Fotoğraf"]::before { content: none; }
+
+    /* Telefonda fotoğraf küçük kalır, satırı şişirmez */
+    .dashboard-table td[data-label="Fotoğraf"] { display: none; }
 }
 
 
