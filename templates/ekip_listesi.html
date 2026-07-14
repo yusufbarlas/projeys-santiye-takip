@@ -27,11 +27,11 @@
             <table class="ekip-table" id="ekipTable">
                 <thead>
                     <tr>
-                        <th>Kullanıcı Adı</th>
+                        <th>Kullanıcı</th>
                         <th>Ad Soyad</th>
-                        <th>E-posta Adresi</th>
-                        <th>Şantiye Rolü</th>
-                        <th>Katılım Tarihi</th>
+                        <th>E-posta</th>
+                        <th>Rol</th>
+                        <th>Katılım</th>
                         <th style="text-align: right;">İşlem</th>
                     </tr>
                 </thead>
@@ -39,7 +39,7 @@
                     {% for üye in ekip %}
                     <tr>
                         <td data-label="Kullanıcı">
-                            <span class="username-cell"><i class="fa-solid fa-user-circle"></i> {{ üye.username }}</span>
+                            <span class="username-cell">{{ üye.username }}</span>
                         </td>
                         <td data-label="Ad Soyad">
                             <span class="fullname-cell">{{ üye.get_full_name|default:"-" }}</span>
@@ -48,16 +48,16 @@
                             <span class="email-cell">{{ üye.email|default:"-" }}</span>
                         </td>
                         <td data-label="Rol">
-                            <span class="role-badge {% if üye.userprofile.can_manage_team %}role-admin{% elif not üye.userprofile.can_view_all_defects %}role-sub{% else %}role-auth{% endif %}" data-role="{{ üye.userprofile.role.name }}">
+                            <span class="role-badge" data-role="{{ üye.userprofile.role.name }}">
                                 {{ üye.userprofile.role.name|default:"Rol Tanımsız" }}
                             </span>
                         </td>
                         <td data-label="Katılım">
-                            <span class="date-cell"><i class="fa-regular fa-calendar"></i> {{ üye.date_joined|date:"d.m.Y H:i" }}</span>
+                            <span class="date-cell">{{ üye.date_joined|date:"d.m.Y" }}</span>
                         </td>
                         <td data-label="İşlem" style="text-align: right;">
-                            <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
-                                <a href="{% url 'ekip_duzenle' üye.pk %}" class="btn-inspect" style="padding: 0.4rem 0.85rem;" title="Ekip Üyesini Düzenle">
+                            <div class="satir-islem">
+                                <a href="{% url 'ekip_duzenle' üye.pk %}" class="btn-inspect" title="Ekip Üyesini Düzenle">
                                     <i class="fa-solid fa-user-pen"></i> Düzenle
                                 </a>
                                 {% if üye != user %}
@@ -87,140 +87,41 @@
 
 </div>
 
-<!-- Ekip Yönetimine Özel Ek CSS -->
 <style>
+    /* Sayfaya özgü yerleşim. Tablo / rozet / buton ORTAK sistemdedir
+       (static/css/styles.css → "TASARIM SİSTEMİ"). Burada tekrar tanımlanmaz. */
     .ekip-container {
         display: flex;
         flex-direction: column;
-        gap: 2rem;
         width: 100%;
-        max-width: 1200px;
+        max-width: 1280px;
         margin: 0 auto;
     }
 
     .ekip-header-bar {
         display: flex;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
         flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .page-title {
-        font-size: 2rem;
-        font-weight: 800;
-        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0.2rem;
+        gap: var(--sp-4);
+        margin-bottom: var(--sp-6);
     }
 
     .page-subtitle {
         color: var(--text-secondary);
-        font-size: 0.95rem;
+        font-size: var(--fs-md);
+        margin-top: var(--sp-1);
     }
 
-    /* Tablo Düzenlemeleri */
-    .ekip-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
+    .fullname-cell { color: var(--text-primary); }
 
-    .ekip-table th {
-        padding: 1rem 1.5rem;
-        color: var(--text-muted);
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        border-bottom: 1px solid var(--border-color);
-    }
-
-    .ekip-table td {
-        padding: 1.1rem 1.5rem;
-        border-bottom: 1px solid var(--border-color);
-        font-size: 0.9rem;
-    }
-
-    .ekip-table tbody tr:hover {
-        background-color: var(--bg-subtle);
-    }
-
-    .username-cell {
-        font-weight: 600;
-        color: var(--text-primary);
-        display: inline-flex;
+    .satir-islem {
+        display: flex;
+        gap: var(--sp-2);
+        justify-content: flex-end;
         align-items: center;
-        gap: 0.5rem;
     }
 
-    .fullname-cell, .email-cell, .date-cell {
-        color: var(--text-secondary);
-    }
-
-    /* Ekip Rol Rozetleri (Role Badges) */
-    .role-badge {
-        padding: 0.35rem 0.75rem;
-        border-radius: 6px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        display: inline-block;
-    }
-
-    .role-admin {
-        background: var(--primary-soft);
-        color: var(--primary);
-        border: 1px solid var(--primary-border);
-    }
-
-    .role-sub {
-        background: rgba(245, 158, 11, 0.12);
-        color: #fcd34d;
-        border: 1px solid rgba(245, 158, 11, 0.25);
-    }
-
-    .role-auth {
-        background: rgba(14, 165, 233, 0.12);
-        color: #7dd3fc;
-        border: 1px solid rgba(14, 165, 233, 0.25);
-    }
-
-    .inline-form {
-        display: inline-block;
-    }
-
-    /* Sil Butonu */
-    .btn-delete {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.4rem 0.85rem;
-        border-radius: var(--radius);
-        background: rgba(244, 63, 94, 0.1);
-        border: 1px solid rgba(244, 63, 94, 0.25);
-        color: #fda4af;
-        cursor: pointer;
-        font-size: 0.8rem;
-        font-weight: 600;
-        transition: all 0.2s;
-    }
-
-    .btn-delete:hover {
-        background: var(--status-open);
-        color: #fff;
-        border-color: var(--status-open);
-        box-shadow: 0 4px 10px rgba(244, 63, 94, 0.3);
-        transform: translateY(-1px);
-    }
-
-    .self-tag {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        font-weight: 500;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-    }
+    .inline-form { display: inline-block; }
 </style>
 {% endblock %}

@@ -1,5 +1,53 @@
 # Şantiye Takip — Yapılanlar Günlüğü
 
+## 📅 14 Temmuz 2026 — (7. tur)
+
+### 🎨 Arayüz: "amatör" hissinin kaynağı bulundu — sistem yokluğu
+
+Renk ya da font seçimi kötü değildi; sorun bunların **bir sisteme bağlı olmamasıydı.**
+Ekranlar tek tek, elle, birbirinden kopyalanarak yazılmıştı.
+
+**Bulunan somut çürüme:**
+- `.dashboard-table` **6 ayrı şablonda** yeniden tanımlanmıştı — her birinde farklı padding
+  (0.85 / 0.9 / 1 / 1.1rem) ve farklı font (0.72 / 0.75 / 0.78 / 0.88 / 0.9rem).
+  **Hiçbir tablonun hizalanmamasının sebebi buydu.**
+- `.btn-inspect` 5 şablonda vardı ama **ekip_listesi.html'de YOKTU** → "Düzenle" linki
+  tarayıcının **ham mavi altı çizili** hâlinde kalıyor ve yandaki butonun altında kesiliyordu.
+- `.empty-state` 5 yerde, `.btn-delete` 2 yerde ayrı ayrı tanımlıydı.
+- **Toplam 111 tekrarlanan kural** tek merkeze devredildi.
+
+**Kurulan sistem** (`static/css/styles.css` → "TASARIM SİSTEMİ"):
+- **Boşluk ölçeği** (`--sp-1..12`) ve **tipografi ölçeği** (`--fs-xs..3xl`). Artık rastgele
+  `0.85rem` / `1.75rem` yok — her padding ölçekten seçiliyor. Profesyonel hissin
+  en büyük tek kaynağı bu.
+- Tablo, buton, rozet, boş ekran, metrik kartı, filtre çubuğu, sekme — **hepsi tek yerde.**
+- Global `a` kuralı: hiçbir yerde ham mavi link kalamaz.
+
+### 🧹 Düzeltilenler
+- **Renk enflasyonu:** 5 rol rengi (amber/cyan/turuncu/teal/pembe) **kaldırıldı** — ekip listesi
+  gökkuşağı gibiydi. Rol bir *durum* değil, *sıfattır*; renk taşımaz. Hepsi nötr gri;
+  yalnızca dış denetçi (TOKİ/UBM) amber noktayla ayrışıyor. Renk bütçesi durumlara saklandı.
+  İş Arşivi'ndeki 3 ayrı renkli çıktı butonu (amber/yeşil/kırmızı) da tek görünüme indi.
+- **Yetim kartlar:** Panelde 5 metrik kartı vardı; 4'ü üstte, CİMER tek başına altta kalıyordu.
+  CİMER artık **ince bir şerit**, ızgara 4'lü ve dengeli. İş Analizi'nde 6 KPI kartı da
+  5+1 yerine **3×2** oldu.
+- **Dikey israf:** İki ayrı tam genişlik filtre şeridi (Ada + Durum) inceltildi.
+- **Tablo hijyeni:** Sütun başlıkları artık satır kırmıyor, satır yükseklikleri eşit,
+  hücre içindeki süs ikonları (📍🕐👤) kaldırıldı — bilgi taşımıyorlardı.
+- **Logo:** Yan yana iki amber çip (`[ŞANTİYE][TAKİP]`) → tek işaret + kelime markası.
+- **Giriş ekranı:** Ortadaki tek kart → iki panelli düzen. **Altındaki "TEST HESAPLARI"
+  kutusu kaldırıldı** — ekranda `sef / Santiye123!` yazıyordu; bir ürün için bunun tek
+  anlamı "bu bir demo" idi. (Demo hesapları README'de duruyor.)
+- **Detay ekranı:** Süreç paneli `height:100%` yüzünden sol sütun boyuna uzayıp altında koca
+  bir boşluk bırakıyordu — düzeltildi. Durum geçmişindeki **her not kırmızı "red kutusu"**
+  gibi görünüyordu (atama ve onay notları dahil); nötrleştirildi.
+- **Mobil:** Tek kayıt 7 satır yer kaplıyordu. Kompakt kart düzenine geçildi —
+  panel sayfası **7142px → 4746px** (%33 kısaldı).
+
+**Test:** 76/76 geçiyor — işlevde hiçbir değişiklik yok, yalnızca sunum.
+
+---
+
 ## 📅 14 Temmuz 2026 — (6. tur)
 
 ### 🏛️ TOKİ / UBM yetkilileri artık sistemi kullanabiliyor

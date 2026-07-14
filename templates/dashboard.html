@@ -32,7 +32,7 @@
             </div>
             {% endif %}
         </div>
-        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+        <div class="header-actions">
             <a href="{% url 'kusur_export_csv' %}" class="btn-secondary" title="Excel/CSV olarak indir"><i class="fa-solid fa-file-excel"></i> Excel</a>
             <a href="{% url 'kusur_rapor' %}" target="_blank" class="btn-secondary" title="Yazdır / PDF"><i class="fa-solid fa-print"></i> PDF</a>
             {% if user.userprofile.can_create_defect %}
@@ -81,33 +81,35 @@
             </div>
         </a>
 
-        <!-- CİMER Şikayetleri Kartı -->
-        <a href="{% url 'cimer_listesi' %}" class="metric-card glass-card lift-card gir gir-5 cimer-metric-card">
-            <div class="metric-icon cimer-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
-            <div class="metric-info">
-                <h3 class="sayac" data-sayi="{{ cimer_total_count }}" style="color: var(--status-open);">{{ cimer_total_count }}</h3>
-                <p>CİMER Şikayeti <span class="cimer-pending-badge">({{ cimer_pending_count }} Bekleyen)</span></p>
-            </div>
-        </a>
     </div>
 
-    <!-- Ada Filtreleme Grubu -->
-    <div class="filter-bar-container glass-card" style="margin-bottom: -1rem;">
-        <span class="filter-label"><i class="fa-solid fa-location-dot"></i> Ada Filtresi:</span>
-        <div class="filter-btn-group">
-            <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="filter-btn {% if active_ada == 'all' or not active_ada %}active{% endif %}">Tüm Adalar</a>
+    {% comment %}
+    CİMER: eskiden 5. metrik kartıydı ve 4'lü ızgaranın altında tek başına "yetim"
+    kalıyordu. Artık ince bir şerit — ızgara dengeli, bilgi yine görünür.
+    {% endcomment %}
+    <a href="{% url 'cimer_listesi' %}" class="cimer-serit">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span><strong>{{ cimer_total_count }}</strong> CİMER şikayeti · <strong>{{ cimer_pending_count }}</strong> tanesi bekliyor</span>
+        <span>Tümünü gör <i class="fa-solid fa-arrow-right"></i></span>
+    </a>
+
+    {% comment %}
+    Filtreler: eskiden iki ayrı tam genişlik şeritti (Ada + Durum) ve ekranın
+    üçte birini yiyordu. Tek şeritte birleştirildi.
+    {% endcomment %}
+    <div class="filter-bar">
+        <span class="filter-title">Ada</span>
+        <div class="filter-buttons">
+            <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="filter-btn {% if active_ada == 'all' or not active_ada %}active{% endif %}">Tümü</a>
             {% for ada in ada_list %}
-            <a href="?ada={{ ada|urlencode }}{% if active_filter and active_filter != 'all' %}&status={{ active_filter }}{% endif %}{% if active_santiye_id and active_santiye_id != 'all' %}&santiye={{ active_santiye_id }}{% endif %}" class="filter-btn {% if active_ada == ada %}active-ada{% endif %}">{{ ada }}</a>
-            {% empty %}
-            <span style="color: var(--text-muted); font-size: 0.85rem;">Henüz kayıt yok — ada, kusur eklendikçe otomatik listelenecek.</span>
+            <a href="?ada={{ ada|urlencode }}{% if active_filter and active_filter != 'all' %}&status={{ active_filter }}{% endif %}{% if active_santiye_id and active_santiye_id != 'all' %}&santiye={{ active_santiye_id }}{% endif %}" class="filter-btn {% if active_ada == ada %}active{% endif %}">{{ ada }}</a>
             {% endfor %}
         </div>
     </div>
 
-    <!-- Hızlı Durum Filtreleme Grubu -->
-    <div class="filter-bar-container glass-card">
-        <span class="filter-label"><i class="fa-solid fa-sliders"></i> Durum Filtresi:</span>
-        <div class="filter-btn-group">
+    <div class="filter-bar">
+        <span class="filter-title">Durum</span>
+        <div class="filter-buttons">
             <a href="{% url 'dashboard' %}{% if active_ada and active_ada != 'all' %}?ada={{ active_ada }}{% endif %}" class="filter-btn {% if active_filter == 'all' or not active_filter %}active{% endif %}">Tümü</a>
             <a href="{% url 'dashboard' %}?status=OPEN{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-open {% if active_filter == 'OPEN' %}active{% endif %}">Açık</a>
             <a href="{% url 'dashboard' %}?status=MASTER_CONTROL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-master {% if active_filter == 'MASTER_CONTROL' %}active{% endif %}">Kısım Şefi Kontrolünde</a>
@@ -125,19 +127,18 @@
     <!-- Ada Seçiliyse: Sorunlu Daireler Bağlam Başlığı -->
     {% if active_ada and active_ada != 'all' %}
     <div class="ada-context-banner glass-card">
-        <div class="ada-context-icon"><i class="fa-solid fa-location-dot"></i></div>
         <div class="ada-context-text">
             <h2 class="ada-context-title">{{ active_ada }} — Sorunlu Daireler</h2>
-            <p class="ada-context-sub">Bu adada {{ tum_isler|length }} kayıt listeleniyor. Her satırda konum, durum, atanan usta ve fotoğraf yer alır.</p>
+            <p class="ada-context-sub">Bu adada {{ tum_isler|length }} kayıt listeleniyor.</p>
         </div>
-        <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="ada-context-clear"><i class="fa-solid fa-xmark"></i> Ada filtresini kaldır</a>
+        <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="btn-inspect"><i class="fa-solid fa-xmark"></i> Ada filtresini kaldır</a>
     </div>
     {% endif %}
 
     <!-- Kusur Tablosu / Listesi -->
     <div class="table-container glass-card">
         {% if tum_isler %}
-        <div class="list-search-bar" style="margin: 0 1.5rem 1rem;">
+        <div class="list-search-bar">
             <i class="fa-solid fa-magnifying-glass"></i>
             <input type="text" class="list-search-input" placeholder="Kusur, lokasyon veya usta ara..." data-target="#dashboardTable" data-empty="#dashboardEmpty">
         </div>
@@ -145,12 +146,12 @@
             <table class="dashboard-table" id="dashboardTable">
                 <thead>
                     <tr>
-                        <th>Fotoğraf</th>
-                        <th>Kusur / Şikayet Başlığı</th>
+                        <th></th>
+                        <th>Başlık</th>
                         <th>Lokasyon</th>
-                        <th>Atanan Usta</th>
+                        <th>Usta</th>
                         <th>Durum</th>
-                        <th>Oluşturulma Tarihi</th>
+                        <th>Tarih</th>
                         <th style="text-align: right;">İşlem</th>
                     </tr>
                 </thead>
@@ -176,18 +177,17 @@
                                 <i class="fa-solid fa-circle-exclamation defect-dot {% if is.status == 'OPEN' %}dot-open{% elif is.status == 'MASTER_CONTROL' %}dot-master{% elif is.status == 'AWAITING_APPROVAL' %}dot-awaiting{% elif is.status == 'PENDING_ASSIGN' %}dot-pending{% elif is.status == 'TALEP_RED' %}dot-red{% else %}dot-closed{% endif %}"></i>
                                 {% if is.is_cimer %}
                                     <span class="title-text">{{ is.baslik }}</span>
-                                    <span class="badge cimer-badge-tag"><i class="fa-solid fa-triangle-exclamation"></i> CİMER ŞİKAYETİ</span>
+                                    <span class="badge cimer-badge-tag">CİMER</span>
                                 {% else %}
                                     <span class="title-text">{{ is.title }}</span>
                                 {% endif %}
                             </div>
                         </td>
                         <td data-label="Lokasyon">
-                            <span class="location-text"><i class="fa-solid fa-location-dot"></i> {{ is.location }}</span>
+                            <span class="location-text">{{ is.location }}</span>
                         </td>
                         <td data-label="Usta">
                             <span class="master-name">
-                                <i class="fa-solid fa-user-gear"></i>
                                 {% if is.is_cimer %}
                                     {% if is.atanan_usta %}{{ is.atanan_usta.get_full_name|default:is.atanan_usta.username }}{% else %}Atanmadı{% endif %}
                                 {% else %}
@@ -223,11 +223,11 @@
                             {% endif %}
                         </td>
                         <td data-label="Tarih">
-                            <span class="date-text"><i class="fa-solid fa-clock"></i> {{ is.created_at|date:"d.m.Y H:i" }}</span>
+                            <span class="date-text">{{ is.created_at|date:"d.m.Y" }}</span>
                         </td>
                         <td data-label="İşlem" style="text-align: right;">
                             {% if is.is_cimer %}
-                                <a href="{% url 'cimer_detay' is.pk %}" class="btn-inspect" style="background: rgba(225, 29, 72, 0.1); border-color: rgba(225, 29, 72, 0.25); color: #fca5a5;" title="CİMER Şikayetini İncele">
+                                <a href="{% url 'cimer_detay' is.pk %}" class="btn-inspect" title="CİMER Şikayetini İncele">
                                     <i class="fa-solid fa-eye"></i> İncele
                                 </a>
                             {% else %}
@@ -260,332 +260,101 @@
 </div>
 
 <style>
-    .cimer-badge-tag {
-        background: rgba(244, 63, 94, 0.15) !important;
-        border: 1px solid rgba(244, 63, 94, 0.3) !important;
-        color: #fca5a5 !important;
-        font-size: 0.72rem !important;
-        font-weight: 700 !important;
-        margin-left: 0.75rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 3px 8px !important;
-        border-radius: 6px !important;
-        text-shadow: 0 0 10px rgba(244, 63, 94, 0.25);
-    }
-    .cimer-badge-tag i {
-        color: #f43f5e;
-        font-size: 0.8rem;
-    }
+    /* Yalnızca bu sayfaya özgü yerleşim.
+       Buton / rozet / tablo / boş ekran / metrik kartı ORTAK sistemdedir
+       (static/css/styles.css → "TASARIM SİSTEMİ"). Burada tekrar tanımlanmaz. */
 
     .dashboard-container {
         display: flex;
         flex-direction: column;
-        gap: 2rem;
         width: 100%;
-        max-width: 1200px;
+        max-width: 1280px;
         margin: 0 auto;
     }
 
-    .dashboard-header-bar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .welcome-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0.2rem;
-    }
-
-    .welcome-subtitle {
-        color: var(--text-secondary);
-        font-size: 0.95rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-
     .date-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-1);
+        margin-left: var(--sp-3);
+        padding: 2px var(--sp-2);
+        border-radius: var(--radius-sm);
         background: var(--bg-subtle);
-        padding: 4px 10px;
-        border-radius: var(--radius);
         border: 1px solid var(--border-color);
-        font-size: 0.85rem;
-        color: #fff;
+        font-size: var(--fs-xs);
+        color: var(--text-muted);
     }
 
-    /* Metrik Grid ve Kartlar */
-    .metrics-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 1.5rem;
-    }
-
-    .metric-card {
+    .header-actions {
         display: flex;
+        gap: var(--sp-2);
+        flex-wrap: wrap;
         align-items: center;
-        gap: 1.25rem;
-        text-decoration: none;
-        color: inherit;
-        padding: 1.5rem;
-        cursor: pointer;
-        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .metric-card:hover {
-        transform: translateY(-4px);
-    }
-
-    .metric-icon {
-        width: 50px;
-        height: 50px;
-        border-radius: var(--radius);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        background: var(--bg-subtle);
-    }
-
-    .total-icon { color: var(--primary); }
-    .open-icon { color: var(--status-open); background: var(--status-open-bg); }
-    .master-icon { color: var(--status-master); background: var(--status-master-bg); }
+    /* Metrik kartı ikon renkleri (kart yapısı ortak sistemde) */
+    .total-icon    { color: var(--primary);         background: var(--primary-soft); }
+    .open-icon     { color: var(--status-open);     background: var(--status-open-bg); }
+    .master-icon   { color: var(--status-master);   background: var(--status-master-bg); }
     .awaiting-icon { color: var(--status-awaiting); background: var(--status-awaiting-bg); }
+    .cimer-icon    { color: var(--status-open);     background: var(--status-open-bg); }
 
-    .metric-info h3 {
-        font-size: 1.8rem;
-        font-weight: 700;
-        line-height: 1.2;
-    }
+    /* Seçili metrik kartı: sol kenar şeridi durumu söyler */
+    .active-card { border-color: var(--border-strong); background: var(--bg-card-hover); }
 
-    .metric-info p {
-        font-size: 0.85rem;
-        color: var(--text-secondary);
-        font-weight: 500;
-    }
-
-    /* Aktif Kart Sınır Çizgileri */
-    .active-card {
-        border-color: rgba(255, 255, 255, 0.25);
-        background: var(--bg-card);
-    }
-    .open-border { border-color: rgba(244, 63, 94, 0.4); }
-    .master-border { border-color: rgba(245, 158, 11, 0.4); }
-    .awaiting-border { border-color: rgba(14, 165, 233, 0.4); }
-
-    /* Filtre Barı */
-    .filter-bar-container {
-        padding: 1rem 1.5rem;
+    /* CİMER şeridi: 5. kart olarak ızgarayı bozmak yerine ince bir satır */
+    .cimer-serit {
         display: flex;
         align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-    }
-
-    .filter-label {
-        font-size: 0.85rem;
-        color: var(--text-secondary);
-        font-weight: 600;
-    }
-
-    .filter-btn-group {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-    }
-
-    .filter-btn {
-        padding: 0.45rem 1rem;
-        border-radius: var(--radius);
-        background: var(--bg-subtle);
+        gap: var(--sp-3);
+        padding: var(--sp-3) var(--sp-4);
+        margin-bottom: var(--sp-4);
+        background: var(--bg-card);
         border: 1px solid var(--border-color);
+        border-left: 3px solid var(--status-open);
+        border-radius: var(--radius);
+        font-size: var(--fs-md);
         color: var(--text-secondary);
-        text-decoration: none;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: all 0.2s;
+    }
+    .cimer-serit strong { color: var(--text-primary); }
+    .cimer-serit i { color: var(--status-open); }
+    .cimer-serit a { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; }
+
+    /* CİMER satır etiketi */
+    .cimer-badge-tag {
+        background: var(--status-open-bg);
+        color: var(--status-open);
+        margin-left: var(--sp-2);
     }
 
-    .filter-btn:hover {
-        background: var(--bg-subtle);
-        color: #fff;
-    }
-
-    .filter-btn.active {
-        background: var(--primary);
-        border-color: var(--primary);
-        color: #fff;
-        box-shadow: 0 4px 10px var(--primary-border);
-    }
-
-    .filter-btn.active-ada {
-        background: #0ea5e9;
-        border-color: #0ea5e9;
-        color: #fff;
-        box-shadow: 0 4px 10px rgba(14, 165, 233, 0.4);
-    }
-
-    /* Ada Bağlam Başlığı (Sorunlu Daireler) */
+    /* Ada bağlam başlığı */
     .ada-context-banner {
         display: flex;
         align-items: center;
-        gap: 1rem;
-        padding: 1.1rem 1.5rem;
+        gap: var(--sp-4);
+        padding: var(--sp-4) var(--sp-5);
+        margin-bottom: var(--sp-4);
         flex-wrap: wrap;
     }
-    .ada-context-icon {
-        width: 46px; height: 46px; border-radius: var(--radius); flex-shrink: 0;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.3rem; color: #38bdf8; background: rgba(14, 165, 233, 0.14);
-    }
     .ada-context-text { flex: 1; min-width: 200px; }
-    .ada-context-title { font-size: 1.25rem; font-weight: 800; color: var(--text-primary); }
-    .ada-context-sub { color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.15rem; }
-    .ada-context-clear {
-        display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem;
-        border-radius: var(--radius); background: var(--bg-subtle); border: 1px solid var(--border-color);
-        color: var(--text-secondary); text-decoration: none; font-size: 0.82rem; font-weight: 600;
-    }
-    .ada-context-clear:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .ada-context-title { font-size: var(--fs-xl); font-weight: 600; color: var(--text-primary); }
+    .ada-context-sub { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: 2px; }
 
-    /* Liste Fotoğraf Küçük Görseli */
+    /* Liste küçük görseli */
     .kusur-thumb-link { display: inline-block; }
     .kusur-thumb {
-        width: 52px; height: 52px; border-radius: var(--radius); object-fit: cover;
-        border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center;
-        transition: transform 0.2s;
-    }
-    .kusur-thumb-link:hover .kusur-thumb { transform: scale(1.06); }
-    .kusur-thumb-empty { color: var(--text-muted); background: var(--bg-subtle); font-size: 1.1rem; }
-
-    /* Tablo Tasarımı */
-    .table-container {
-        padding: 1.5rem 0;
-        overflow: hidden;
-    }
-
-    .responsive-table-wrapper {
-        overflow-x: auto;
-    }
-
-    .dashboard-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-    }
-
-    .dashboard-table th {
-        padding: 1rem 1.5rem;
-        color: var(--text-muted);
-        font-size: 0.8rem;
-        text-transform: uppercase;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        border-bottom: 1px solid var(--border-color);
-    }
-
-    .dashboard-table td {
-        padding: 1.1rem 1.5rem;
-        border-bottom: 1px solid var(--border-color);
-        font-size: 0.9rem;
-    }
-
-    .dashboard-table tbody tr {
-        transition: background-color 0.2s;
-    }
-
-    .dashboard-table tbody tr:hover {
-        background-color: var(--bg-subtle);
-    }
-
-    /* Tablo Hücre Detayları */
-    .defect-title-cell {
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
+        object-fit: cover;
+        border: 1px solid var(--border-color);
         display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .defect-dot {
-        font-size: 0.95rem;
-    }
-    .dot-open { color: var(--status-open); }
-    .dot-master { color: var(--status-master); }
-    .dot-awaiting { color: var(--status-awaiting); }
-    .dot-closed { color: var(--status-closed); }
-
-    .title-text {
-        font-weight: 600;
-        color: var(--text-primary);
-    }
-
-    .location-text, .master-name, .date-text {
-        color: var(--text-secondary);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.85rem;
-    }
-
-    .btn-inspect {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.4rem 0.85rem;
-        border-radius: var(--radius);
-        background: var(--primary-soft);
-        border: 1px solid var(--primary-border);
-        color: var(--primary);
-        text-decoration: none;
-        font-size: 0.8rem;
-        font-weight: 600;
-        transition: all 0.2s;
-    }
-
-    .btn-inspect:hover {
-        background: var(--primary);
-        color: #fff;
-        border-color: var(--primary);
-        box-shadow: 0 4px 10px var(--primary-border);
-        transform: translateY(-1px);
-    }
-
-    /* Boş Durum (Empty State) */
-    .empty-state {
-        text-align: center;
-        padding: 4rem 2rem;
-        display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
     }
+    .kusur-thumb-empty { color: var(--text-muted); background: var(--bg-subtle); font-size: var(--fs-md); }
 
-    .empty-icon {
-        font-size: 3rem;
-        color: var(--text-muted);
-        margin-bottom: 1rem;
-    }
-
-    .empty-state h3 {
-        font-size: 1.3rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin-bottom: 0.5rem;
-    }
-
-    .empty-state p {
-        color: var(--text-secondary);
-        max-width: 400px;
-        font-size: 0.9rem;
-        line-height: 1.5;
-    }
+    .table-container { overflow: hidden; }
+    .responsive-table-wrapper { overflow-x: auto; }
 </style>
 {% endblock %}

@@ -4,192 +4,244 @@
 
 {% block content %}
 <div class="login-wrapper">
-    <div class="login-card glass-effect">
-        <div class="login-header">
-            <div class="login-logo">
-                <i class="fa-solid fa-helmet-safety"></i>
-            </div>
-            <h2>Şantiye Takip</h2>
-            <p>Şantiye Kusur Takip Sistemi</p>
-        </div>
 
-        <form method="post" class="login-form">
-            {% csrf_token %}
-            
-            {% if form.non_field_errors %}
-            <div class="login-errors">
-                {% for error in form.non_field_errors %}
-                <p class="error-msg"><i class="fa-solid fa-triangle-exclamation"></i> {{ error }}</p>
-                {% endfor %}
-            </div>
-            {% endif %}
-
-            <div class="form-group">
-                <label for="id_username"><i class="fa-solid fa-user"></i> Kullanıcı Adı</label>
-                <input type="text" name="username" autofocus maxlength="150" required id="id_username" class="form-control" placeholder="Kullanıcı adınızı giriniz">
-                {% if form.username.errors %}
-                <span class="field-error">{{ form.username.errors.0 }}</span>
-                {% endif %}
-            </div>
-
-            <div class="form-group">
-                <label for="id_password"><i class="fa-solid fa-lock"></i> Şifre</label>
-                <input type="password" name="password" required id="id_password" class="form-control" placeholder="••••••••">
-                {% if form.password.errors %}
-                <span class="field-error">{{ form.password.errors.0 }}</span>
-                {% endif %}
-            </div>
-
-            <button type="submit" class="btn-primary w-100">
-                <i class="fa-solid fa-right-to-bracket"></i> Giriş Yap
-            </button>
-        </form>
-
-        <!-- Test Hesapları Bilgilendirmesi -->
-        <div class="test-accounts-info">
-            <h4><i class="fa-solid fa-circle-info"></i> Test Hesapları</h4>
-            <div class="test-accounts-grid">
-                <div class="test-account-row"><span>Şef:</span> <code>sef</code> / <code>Santiye123!</code></div>
-                <div class="test-account-row"><span>Usta:</span> <code>usta</code> / <code>Santiye123!</code></div>
-                <div class="test-account-row"><span>TOKİ:</span> <code>toki</code> / <code>Santiye123!</code></div>
-                <div class="test-account-row"><span>UBM:</span> <code>ubm</code> / <code>Santiye123!</code></div>
-            </div>
-        </div>
+    {% comment %}
+    Sol taraf: kimlik ve bağlam. Sağ taraf: iş.
+    Eskiden ekranın ortasında tek bir kart vardı ve altında TEST HESAPLARI kutusunda
+    demo şifreleri açık açık yazıyordu — bir ürün için bunun tek anlamı "bu bir demo".
+    Kaldırıldı. (Demo hesapları README ve YAPILANLAR belgelerinde duruyor.)
+    {% endcomment %}
+    <div class="login-yan">
+        <a href="/" class="login-marka">
+            <span class="marka-isaret"><i class="fa-solid fa-helmet-safety"></i></span>
+            <span class="marka-ad">Şantiye<strong>Takip</strong></span>
+        </a>
+        <h1 class="login-slogan">Sahadaki her kusur, kayıt altında.</h1>
+        <p class="login-aciklama">
+            Kusur ve CİMER şikayetlerini bildirin, ustaya atayın, tamamlanma fotoğrafıyla
+            kapatın. Puantaj, ekip ve şantiye yönetimi tek yerde.
+        </p>
+        <ul class="login-liste">
+            <li><i class="fa-solid fa-check"></i> Fotoğraflı kusur takibi ve onay akışı</li>
+            <li><i class="fa-solid fa-check"></i> Çoklu şantiye ve ekip yönetimi</li>
+            <li><i class="fa-solid fa-check"></i> Excel ve PDF raporları</li>
+        </ul>
     </div>
+
+    <div class="login-form-alan">
+        <div class="login-kart">
+            <div class="login-baslik">
+                <h2>Giriş Yap</h2>
+                <p>Devam etmek için hesabınıza giriş yapın.</p>
+            </div>
+
+            <form method="post" class="login-form">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="login-hata">
+                    {% for error in form.non_field_errors %}
+                    <p><i class="fa-solid fa-triangle-exclamation"></i> {{ error }}</p>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="id_username">Kullanıcı Adı</label>
+                    <input type="text" name="username" autofocus maxlength="150" required
+                           id="id_username" class="form-control" placeholder="Kullanıcı adınız">
+                    {% if form.username.errors %}
+                    <span class="alan-hata">{{ form.username.errors.0 }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label for="id_password">Şifre</label>
+                    <input type="password" name="password" required
+                           id="id_password" class="form-control" placeholder="••••••••">
+                    {% if form.password.errors %}
+                    <span class="alan-hata">{{ form.password.errors.0 }}</span>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn-primary login-btn">
+                    Giriş Yap <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+
+        <p class="login-dipnot">Şifrenizi bilmiyorsanız şantiye yöneticinize başvurun.</p>
+    </div>
+
 </div>
 
 <style>
+    /* Giriş ekranı yan menüsüz açılır — base.html'in kenar boşluğunu sıfırla */
     .login-wrapper {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100vw;
-        min-height: 100vh;
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
         background: var(--bg-main);
-        padding: 1.5rem;
+        overflow: auto;
     }
 
-    .login-card {
-        width: 100%;
-        max-width: 420px;
-        padding: 2.5rem;
-        border-radius: var(--radius);
+    /* --- Sol: kimlik --- */
+    .login-yan {
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
+        justify-content: center;
+        gap: var(--sp-5);
+        padding: var(--sp-12);
+        background: var(--bg-sidebar);
+        border-right: 1px solid var(--border-color);
     }
 
-    .login-header {
-        text-align: center;
+    .login-marka {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-3);
+        margin-bottom: var(--sp-4);
     }
+    .login-marka:hover { text-decoration: none; }
 
-    .login-logo {
-        width: 60px;
-        height: 60px;
-        border-radius: var(--radius);
+    .marka-isaret {
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
         background: var(--primary);
-        display: flex;
+        color: var(--primary-ink);
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.8rem;
-        color: var(--primary-ink);
-        margin: 0 auto 1rem auto;
+        font-size: var(--fs-lg);
+        flex-shrink: 0;
     }
 
-    .login-header h2 {
-        font-size: 1.7rem;
-        font-weight: 800;
+    .marka-ad {
+        font-family: 'Outfit', sans-serif;
+        font-size: var(--fs-xl);
+        font-weight: 500;
         color: var(--text-primary);
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
+        letter-spacing: -0.01em;
+    }
+    .marka-ad strong { font-weight: 700; }
+
+    .login-slogan {
+        font-size: 2.25rem;
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+        color: var(--text-primary);
+        max-width: 12ch;
     }
 
-    .login-header p {
+    .login-aciklama {
+        font-size: var(--fs-lg);
+        line-height: 1.6;
         color: var(--text-secondary);
-        font-size: 0.9rem;
-        margin-top: 0.2rem;
+        max-width: 44ch;
+    }
+
+    .login-liste {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-3);
+        margin-top: var(--sp-2);
+    }
+    .login-liste li {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-3);
+        font-size: var(--fs-md);
+        color: var(--text-secondary);
+    }
+    .login-liste i {
+        color: var(--primary);
+        font-size: var(--fs-sm);
+    }
+
+    /* --- Sağ: form --- */
+    .login-form-alan {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--sp-6);
+        padding: var(--sp-8);
+    }
+
+    .login-kart {
+        width: 100%;
+        max-width: 360px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-6);
+    }
+
+    .login-baslik h2 {
+        font-size: var(--fs-2xl);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+    }
+    .login-baslik p {
+        margin-top: var(--sp-1);
+        font-size: var(--fs-md);
+        color: var(--text-secondary);
     }
 
     .login-form {
         display: flex;
         flex-direction: column;
-        gap: 1.25rem;
+        gap: var(--sp-4);
     }
 
-    .login-errors {
-        background: rgba(244, 63, 94, 0.1);
-        border: 1px solid rgba(244, 63, 94, 0.2);
-        padding: 0.75rem 1rem;
-        border-radius: var(--radius);
-    }
-
-    .error-msg {
-        color: #fb7185;
-        font-size: 0.85rem;
-        font-weight: 500;
+    .login-form .form-group {
         display: flex;
-        align-items: center;
-        gap: 0.5rem;
+        flex-direction: column;
+        gap: var(--sp-2);
     }
 
-    .field-error {
-        color: #fb7185;
-        font-size: 0.8rem;
-        margin-top: 0.25rem;
-        display: block;
-    }
-
-    .w-100 {
-        width: 100%;
-        justify-content: center;
-        padding: 0.85rem;
-    }
-
-    /* Test Hesapları */
-    .test-accounts-info {
-        background: var(--bg-subtle);
-        border: 1px solid var(--border-color);
-        padding: 1rem;
-        border-radius: var(--radius);
-        margin-top: 0.5rem;
-    }
-
-    .test-accounts-info h4 {
-        font-size: 0.85rem;
-        color: var(--text-secondary);
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-    }
-
-    .test-accounts-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 0.35rem;
-    }
-
-    .test-account-row {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        display: flex;
-        justify-content: space-between;
-    }
-
-    .test-account-row span {
+    .login-form label {
+        font-size: var(--fs-sm);
         font-weight: 600;
         color: var(--text-secondary);
     }
 
-    .test-account-row code {
-        background: var(--bg-subtle);
-        padding: 1px 4px;
-        border-radius: var(--radius-sm);
-        color: var(--primary);
-        font-family: monospace;
+    .login-btn {
+        justify-content: center;
+        padding: var(--sp-3);
+        margin-top: var(--sp-2);
+    }
+
+    .login-hata {
+        padding: var(--sp-3) var(--sp-4);
+        border-radius: var(--radius);
+        background: var(--status-open-bg);
+        border-left: 3px solid var(--status-open);
+        color: var(--status-open);
+        font-size: var(--fs-sm);
+    }
+    .login-hata p { display: flex; align-items: center; gap: var(--sp-2); }
+
+    .alan-hata {
+        font-size: var(--fs-sm);
+        color: var(--status-open);
+    }
+
+    .login-dipnot {
+        font-size: var(--fs-sm);
+        color: var(--text-muted);
+        text-align: center;
+    }
+
+    /* Telefonda sol panel gizlenir, form tam ekran olur */
+    @media (max-width: 900px) {
+        .login-wrapper { grid-template-columns: 1fr; }
+        .login-yan { display: none; }
+        .login-form-alan { padding: var(--sp-6); }
     }
 </style>
 {% endblock %}

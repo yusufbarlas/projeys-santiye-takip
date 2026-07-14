@@ -105,27 +105,31 @@
         transform: translateY(-1px);
     }
 
-    /* KPI Metrik Sayaç Kartları Grid */
+    /* KPI kartları: 6 kart × 3 sütun = 2 dengeli satır.
+       Eskiden auto-fit idi ve 6. kart tek başına alta düşüp yetim kalıyordu. */
     .metrics-dashboard-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-        gap: 1.25rem;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--sp-4);
     }
 
+    @media (max-width: 1100px) { .metrics-dashboard-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px)  { .metrics-dashboard-grid { grid-template-columns: 1fr; } }
+
     .metric-card-kpi {
-        padding: 1.5rem;
+        padding: var(--sp-5);
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: var(--sp-2);
         border-radius: var(--radius);
         position: relative;
         overflow: hidden;
-        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s;
+        transition: border-color var(--gecis-hizli) var(--egri);
     }
 
+    /* 3D kalkma kaldırıldı — kurumsal temada kart hover'da yalnızca kenarını belli eder */
     .metric-card-kpi:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.5);
+        border-color: var(--border-strong);
     }
 
     .kpi-header {
@@ -439,9 +443,6 @@
         margin-right: 0.25rem;
     }
 
-    .badge-open-tag { background: rgba(244, 63, 94, 0.1); color: var(--status-open); }
-    .badge-master-tag { background: rgba(245, 158, 11, 0.1); color: var(--status-master); }
-    .badge-awaiting-tag { background: rgba(14, 165, 233, 0.1); color: var(--status-awaiting); }
 </style>
 {% endblock %}
 
