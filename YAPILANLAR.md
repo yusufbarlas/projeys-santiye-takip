@@ -1,5 +1,52 @@
 # Şantiye Takip — Yapılanlar Günlüğü
 
+## 📅 14 Temmuz 2026 — (6. tur)
+
+### 🏛️ TOKİ / UBM yetkilileri artık sistemi kullanabiliyor
+
+**Bulunan sorun:** TOKİ ve UBM yetkilileri **hiçbir şantiyeye bağlı değildi**. Şantiye kapsamı
+her sorguya uygulandığı için (`apply_santiye_scope`) panelleri, CİMER listeleri ve arşivleri
+**tamamen boş geliyordu** — rollerindeki "tüm kusurları görebilir" yetkisi hiçbir işe yaramıyordu.
+Üstelik kayıt açma yetkileri de kapalıydı, yani **hiçbir şey bildiremiyorlardı**.
+
+- Yeni rol bayrağı **`can_view_all_santiyeler`** (denetçi). TOKİ/UBM artık şantiyeye
+  atanmadan **tüm şantiyeleri görür**. Kural tek yerde: `visible_santiye_ids()`.
+- **Yönetim ekranları kapalı kaldı:** Şantiye Yönetimi, Ekip, Rol, Personel, Atama Süreleri
+  hâlâ yalnızca yöneticide. Denetçi **görür ve bildirir**, yönetmez.
+
+### 📣 Kurum bildirimi akışı (bildir → ata → yap → sonuç)
+
+Yeni iki durum: **Atama Bekliyor** (`PENDING_ASSIGN`) ve **Talep Reddedildi** (`TALEP_RED`).
+`assigned_to` / `atanan_usta` artık boş olabiliyor (atanmamış kayıt).
+
+1. **Yetkili bildirir** ("Sorun Bildir" / "CİMER Bildir"). Usta seçmez, fotoğraf zorunlu değil.
+   Kayıt **Atama Bekliyor** düşer → **yöneticiye ve o şantiyenin şefine anlık bildirim**.
+2. **Yönetici/şantiye şefi** yeni **"Atama Bekleyenler"** ekranından (yan menüde kırmızı rozet)
+   ya **usta atar** (kayıt normal akışa girer) ya da **gerekçeli reddeder**.
+   Başka şantiyenin ustası atanamaz — form seviyesinde doğrulanır.
+3. **Usta işi yapar**, şef kontrol edip kapatır (mevcut akış aynen).
+4. **Yetkili sonucu öğrenir:** iş kapanınca **✅ olumlu**, talebi reddedilince
+   **❌ olumsuz (nedeniyle birlikte)** bildirim alır.
+- Yeni **"Bildirdiklerim"** ekranı: bildirdiği işlerin güncel aşaması, atanan usta, red nedeni.
+
+**Not:** Reddedilen talepler **İş Arşivi'ne girmez** — arşiv "yapılmış işler" demektir, reddedilen
+bir bildirimin ustası/onaylayanı/kapanışı yoktur. Bunlar panelde "Reddedildi" filtresiyle görünür.
+
+### 🏷️ "Tüm Şantiyeler" ibaresi
+- Panelde ve İş Analizi'nde ilk sekme artık **yalnızca yöneticide** "Tüm Şantiyeler" yazıyor.
+  Çoklu şantiyede çalışan şef/usta **"Şantiyelerim"**, denetçi kurum **"Tüm Şantiyeler (Denetim)"** görüyor.
+  (Kapsam zaten doğruydu; yanıltıcı olan etiketti.)
+
+### 🐛 Yol boyunca düzeltilenler
+- **CİMER kaydı açılınca kimseye bildirim gitmiyordu** (kusurda gidiyordu) — simetri kuruldu.
+- Panelde şantiye sekmesi seçiliyken **CİMER sayaçları yalnızca yöneticide** süzülüyordu;
+  şef/usta için sekme sayıları yanlış geliyordu. Düzeltildi.
+
+**Test:** 65 → **76 test**, hepsi geçiyor. Ayrıca akış gerçek sunucuda uçtan uca sürüldü
+(TOKİ bildirdi → şef attı → usta yaptı → kapandı → TOKİ olumlu bildirim aldı; red dalı da denendi).
+
+---
+
 ## 📅 13 Temmuz 2026 — (5. tur)
 
 ### 🔒 GÜVENLİK: Dışa aktarmada veri sızıntısı kapatıldı

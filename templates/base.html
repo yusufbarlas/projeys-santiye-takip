@@ -75,7 +75,7 @@
                 <span class="user-role">{{ user.userprofile.role.name|default:"Rol Tanımsız" }}</span>
                 <span class="user-santiye" style="font-size: 0.72rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.3rem;">
                     <i class="fa-solid fa-helmet-safety" style="font-size: 0.7rem;"></i>
-                    {% if user.is_superuser or user.is_staff %}Tüm Şantiyeler{% else %}{{ user.userprofile.santiye.name|default:"Şantiye atanmadı" }}{% endif %}
+                    {% if user.is_superuser or user.is_staff %}Tüm Şantiyeler{% elif denetci_mi %}Tüm Şantiyeler (Denetim){% else %}{{ user.userprofile.santiye.name|default:"Şantiye atanmadı" }}{% endif %}
                 </span>
             </div>
         </div>
@@ -113,10 +113,41 @@
             </li>
             {% endif %}
 
-            {% if user.userprofile.can_create_defect %}
+            {% if user.userprofile.can_create_defect and not denetci_mi %}
             <li class="menu-item {% if request.resolver_match.url_name == 'kusur_ekle' %}active{% endif %}">
                 <a href="{% url 'kusur_ekle' %}" data-title="Yeni Kusur Bildir">
                     <i class="fa-solid fa-circle-plus"></i> <span class="menu-text">Yeni Kusur Bildir</span>
+                </a>
+            </li>
+            {% endif %}
+
+            <!-- Kurum yetkilisi (TOKİ/UBM): sorunu bildirir, ustayı admin/şef atar -->
+            {% if denetci_mi %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'kurum_kusur_bildir' %}active{% endif %}">
+                <a href="{% url 'kurum_kusur_bildir' %}" data-title="Sorun Bildir">
+                    <i class="fa-solid fa-circle-plus"></i> <span class="menu-text">Sorun Bildir</span>
+                </a>
+            </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'kurum_cimer_bildir' %}active{% endif %}">
+                <a href="{% url 'kurum_cimer_bildir' %}" data-title="CİMER Şikayeti Bildir">
+                    <i class="fa-solid fa-file-circle-plus"></i> <span class="menu-text">CİMER Bildir</span>
+                </a>
+            </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'taleplerim' %}active{% endif %}">
+                <a href="{% url 'taleplerim' %}" data-title="Bildirdiklerim">
+                    <i class="fa-solid fa-clipboard-list"></i> <span class="menu-text">Bildirdiklerim</span>
+                </a>
+            </li>
+            {% endif %}
+
+            <!-- Yönetici + şantiye şefi: kurum bildirimlerine usta atama kuyruğu -->
+            {% if user.userprofile.can_manage_team or user.is_superuser or user.is_staff %}
+            <li class="menu-item {% if request.resolver_match.url_name == 'bekleyen_talepler' %}active{% endif %}">
+                <a href="{% url 'bekleyen_talepler' %}" data-title="Atama Bekleyenler">
+                    <i class="fa-solid fa-inbox"></i> <span class="menu-text">Atama Bekleyenler</span>
+                    {% if bekleyen_talep_sayisi %}
+                    <span class="menu-rozet" title="Usta ataması bekleyen kurum bildirimi">{{ bekleyen_talep_sayisi }}</span>
+                    {% endif %}
                 </a>
             </li>
             {% endif %}

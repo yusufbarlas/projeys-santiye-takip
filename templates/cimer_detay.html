@@ -19,7 +19,9 @@
             <h1 class="defect-detail-title"><span style="color: #ef4444;"><i class="fa-solid fa-circle-exclamation"></i> CİMER:</span> {{ sikayet.baslik }}</h1>
             <div class="header-meta">
                 <span class="location-badge"><i class="fa-solid fa-location-dot"></i> {{ sikayet.location }}</span>
-                {% if sikayet.durum == 'OPEN' %}
+                {% if sikayet.durum == 'PENDING_ASSIGN' %}
+                    <span class="badge badge-pending">Atama Bekliyor</span>
+                {% elif sikayet.durum == 'OPEN' %}
                     <span class="badge badge-open">Açık</span>
                 {% elif sikayet.durum == 'IN_PROGRESS' %}
                     <span class="badge badge-master">Usta İşleminde</span>
@@ -27,6 +29,8 @@
                     <span class="badge badge-awaiting">Şef Kontrolünde</span>
                 {% elif sikayet.durum == 'CLOSED' %}
                     <span class="badge badge-closed">Çözüldü/Kapatıldı</span>
+                {% elif sikayet.durum == 'TALEP_RED' %}
+                    <span class="badge badge-red">Talep Reddedildi</span>
                 {% endif %}
             </div>
         </div>
@@ -58,7 +62,7 @@
                     </div>
                     <div class="info-row-item">
                         <span class="label">Sorumlu Taşeron Usta:</span>
-                        <span class="value"><i class="fa-solid fa-user-gear"></i> {{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% if sikayet.atanan_usta %}{{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}{% else %}Atanmadı{% endif %}</span>
                     </div>
                     <div class="info-row-item">
                         <span class="label">Bildiren Şef:</span>

@@ -20,7 +20,7 @@ from reportlab.platypus import Paragraph, Spacer
 
 from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, bildirim_gonder, bildirim_gonder_coklu, _sure_str
 from .export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani
-from .forms import KusurEkleForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm
+from .forms import KusurEkleForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 
 # --- ŞANTİYE KAPSAM (VERİ İZOLASYONU) YARDIMCILARI ---
@@ -43,12 +43,23 @@ def user_santiye(user):
     return user.sef_santiyeler.first() if user.is_authenticated else None
 
 
+def tum_santiyeleri_gorur(user):
+    """Şantiye kapsamı olmadan her şantiyeyi görebilen kullanıcı mı?
+    Yönetici + denetçi kurum rolleri (TOKİ/UBM: can_view_all_santiyeler).
+    Not: bu YALNIZCA görme kapsamıdır — yönetim ekranları is_admin() ile korunur,
+    denetçiler oralara giremez."""
+    if is_admin(user):
+        return True
+    prof = getattr(user, 'userprofile', None)
+    return bool(prof and prof.can_view_all_santiyeler)
+
+
 def visible_santiye_ids(user):
     """Kullanıcının görebileceği şantiye id'leri.
-    None => tüm şantiyeler (admin). [] => hiçbiri. Liste => bu id'ler.
+    None => tüm şantiyeler (admin/denetçi). [] => hiçbiri. Liste => bu id'ler.
     Bir kişi hem birden fazla şantiyenin şefi olabilir hem de birden fazla
     şantiyede çalışıyor olabilir (çoklu atama) — hepsinin birleşimi döner."""
-    if is_admin(user):
+    if tum_santiyeleri_gorur(user):
         return None
     ids = set(user.sef_santiyeler.values_list('id', flat=True))
     prof = getattr(user, 'userprofile', None)
@@ -250,21 +261,32 @@ class DashboardView(LoginRequiredMixin, ListView):
         context['master_control_count'] = kusur_qs.filter(status='MASTER_CONTROL').count()
         context['awaiting_approval_count'] = kusur_qs.filter(status='AWAITING_APPROVAL').count()
         context['closed_count'] = kusur_qs.filter(status='CLOSED').count()
+        # Kurum bildirimi: henüz ustası atanmamış kayıtlar ("açık iş" sayılmaz, ayrı kart).
+        # Reddedilen talepler uç durumdur; İş Arşivi'ne girmez (yapılmış iş değil),
+        # panelde kendi filtresiyle görünür.
+        context['pending_assign_count'] = (
+            kusur_qs.filter(status='PENDING_ASSIGN').count()
+            + cimer_qs.filter(durum='PENDING_ASSIGN').count()
+        )
+        context['talep_red_count'] = (
+            kusur_qs.filter(status='TALEP_RED').count()
+            + cimer_qs.filter(durum='TALEP_RED').count()
+        )
 
         # 3. Durum Filtresi
         status_filter = self.request.GET.get('status')
-        if status_filter in ['OPEN', 'MASTER_CONTROL', 'AWAITING_APPROVAL', 'CLOSED']:
+        if status_filter in ['PENDING_ASSIGN', 'OPEN', 'MASTER_CONTROL', 'AWAITING_APPROVAL', 'CLOSED', 'TALEP_RED']:
             kusur_qs = kusur_qs.filter(status=status_filter)
-            
+
             # Cimer durum eşleme
-            cimer_status = 'OPEN'
-            if status_filter == 'MASTER_CONTROL':
-                cimer_status = 'IN_PROGRESS'
-            elif status_filter == 'AWAITING_APPROVAL':
-                cimer_status = 'CONTROL'
-            elif status_filter == 'CLOSED':
-                cimer_status = 'CLOSED'
-            
+            cimer_status = {
+                'MASTER_CONTROL': 'IN_PROGRESS',
+                'AWAITING_APPROVAL': 'CONTROL',
+                'CLOSED': 'CLOSED',
+                'PENDING_ASSIGN': 'PENDING_ASSIGN',
+                'TALEP_RED': 'TALEP_RED',
+            }.get(status_filter, 'OPEN')
+
             cimer_qs = cimer_qs.filter(durum=cimer_status)
             context['active_filter'] = status_filter
         else:
@@ -277,10 +299,12 @@ class DashboardView(LoginRequiredMixin, ListView):
 
         cimer_list = list(cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller'))
         cimer_status_map = {
+            'PENDING_ASSIGN': 'PENDING_ASSIGN',
             'OPEN': 'OPEN',
             'IN_PROGRESS': 'MASTER_CONTROL',
             'CONTROL': 'AWAITING_APPROVAL',
-            'CLOSED': 'CLOSED'
+            'CLOSED': 'CLOSED',
+            'TALEP_RED': 'TALEP_RED',
         }
         for c in cimer_list:
             c.is_cimer = True
@@ -294,14 +318,16 @@ class DashboardView(LoginRequiredMixin, ListView):
         
         # CİMER Şikayet İstatistikleri (Ada Filtreli ve Genel) — kapsam yine tek merkezden
         cimer_stats_qs = gorunur_cimerler(user)
-        if is_admin(user) and active_santiye_id != 'all':
+        # Seçili şantiye sekmesi herkes için geçerli (yalnızca admin için değil).
+        if active_santiye_id != 'all':
             cimer_stats_qs = cimer_stats_qs.filter(santiye_id=active_santiye_id)
 
         if ada_filter and ada_filter != 'all':
             cimer_stats_qs = cimer_stats_qs.filter(ada=ada_filter)
 
         context['cimer_total_count'] = cimer_stats_qs.count()
-        context['cimer_pending_count'] = cimer_stats_qs.exclude(durum='CLOSED').count()
+        # "Bekleyen" = sonuçlanmamış (kapatılmamış ve reddedilmemiş)
+        context['cimer_pending_count'] = cimer_stats_qs.exclude(durum__in=['CLOSED', 'TALEP_RED']).count()
 
         return context
 
@@ -312,32 +338,99 @@ def _admin_kullanicilar():
     return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(is_staff=True)))
 
 
-def _bildir_yeni_kusur(kusur, actor):
-    """Yeni sorun/kusur kaydında ilgililere anlık bildirim gönderir:
-    yöneticiler + o şantiyenin şef(ler)i 'yeni sorun bildirildi', atanan usta ise 'git bak'."""
+# Kusur ve CimerSikayet'in alan adları farklı (title/baslik, assigned_to/atanan_usta) ama
+# bildirim akışı aynı; bu fark tek yerde, aşağıdaki yardımcıda çözülür.
+def _kayit_bilgi(kayit):
+    """(cimer_mi, detay_url, baslik, atanan_usta) — iki model için ortak erişim."""
+    cimer = isinstance(kayit, CimerSikayet)
     try:
-        url = reverse('kusur_detay', kwargs={'pk': kusur.pk})
+        url = reverse('cimer_detay' if cimer else 'kusur_detay', kwargs={'pk': kayit.pk})
     except Exception:
         url = '/'
-    konum = kusur.location
-    santiye_adi = kusur.santiye.name if kusur.santiye else '—'
+    baslik = kayit.baslik if cimer else kayit.title
+    usta = kayit.atanan_usta if cimer else kayit.assigned_to
+    return cimer, url, baslik, usta
 
-    # 1) Yöneticiler + şantiye şefleri
-    sefler = list(kusur.santiye.sefler.all()) if kusur.santiye else []
-    amirler = [u for u in (_admin_kullanicilar() + sefler) if u and u != actor]
+
+def _amirler(kayit, actor):
+    """Yöneticiler + kaydın şantiyesinin şefleri (işlemi yapan hariç)."""
+    sefler = list(kayit.santiye.sefler.all()) if kayit.santiye else []
+    return [u for u in (_admin_kullanicilar() + sefler) if u and u != actor]
+
+
+def _bildir_yeni_is(kayit, actor):
+    """Yeni kusur/CİMER kaydında ilgililere anlık bildirim:
+    yöneticiler + o şantiyenin şef(ler)i 'yeni sorun bildirildi', atanan usta ise 'git bak'.
+    Atama bekleyen (kurum bildirimi) kayıtta usta olmadığı için yalnızca amirlere gider."""
+    cimer, url, baslik, usta = _kayit_bilgi(kayit)
+    santiye_adi = kayit.santiye.name if kayit.santiye else '—'
+    tur = 'CIMER' if cimer else 'KUSUR'
+    etiket = 'CİMER şikayeti' if cimer else 'sorun'
+
     bildirim_gonder_coklu(
-        amirler,
-        f"Yeni sorun bildirildi: {konum} — {kusur.title} ({santiye_adi})",
-        url, 'KUSUR'
+        _amirler(kayit, actor),
+        f"Yeni {etiket} bildirildi: {kayit.location} — {baslik} ({santiye_adi})"[:300],
+        url, tur
     )
 
-    # 2) Atanan usta
-    if kusur.assigned_to and kusur.assigned_to != actor:
+    if usta and usta != actor:
         bildirim_gonder(
-            kusur.assigned_to,
-            f"Sana yeni bir iş atandı: {konum} — {kusur.title}. Lütfen git bak.",
+            usta,
+            f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
             url, 'GOREV'
         )
+
+
+# --- KURUM BİLDİRİMİ (TOKİ / UBM) ---
+
+def _bildir_kurum_talebi(kayit, actor):
+    """Kurum yetkilisi sorun bildirdi -> yönetici + o şantiyenin şefleri.
+    Kayıt henüz atanmadığı için ustaya bildirim gitmez."""
+    cimer, url, baslik, _ = _kayit_bilgi(kayit)
+    santiye_adi = kayit.santiye.name if kayit.santiye else '—'
+    prof = getattr(actor, 'userprofile', None)
+    rol = prof.role.name if prof and prof.role else 'Kurum yetkilisi'
+    etiket = 'CİMER şikayeti' if cimer else 'sorun'
+    bildirim_gonder_coklu(
+        _amirler(kayit, actor),
+        f"{rol} yeni {etiket} bildirdi — atama bekliyor: "
+        f"{kayit.location} — {baslik} ({santiye_adi})"[:300],
+        url, 'CIMER' if cimer else 'KUSUR'
+    )
+
+
+def _bildir_atama(kayit, actor):
+    """Admin/şef ustayı atadı -> ustaya iş bildirimi, bildiren kuruma 'atandı' bilgisi."""
+    _, url, baslik, usta = _kayit_bilgi(kayit)
+    if usta and usta != actor:
+        bildirim_gonder(
+            usta,
+            f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
+            url, 'GOREV'
+        )
+    if kayit.talep_eden and kayit.talep_eden != actor and usta:
+        usta_adi = usta.get_full_name() or usta.username
+        bildirim_gonder(
+            kayit.talep_eden,
+            f"Bildiriminiz {usta_adi} ustaya atandı: {kayit.location} — {baslik}"[:300],
+            url, 'GOREV'
+        )
+
+
+def _bildir_sonuc(kayit, olumlu, neden=''):
+    """İş sonuçlandı -> bildirimi yapan kurum yetkilisine sonuç bildirimi.
+    olumlu=True  -> iş tamamlandı ve onaylandı (kapatıldı)
+    olumlu=False -> talep reddedildi (nedeniyle birlikte)"""
+    if not kayit.talep_eden:
+        return
+    cimer, url, baslik, _ = _kayit_bilgi(kayit)
+    if olumlu:
+        mesaj = f"✅ Bildirdiğiniz iş tamamlandı ve onaylandı: {kayit.location} — {baslik}"
+    else:
+        mesaj = f"❌ Bildiriminiz reddedildi: {kayit.location} — {baslik}"
+        if neden:
+            mesaj += f" — Neden: {neden}"
+    bildirim_gonder(kayit.talep_eden, mesaj[:300], url, 'CIMER' if cimer else 'KUSUR')
 
 
 class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
@@ -374,7 +467,7 @@ class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         )
 
         # İlgililere anlık bildirim (yönetici + şef + atanan usta)
-        _bildir_yeni_kusur(self.object, self.request.user)
+        _bildir_yeni_is(self.object, self.request.user)
 
         messages.success(self.request, "Kusur kaydı başarıyla oluşturuldu ve ustaya atandı.")
         return response
@@ -413,7 +506,7 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         )
 
         # Atanan kişiye + şef(ler)e anlık bildirim
-        _bildir_yeni_kusur(self.object, self.request.user)
+        _bildir_yeni_is(self.object, self.request.user)
 
         kisi = self.object.assigned_to.get_full_name() or self.object.assigned_to.username
         messages.success(self.request, f"Görev oluşturuldu ve {kisi} kişisine atandı. Bildirim gönderildi.")
@@ -620,6 +713,9 @@ def kusur_durum_guncelle(request, pk):
             changed_by=user,
             rejection_reason=rejection_reason
         )
+        # İş kapandıysa, bildirimi yapan kurum yetkilisine olumlu sonuç bildirimi
+        if new_status == 'CLOSED':
+            _bildir_sonuc(kusur, olumlu=True)
 
     return redirect('kusur_detay', pk=pk)
 
@@ -1098,7 +1194,10 @@ class CimerSikayetEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
             changed_by=self.request.user,
             rejection_reason="CİMER şikayet kaydı sisteme girildi ve ustaya atandı."
         )
-        
+
+        # İlgililere anlık bildirim (yönetici + şef + atanan usta)
+        _bildir_yeni_is(self.object, self.request.user)
+
         messages.success(self.request, "CİMER şikayet kaydı başarıyla oluşturuldu ve ustaya atandı.")
         return response
 
@@ -1266,6 +1365,9 @@ def cimer_durum_guncelle(request, pk):
             changed_by=user,
             rejection_reason=rejection_reason
         )
+        # İş kapandıysa, bildirimi yapan kurum yetkilisine olumlu sonuç bildirimi
+        if new_status == 'CLOSED':
+            _bildir_sonuc(sikayet, olumlu=True)
 
     return redirect('cimer_detay', pk=pk)
 
@@ -1774,7 +1876,8 @@ def kusur_export_csv(request):
     ).order_by('-created_at')
     rows = [[
         k.title, k.santiye.name if k.santiye else '', k.ada, k.blok, k.daire_mahal,
-        (k.assigned_to.get_full_name() or k.assigned_to.username),
+        # Atama bekleyen kurum bildiriminde usta henüz yoktur
+        (k.assigned_to.get_full_name() or k.assigned_to.username) if k.assigned_to else 'Atanmadı',
         k.get_status_display(), k.created_at.strftime('%d.%m.%Y %H:%M'),
     ] for k in qs]
     return _csv_response('kusurlar.csv',
@@ -2139,7 +2242,9 @@ class PersonelAyrilView(LoginRequiredMixin, AdminRequiredMixin, FormView):
         ctx['rol'] = prof.role.name if (prof and prof.role) else 'Tanımsız'
         ctx['telefon'] = (prof.telefon if prof else '') or ''
         ctx['santiyeler'] = Santiye.objects.filter(id__in=prof.santiye_ids) if prof else []
-        ctx['acik_kusur_sayisi'] = Kusur.objects.filter(assigned_to=self.kisi).exclude(status='CLOSED').count()
+        # Sonuçlanmamış (kapatılmamış ve reddedilmemiş) işler
+        ctx['acik_kusur_sayisi'] = Kusur.objects.filter(assigned_to=self.kisi).exclude(
+            status__in=['CLOSED', 'TALEP_RED']).count()
         return ctx
 
     def form_valid(self, form):
@@ -2495,4 +2600,272 @@ def ayrilanlar_excel(request):
           'İşe Giriş', 'Ayrılma Tarihi', 'Ayrılma Nedeni', 'Açıklama', 'İşlemi Yapan'],
          satirlar),
     ])
+
+
+# =============================================================================
+# KURUM BİLDİRİMİ (TOKİ / UBM)
+#
+# Denetçi kurum yetkilisi tüm şantiyeleri görür ve gördüğü sorunu bildirir.
+# Bildirim "Atama Bekliyor" olarak düşer; ustayı YÖNETİCİ veya ŞANTİYE ŞEFİ atar.
+# Yetkili işin aşamasını "Bildirdiklerim" ekranından takip eder ve iş sonuçlanınca
+# (kapatıldı = olumlu, talep reddedildi = olumsuz) bildirim alır.
+# =============================================================================
+
+class DenetciRequiredMixin(UserPassesTestMixin):
+    """Yalnızca denetçi kurum rolleri (TOKİ/UBM) ve yöneticiler."""
+
+    def test_func(self):
+        return self.request.user.is_authenticated and tum_santiyeleri_gorur(self.request.user)
+
+    def handle_no_permission(self):
+        messages.error(self.request, "Bu sayfa yalnızca kurum yetkilileri içindir.")
+        return redirect('dashboard')
+
+
+class KurumKusurBildirView(LoginRequiredMixin, DenetciRequiredMixin, CreateView):
+    model = Kusur
+    form_class = KurumKusurBildirimForm
+    template_name = 'kurum_bildirim.html'
+    success_url = reverse_lazy('taleplerim')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['santiye_qs'] = creatable_santiyeler(self.request.user)
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['tur'] = 'kusur'
+        return context
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        form.instance.talep_eden = self.request.user
+        form.instance.assigned_to = None
+        form.instance.status = 'PENDING_ASSIGN'
+        form.instance.santiye = form.cleaned_data.get('santiye') or user_santiye(self.request.user)
+        response = super().form_valid(form)
+
+        for f in self.request.FILES.getlist('initial_image'):
+            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+
+        KusurGecmisi.objects.create(
+            defect=self.object,
+            old_status='PENDING_ASSIGN',
+            new_status='PENDING_ASSIGN',
+            changed_by=self.request.user,
+            rejection_reason="Kurum yetkilisi tarafından bildirildi — usta ataması bekleniyor.",
+        )
+
+        _bildir_kurum_talebi(self.object, self.request.user)
+        messages.success(self.request, "Bildiriminiz yöneticiye ve şantiye şefine iletildi. Usta ataması bekleniyor.")
+        return response
+
+
+class KurumCimerBildirView(LoginRequiredMixin, DenetciRequiredMixin, CreateView):
+    model = CimerSikayet
+    form_class = KurumCimerBildirimForm
+    template_name = 'kurum_bildirim.html'
+    success_url = reverse_lazy('taleplerim')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['santiye_qs'] = creatable_santiyeler(self.request.user)
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['tur'] = 'cimer'
+        return context
+
+    def form_valid(self, form):
+        form.instance.bildiren_sef = self.request.user
+        form.instance.talep_eden = self.request.user
+        form.instance.atanan_usta = None
+        form.instance.durum = 'PENDING_ASSIGN'
+        form.instance.santiye = form.cleaned_data.get('santiye') or user_santiye(self.request.user)
+        response = super().form_valid(form)
+
+        for f in self.request.FILES.getlist('initial_image'):
+            CimerSikayetIlkGorseli.objects.create(defect=self.object, image=f)
+
+        CimerSikayetGecmisi.objects.create(
+            defect=self.object,
+            old_status='PENDING_ASSIGN',
+            new_status='PENDING_ASSIGN',
+            changed_by=self.request.user,
+            rejection_reason="Kurum yetkilisi tarafından bildirildi — usta ataması bekleniyor.",
+        )
+
+        _bildir_kurum_talebi(self.object, self.request.user)
+        messages.success(self.request, "CİMER bildiriminiz yöneticiye ve şantiye şefine iletildi. Usta ataması bekleniyor.")
+        return response
+
+
+class TaleplerimView(LoginRequiredMixin, DenetciRequiredMixin, TemplateView):
+    """Kurum yetkilisinin bildirdiği işler ve güncel durumları."""
+    template_name = 'taleplerim.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        kusurlar = list(
+            Kusur.objects.filter(talep_eden=user).select_related('santiye', 'assigned_to')
+        )
+        cimerler = list(
+            CimerSikayet.objects.filter(talep_eden=user).select_related('santiye', 'atanan_usta')
+        )
+        for k in kusurlar:
+            k.is_cimer = False
+        for c in cimerler:
+            c.is_cimer = True
+            # Şablon tek listeyi tek isimle bassın diye ortak takma adlar
+            c.title = c.baslik
+            c.status = c.durum
+            c.assigned_to = c.atanan_usta
+
+        isler = kusurlar + cimerler
+        isler.sort(key=lambda x: x.created_at, reverse=True)
+
+        durum = self.request.GET.get('durum')
+        if durum:
+            isler = [i for i in isler if i.status == durum]
+
+        context['isler'] = isler
+        context['active_durum'] = durum or 'all'
+        context['bekleyen_sayi'] = sum(1 for i in isler if i.status == 'PENDING_ASSIGN')
+        context['sonuclanan_sayi'] = sum(1 for i in isler if i.status in ('CLOSED', 'TALEP_RED'))
+        return context
+
+
+def bekleyen_talepler(user):
+    """Ustası atanmamış kurum bildirimleri (kullanıcının kapsamına göre)."""
+    return (
+        gorunur_kusurlar(user).filter(status='PENDING_ASSIGN'),
+        gorunur_cimerler(user).filter(durum='PENDING_ASSIGN'),
+    )
+
+
+class BekleyenTaleplerView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
+    """Yönetici/şantiye şefi için atama bekleyen kurum bildirimleri kuyruğu."""
+    template_name = 'bekleyen_talepler.html'
+    required_permission = 'can_manage_team'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        kusur_qs, cimer_qs = bekleyen_talepler(self.request.user)
+
+        satirlar = []
+        for k in kusur_qs.select_related('santiye', 'talep_eden'):
+            satirlar.append({
+                'kayit': k, 'is_cimer': False, 'baslik': k.title,
+                'form': TalepAtamaForm(santiye=k.santiye, prefix=f'k{k.pk}'),
+            })
+        for c in cimer_qs.select_related('santiye', 'talep_eden'):
+            satirlar.append({
+                'kayit': c, 'is_cimer': True, 'baslik': c.baslik,
+                'form': TalepAtamaForm(santiye=c.santiye, prefix=f'c{c.pk}'),
+            })
+        satirlar.sort(key=lambda s: s['kayit'].created_at, reverse=True)
+
+        context['satirlar'] = satirlar
+        return context
+
+
+def _talep_getir(user, tur, pk):
+    """Atama bekleyen kaydı kapsam kontrolüyle getirir. Yetki yoksa None."""
+    if tur == 'cimer':
+        qs = gorunur_cimerler(user).filter(durum='PENDING_ASSIGN')
+    else:
+        qs = gorunur_kusurlar(user).filter(status='PENDING_ASSIGN')
+    return qs.filter(pk=pk).first()
+
+
+@login_required
+def talep_ata(request, tur, pk):
+    """Atama bekleyen kurum bildirimine usta atar -> kayıt normal akışa girer (OPEN)."""
+    if request.method != 'POST':
+        return redirect('bekleyen_talepler')
+
+    profile = getattr(request.user, 'userprofile', None)
+    if not (is_admin(request.user) or (profile and profile.can_manage_team)):
+        return HttpResponseForbidden("Atama yapma yetkiniz yok.")
+
+    kayit = _talep_getir(request.user, tur, pk)
+    if not kayit:
+        messages.error(request, "Kayıt bulunamadı veya bu kayda erişim yetkiniz yok.")
+        return redirect('bekleyen_talepler')
+
+    cimer = (tur == 'cimer')
+    form = TalepAtamaForm(request.POST, santiye=kayit.santiye, prefix=f"{'c' if cimer else 'k'}{pk}")
+    if not form.is_valid():
+        messages.error(request, "Lütfen bu şantiyede çalışan bir usta seçin.")
+        return redirect('bekleyen_talepler')
+
+    usta = form.cleaned_data['usta']
+    if cimer:
+        kayit.atanan_usta = usta
+        kayit.durum = 'OPEN'
+        kayit.save()
+        CimerSikayetGecmisi.objects.create(
+            defect=kayit, old_status='PENDING_ASSIGN', new_status='OPEN',
+            changed_by=request.user,
+            rejection_reason=f"Kurum bildirimi {usta.get_full_name() or usta.username} ustaya atandı.",
+        )
+    else:
+        kayit.assigned_to = usta
+        kayit.status = 'OPEN'
+        kayit.save()
+        KusurGecmisi.objects.create(
+            defect=kayit, old_status='PENDING_ASSIGN', new_status='OPEN',
+            changed_by=request.user,
+            rejection_reason=f"Kurum bildirimi {usta.get_full_name() or usta.username} ustaya atandı.",
+        )
+
+    _bildir_atama(kayit, request.user)
+    messages.success(request, f"İş {usta.get_full_name() or usta.username} ustaya atandı.")
+    return redirect('bekleyen_talepler')
+
+
+@login_required
+def talep_reddet(request, tur, pk):
+    """Kurum bildirimini reddeder (uç durum) -> bildiren yetkiliye olumsuz sonuç bildirimi."""
+    if request.method != 'POST':
+        return redirect('bekleyen_talepler')
+
+    profile = getattr(request.user, 'userprofile', None)
+    if not (is_admin(request.user) or (profile and profile.can_manage_team)):
+        return HttpResponseForbidden("Red yetkiniz yok.")
+
+    kayit = _talep_getir(request.user, tur, pk)
+    if not kayit:
+        messages.error(request, "Kayıt bulunamadı veya bu kayda erişim yetkiniz yok.")
+        return redirect('bekleyen_talepler')
+
+    form = TalepRedForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Red nedeni zorunludur.")
+        return redirect('bekleyen_talepler')
+
+    neden = form.cleaned_data['neden']
+    kayit.talep_red_nedeni = neden
+    if tur == 'cimer':
+        kayit.durum = 'TALEP_RED'
+        kayit.save()
+        CimerSikayetGecmisi.objects.create(
+            defect=kayit, old_status='PENDING_ASSIGN', new_status='TALEP_RED',
+            changed_by=request.user, rejection_reason=neden,
+        )
+    else:
+        kayit.status = 'TALEP_RED'
+        kayit.save()
+        KusurGecmisi.objects.create(
+            defect=kayit, old_status='PENDING_ASSIGN', new_status='TALEP_RED',
+            changed_by=request.user, rejection_reason=neden,
+        )
+
+    _bildir_sonuc(kayit, olumlu=False, neden=neden)
+    messages.success(request, "Bildirim reddedildi ve bildiren kuruma iletildi.")
+    return redirect('bekleyen_talepler')
 

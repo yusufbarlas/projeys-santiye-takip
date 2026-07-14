@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% comment %}
+Kurum yetkilisinin (TOKİ/UBM) sorun bildirim formu. Tek şablon iki türü de basar:
+tur == 'kusur'  -> kusur bildirimi
+tur == 'cimer'  -> CİMER şikayeti bildirimi
+Usta seçimi yoktur: kayıt "Atama Bekliyor" düşer, ustayı yönetici/şantiye şefi atar.
+{% endcomment %}
+
+{% block title %}{% if tur == 'cimer' %}CİMER Şikayeti Bildir{% else %}Sorun Bildir{% endif %} - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-bar">
+        <a href="{% url 'taleplerim' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Geri Dön
+        </a>
+        <h1 class="page-title">
+            {% if tur == 'cimer' %}CİMER Şikayeti Bildir{% else %}Sorun Bildir{% endif %}
+        </h1>
+    </div>
+
+    <div class="bilgi-serit">
+        <i class="fa-solid fa-circle-info"></i>
+        Bildiriminiz <strong>yöneticiye ve şantiye şefine</strong> iletilir. Ustayı onlar atar;
+        siz işin aşamasını <a href="{% url 'taleplerim' %}">Bildirdiklerim</a> ekranından takip eder,
+        iş sonuçlandığında bildirim alırsınız.
+    </div>
+
+    <div class="glass-card form-card">
+        <form method="post" enctype="multipart/form-data" class="defect-form">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen formdaki hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {% if tur == 'cimer' %}
+            <div class="form-group">
+                <label for="{{ form.baslik.id_for_label }}">
+                    <i class="fa-solid fa-heading"></i> CİMER Başvuru No / Konu <span class="required">*</span>
+                </label>
+                {{ form.baslik }}
+            </div>
+
+            <div class="ikili-grid">
+                <div class="form-group">
+                    <label for="{{ form.sikayet_no.id_for_label }}">
+                        <i class="fa-solid fa-hashtag"></i> CİMER Şikayet No
+                    </label>
+                    {{ form.sikayet_no }}
+                </div>
+                <div class="form-group">
+                    <label for="{{ form.resmi_sure_sonu.id_for_label }}">
+                        <i class="fa-regular fa-calendar"></i> Resmi Süre Sonu <span class="required">*</span>
+                    </label>
+                    {{ form.resmi_sure_sonu }}
+                </div>
+            </div>
+
+            <div class="ikili-grid">
+                <div class="form-group">
+                    <label for="{{ form.hak_sahibi.id_for_label }}">
+                        <i class="fa-solid fa-user"></i> Hak Sahibi
+                    </label>
+                    {{ form.hak_sahibi }}
+                </div>
+                <div class="form-group">
+                    <label for="{{ form.telefon.id_for_label }}">
+                        <i class="fa-solid fa-phone"></i> Telefon
+                    </label>
+                    {{ form.telefon }}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.detay.id_for_label }}">
+                    <i class="fa-solid fa-align-left"></i> Şikayet Metni <span class="required">*</span>
+                </label>
+                {{ form.detay }}
+            </div>
+            {% else %}
+            <div class="form-group">
+                <label for="{{ form.title.id_for_label }}">
+                    <i class="fa-solid fa-heading"></i> Sorun Başlığı <span class="required">*</span>
+                </label>
+                {{ form.title }}
+                <small class="form-help">Sorunu kısaca tanımlayan bir başlık (Örn: Duvar Boya Çatlağı).</small>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.description.id_for_label }}">
+                    <i class="fa-solid fa-align-left"></i> Detaylı Açıklama <span class="required">*</span>
+                </label>
+                {{ form.description }}
+            </div>
+            {% endif %}
+
+            {% if form.santiye.field.queryset.exists %}
+            <div class="form-group">
+                <label for="{{ form.santiye.id_for_label }}">
+                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
+                </label>
+                {{ form.santiye }}
+                <small class="form-help">Sorunun görüldüğü şantiyeyi seçin.</small>
+            </div>
+            {% endif %}
+
+            <div class="location-dropdown-grid">
+                <div class="form-group">
+                    <label for="id_ada"><i class="fa-solid fa-map-location-dot"></i> Ada <span class="required">*</span></label>
+                    {{ form.ada }}
+                </div>
+                <div class="form-group">
+                    <label for="id_blok"><i class="fa-solid fa-cubes"></i> Blok <span class="required">*</span></label>
+                    {{ form.blok }}
+                </div>
+                <div class="form-group">
+                    <label for="id_daire_mahal"><i class="fa-solid fa-house-chimney-window"></i> Daire / Mahal <span class="required">*</span></label>
+                    {{ form.daire_mahal }}
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.initial_image.id_for_label }}">
+                    <i class="fa-solid fa-camera"></i> Fotoğraf
+                </label>
+                {{ form.initial_image }}
+                <small class="form-help">Zorunlu değil — fotoğraf yoksa da bildirim açabilirsiniz.</small>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Bildir
+                </button>
+                <a href="{% url 'dashboard' %}" class="btn-secondary">İptal Et</a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<style>
+    .form-container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .form-header-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .btn-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 1rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .btn-back:hover { color: var(--text-primary); }
+
+    .page-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .bilgi-serit {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.9rem 1.1rem;
+        background: var(--status-pending-bg);
+        border-left: 4px solid var(--status-pending);
+        border-radius: var(--radius);
+        color: var(--text-secondary);
+        font-size: 0.88rem;
+    }
+
+    .bilgi-serit a { color: var(--primary); font-weight: 600; }
+
+    .form-card { padding: 2.5rem; }
+
+    .defect-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .location-dropdown-grid,
+    .ikili-grid {
+        display: grid;
+        gap: 1rem;
+    }
+    .location-dropdown-grid { grid-template-columns: repeat(3, 1fr); }
+    .ikili-grid { grid-template-columns: repeat(2, 1fr); }
+
+    @media (max-width: 600px) {
+        .location-dropdown-grid,
+        .ikili-grid { grid-template-columns: 1fr; }
+    }
+
+    .form-help {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+
+    .required {
+        color: var(--status-open);
+        font-weight: 700;
+        margin-left: 2px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 1.5rem;
+    }
+
+    .form-errors-box {
+        background: var(--status-open-bg);
+        border: 1px solid var(--status-open);
+        padding: 1rem;
+        border-radius: var(--radius);
+        color: var(--status-open);
+        margin-bottom: 0.5rem;
+    }
+
+    .form-errors-box h4 {
+        font-size: 0.95rem;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .form-errors-box ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+        font-size: 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+</style>
+{% endblock %}

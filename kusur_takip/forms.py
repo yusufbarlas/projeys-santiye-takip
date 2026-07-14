@@ -121,8 +121,10 @@ class KusurEkleForm(forms.ModelForm):
                 self.fields['santiye'].initial = santiye_qs.first()
             elif n > 1:
                 self.fields['santiye'].required = True
-        self.fields['assigned_to'].queryset = usta_qs
-        self.fields['assigned_to'].label = "Taşeron Usta"
+        # Kurum bildirimi formunda usta alanı yoktur (atamayı admin/şef yapar).
+        if 'assigned_to' in self.fields:
+            self.fields['assigned_to'].queryset = usta_qs
+            self.fields['assigned_to'].label = "Taşeron Usta"
 
     def save(self, commit=True):
         instance = super().save(commit=False)
@@ -132,6 +134,20 @@ class KusurEkleForm(forms.ModelForm):
         if commit:
             instance.save()
         return instance
+
+
+class KurumKusurBildirimForm(KusurEkleForm):
+    """TOKİ/UBM yetkilisinin sorun bildirimi.
+    Farkı: usta seçimi yok (ustayı admin/şef atar) ve fotoğraf zorunlu değil —
+    yetkili her zaman sahada fotoğraf çekemeyebilir."""
+
+    class Meta(KusurEkleForm.Meta):
+        fields = ['title', 'description', 'ada', 'blok', 'daire_mahal', 'initial_image']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['initial_image'].required = False
+        self.fields['initial_image'].label = "Fotoğraflar (varsa — çoklu seçilebilir)"
 
 
 # MultipleFileInput ve MultipleImageField sınıf tanımları yukarıya taşındı.
@@ -515,8 +531,48 @@ class CimerSikayetEkleForm(forms.ModelForm):
                 self.fields['santiye'].initial = santiye_qs.first()
             elif n > 1:
                 self.fields['santiye'].required = True
-        self.fields['atanan_usta'].queryset = usta_qs
-        self.fields['atanan_usta'].label = "Atanacak Taşeron Usta"
+        # Kurum bildirimi formunda usta alanı yoktur (atamayı admin/şef yapar).
+        if 'atanan_usta' in self.fields:
+            self.fields['atanan_usta'].queryset = usta_qs
+            self.fields['atanan_usta'].label = "Atanacak Taşeron Usta"
+
+
+class KurumCimerBildirimForm(CimerSikayetEkleForm):
+    """TOKİ/UBM yetkilisinin CİMER şikayeti bildirimi (bkz. KurumKusurBildirimForm)."""
+
+    class Meta(CimerSikayetEkleForm.Meta):
+        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay',
+                  'ada', 'blok', 'daire_mahal', 'resmi_sure_sonu']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['initial_image'].required = False
+        self.fields['initial_image'].label = "Görseller (varsa — çoklu seçilebilir)"
+
+
+class TalepAtamaForm(forms.Form):
+    """Atama bekleyen kurum bildirimine usta atama. Usta listesi kaydın şantiyesiyle
+    sınırlıdır — başka şantiyenin ustası atanamaz (form seviyesinde doğrulanır)."""
+    usta = forms.ModelChoiceField(
+        queryset=User.objects.none(),
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        label="Atanacak Usta",
+    )
+
+    def __init__(self, *args, santiye=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        qs = User.objects.filter(is_active=True, userprofile__role__can_upload_completed_image=True)
+        qs = santiyelere_gore_filtrele(qs, [santiye.id] if santiye else [])
+        self.fields['usta'].queryset = qs
+
+
+class TalepRedForm(forms.Form):
+    """Kurum bildirimini reddetme. Neden zorunlu — bildiren yetkiliye aynen iletilir."""
+    neden = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3,
+                                     'placeholder': 'Bildirimin neden reddedildiğini yazınız'}),
+        label="Red Nedeni",
+    )
 
 
 class CimerSikayetTamamlaForm(forms.Form):
