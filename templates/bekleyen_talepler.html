@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% comment %}
+Yönetici / şantiye şefi için: TOKİ-UBM yetkililerinin bildirdiği, henüz ustası atanmamış
+kayıtlar. Her satırda ya bir usta atanır (kayıt normal akışa girer) ya da bildirim
+gerekçeli reddedilir (bildiren yetkiliye olumsuz sonuç bildirimi gider).
+{% endcomment %}
+
+{% block title %}Atama Bekleyenler - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+
+    <div class="dashboard-header-bar">
+        <div>
+            <h1 class="welcome-title">Atama Bekleyenler</h1>
+            <p class="welcome-subtitle">
+                Kurum yetkililerinin (TOKİ / UBM) bildirdiği, usta ataması bekleyen işler.
+            </p>
+        </div>
+    </div>
+
+    <div class="table-container glass-card">
+        {% if satirlar %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Tür</th>
+                        <th>Başlık</th>
+                        <th>Şantiye / Lokasyon</th>
+                        <th>Bildiren</th>
+                        <th>Tarih</th>
+                        <th style="min-width: 320px;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in satirlar %}
+                    <tr>
+                        <td data-label="Tür">
+                            {% if s.is_cimer %}
+                                <span class="badge cimer-badge-tag"><i class="fa-solid fa-triangle-exclamation"></i> CİMER</span>
+                            {% else %}
+                                <span class="badge badge-pending">Kusur</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Başlık">
+                            <a href="{% if s.is_cimer %}{% url 'cimer_detay' s.kayit.pk %}{% else %}{% url 'kusur_detay' s.kayit.pk %}{% endif %}" class="title-text">
+                                {{ s.baslik }}
+                            </a>
+                        </td>
+                        <td data-label="Şantiye / Lokasyon">
+                            <span class="location-text">
+                                <i class="fa-solid fa-location-dot"></i>
+                                {{ s.kayit.santiye.name|default:"—" }} · {{ s.kayit.location }}
+                            </span>
+                        </td>
+                        <td data-label="Bildiren">
+                            {% if s.kayit.talep_eden %}{{ s.kayit.talep_eden.get_full_name|default:s.kayit.talep_eden.username }}{% else %}—{% endif %}
+                        </td>
+                        <td data-label="Tarih">
+                            <span class="date-text">{{ s.kayit.created_at|date:"d.m.Y H:i" }}</span>
+                        </td>
+                        <td data-label="İşlem">
+                            <div class="talep-islem">
+                                <form method="post"
+                                      action="{% url 'talep_ata' tur=s.is_cimer|yesno:'cimer,kusur' pk=s.kayit.pk %}"
+                                      class="talep-ata-form">
+                                    {% csrf_token %}
+                                    {{ s.form.usta }}
+                                    <button type="submit" class="btn-primary btn-sm">
+                                        <i class="fa-solid fa-user-check"></i> Ata
+                                    </button>
+                                </form>
+
+                                <button type="button" class="btn-secondary btn-sm talep-red-ac"
+                                        data-hedef="red-{{ s.is_cimer|yesno:'c,k' }}{{ s.kayit.pk }}">
+                                    <i class="fa-solid fa-ban"></i> Reddet
+                                </button>
+                            </div>
+
+                            <form method="post"
+                                  action="{% url 'talep_reddet' tur=s.is_cimer|yesno:'cimer,kusur' pk=s.kayit.pk %}"
+                                  class="talep-red-form" id="red-{{ s.is_cimer|yesno:'c,k' }}{{ s.kayit.pk }}" hidden>
+                                {% csrf_token %}
+                                <textarea name="neden" rows="2" class="form-control" required
+                                          placeholder="Red nedeni (bildiren yetkiliye aynen iletilir)"></textarea>
+                                <button type="submit" class="btn-danger btn-sm">
+                                    <i class="fa-solid fa-paper-plane"></i> Reddi Gönder
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="bos-ekran">
+            {% include "parts/bos_arsiv.svg" %}
+            <h3>Atama bekleyen bildirim yok</h3>
+            <p>Kurum yetkilileri bir sorun bildirdiğinde burada listelenir ve size bildirim gelir.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<style>
+    .talep-islem {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .talep-ata-form {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+    }
+
+    .talep-ata-form select { min-width: 180px; }
+
+    .btn-sm {
+        padding: 0.45rem 0.8rem;
+        font-size: 0.82rem;
+        white-space: nowrap;
+    }
+
+    .talep-red-form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 0.6rem;
+        padding-top: 0.6rem;
+        border-top: 1px dashed var(--border-color);
+    }
+
+    .talep-red-form[hidden] { display: none; }
+
+    .talep-red-form button { align-self: flex-start; }
+
+    .bos-ekran {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--text-secondary);
+    }
+    .bos-ekran h3 { margin: 1rem 0 0.35rem; color: var(--text-primary); }
+    .bos-ekran p { font-size: 0.88rem; }
+</style>
+
+<script>
+    // "Reddet" butonu, o satırın gerekçe formunu açar/kapatır.
+    document.querySelectorAll('.talep-red-ac').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var form = document.getElementById(btn.dataset.hedef);
+            if (!form) return;
+            form.hidden = !form.hidden;
+            if (!form.hidden) form.querySelector('textarea').focus();
+        });
+    });
+</script>
+{% endblock %}

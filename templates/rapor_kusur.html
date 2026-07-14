@@ -34,7 +34,7 @@
                 <td>{{ k.ada }}</td>
                 <td>{{ k.blok }}</td>
                 <td>{{ k.daire_mahal }}</td>
-                <td>{{ k.assigned_to.get_full_name|default:k.assigned_to.username }}</td>
+                <td>{% if k.assigned_to %}{{ k.assigned_to.get_full_name|default:k.assigned_to.username }}{% else %}Atanmadı{% endif %}</td>
                 <td>{{ k.get_status_display }}</td>
                 <td>{{ k.created_at|date:"d.m.Y" }}</td>
             </tr>

@@ -971,3 +971,219 @@ class RolYetkileriTest(TestCase):
         r = c.get(reverse('puantaj'))
 
         self.assertEqual(r.status_code, 200)
+
+
+class KurumBildirimTest(TestCase):
+    """TOKİ/UBM yetkilisi: tüm şantiyeleri görür, sorun bildirir, sonucu takip eder.
+
+    Akış: yetkili bildirir (Atama Bekliyor) -> admin/şef usta atar (Açık) ->
+    usta yapar -> kapatılır -> yetkiliye OLUMLU bildirim.
+    Yan dal: admin/şef talebi reddeder -> yetkiliye OLUMSUZ bildirim.
+    """
+
+    def setUp(self):
+        self.client = Client()
+
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+
+        self.admin = User.objects.create_superuser('admin_kb', 'a@a.com', 'Sifre12345!')
+
+        # Şantiye şefi: yalnızca A şantiyesinde
+        self.sef = User.objects.create_user('sef_kb', password='Sifre12345!', first_name='Sefa')
+        self.sef.userprofile.role = _sef_rol()
+        self.sef.userprofile.save()
+        self.a.sefler.add(self.sef)
+
+        # Usta: A şantiyesinde
+        self.usta = User.objects.create_user('usta_kb', password='Sifre12345!', first_name='Usta', last_name='Ali')
+        prof = self.usta.userprofile
+        prof.role = _usta_rol()
+        prof.santiye = self.a
+        prof.save()
+        prof.santiyeler.add(self.a)
+
+        # TOKİ yetkilisi: HİÇBİR şantiyeye atanmadı — yine de hepsini görmeli
+        self.toki_rol = SantiyeRolu.objects.create(
+            name='TOKİ Yetkilisi', can_view_all_defects=True, can_create_defect=True,
+            can_close_defect=True, can_reject_defect=True, can_view_all_santiyeler=True,
+        )
+        self.toki = User.objects.create_user('toki_kb', password='Sifre12345!', first_name='Toki')
+        self.toki.userprofile.role = self.toki_rol
+        self.toki.userprofile.save()
+
+        # İki ayrı şantiyede birer iş
+        self.is_a = Kusur.objects.create(
+            santiye=self.a, title='A ISI', description='x', ada='1', blok='A', daire_mahal='1',
+            created_by=self.admin, assigned_to=self.usta,
+        )
+        self.is_b = Kusur.objects.create(
+            santiye=self.b, title='B ISI', description='x', ada='2', blok='B', daire_mahal='2',
+            created_by=self.admin, assigned_to=self.usta,
+        )
+
+    # --- Kapsam ---
+
+    def test_toki_santiyeye_atanmadan_tum_santiyeleri_gorur(self):
+        """Eski davranış: şantiyesi olmayan yetkili HİÇBİR iş göremiyordu (boş panel)."""
+        self.client.login(username='toki_kb', password='Sifre12345!')
+        r = self.client.get(reverse('dashboard'))
+
+        self.assertContains(r, 'A ISI')
+        self.assertContains(r, 'B ISI')
+
+    def test_toki_yonetim_ekranlarina_giremez(self):
+        """Denetçi yalnızca görür ve bildirir — yönetim ekranları kapalı."""
+        self.client.login(username='toki_kb', password='Sifre12345!')
+
+        for ad in ('santiye_listesi', 'ekip_listesi', 'rol_listesi', 'bekleyen_talepler'):
+            r = self.client.get(reverse(ad))
+            self.assertEqual(r.status_code, 302, f"{ad} açılmamalıydı")
+
+    def test_sef_tum_santiyeler_ibaresini_gormez(self):
+        """'Tüm Şantiyeler' yalnızca yöneticiye/denetçiye ait; şef 'Şantiyelerim' görür."""
+        self.b.sefler.add(self.sef)  # iki şantiye => sekme şeridi çıkar
+        self.client.login(username='sef_kb', password='Sifre12345!')
+        r = self.client.get(reverse('dashboard'))
+
+        self.assertContains(r, 'Şantiyelerim')
+        self.assertNotContains(r, 'Tüm Şantiyeler')
+
+    # --- Bildirim açma ---
+
+    def test_kurum_bildirimi_atama_bekliyor_olarak_acilir(self):
+        self.client.login(username='toki_kb', password='Sifre12345!')
+        r = self.client.post(reverse('kurum_kusur_bildir'), {
+            'title': 'TOKI BILDIRIMI', 'description': 'Merdiven korkuluğu eksik',
+            'santiye': self.a.id, 'ada': '5', 'blok': 'C', 'daire_mahal': '12',
+        })
+
+        self.assertEqual(r.status_code, 302)
+        kayit = Kusur.objects.get(title='TOKI BILDIRIMI')
+        self.assertEqual(kayit.status, 'PENDING_ASSIGN')
+        self.assertIsNone(kayit.assigned_to, "usta atamasını admin/şef yapar")
+        self.assertEqual(kayit.talep_eden, self.toki)
+
+    def test_bildirimde_admin_ve_sef_haberdar_edilir_usta_edilmez(self):
+        self.client.login(username='toki_kb', password='Sifre12345!')
+        self.client.post(reverse('kurum_kusur_bildir'), {
+            'title': 'HABER TESTI', 'description': 'x',
+            'santiye': self.a.id, 'ada': '5', 'blok': 'C', 'daire_mahal': '12',
+        })
+
+        self.assertEqual(self.admin.bildirimler.filter(mesaj__icontains='atama bekliyor').count(), 1)
+        self.assertEqual(self.sef.bildirimler.filter(mesaj__icontains='atama bekliyor').count(), 1)
+        self.assertEqual(self.usta.bildirimler.count(), 0, "usta henüz atanmadı, bildirim almamalı")
+
+    def test_atama_bekleyen_is_ustanin_panelinde_gorunmez(self):
+        kayit = Kusur.objects.create(
+            santiye=self.a, title='ATANMAMIS IS', description='x', ada='9', blok='Z', daire_mahal='9',
+            created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
+        )
+
+        self.client.login(username='usta_kb', password='Sifre12345!')
+        r = self.client.get(reverse('dashboard'))
+        self.assertNotContains(r, 'ATANMAMIS IS')
+
+        # Atandıktan sonra görünür
+        kayit.assigned_to = self.usta
+        kayit.status = 'OPEN'
+        kayit.save()
+        r = self.client.get(reverse('dashboard'))
+        self.assertContains(r, 'ATANMAMIS IS')
+
+    # --- Atama ---
+
+    def test_sef_atama_yapinca_usta_ve_talep_eden_bildirim_alir(self):
+        kayit = Kusur.objects.create(
+            santiye=self.a, title='ATAMA ISI', description='x', ada='9', blok='Z', daire_mahal='9',
+            created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
+        )
+
+        self.client.login(username='sef_kb', password='Sifre12345!')
+        r = self.client.post(
+            reverse('talep_ata', kwargs={'tur': 'kusur', 'pk': kayit.pk}),
+            {f'k{kayit.pk}-usta': self.usta.id},
+        )
+
+        self.assertEqual(r.status_code, 302)
+        kayit.refresh_from_db()
+        self.assertEqual(kayit.status, 'OPEN')
+        self.assertEqual(kayit.assigned_to, self.usta)
+        self.assertEqual(self.usta.bildirimler.filter(mesaj__icontains='yeni bir iş atandı').count(), 1)
+        self.assertEqual(self.toki.bildirimler.filter(mesaj__icontains='ustaya atandı').count(), 1)
+
+    def test_baska_santiyenin_ustasi_atanamaz(self):
+        """B şantiyesindeki bir bildirime, yalnızca A'da çalışan usta atanamaz."""
+        kayit = Kusur.objects.create(
+            santiye=self.b, title='B TALEBI', description='x', ada='9', blok='Z', daire_mahal='9',
+            created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
+        )
+
+        self.client.login(username='admin_kb', password='Sifre12345!')
+        self.client.post(
+            reverse('talep_ata', kwargs={'tur': 'kusur', 'pk': kayit.pk}),
+            {f'k{kayit.pk}-usta': self.usta.id},
+        )
+
+        kayit.refresh_from_db()
+        self.assertEqual(kayit.status, 'PENDING_ASSIGN', "kayıt atanmamış kalmalı")
+        self.assertIsNone(kayit.assigned_to)
+
+    # --- Sonuç bildirimleri ---
+
+    def test_is_kapaninca_talep_edene_olumlu_bildirim_gider(self):
+        kayit = Kusur.objects.create(
+            santiye=self.a, title='KAPANACAK IS', description='x', ada='9', blok='Z', daire_mahal='9',
+            created_by=self.toki, talep_eden=self.toki, assigned_to=self.usta, status='MASTER_CONTROL',
+        )
+
+        self.client.login(username='sef_kb', password='Sifre12345!')
+        self.client.post(
+            reverse('kusur_durum_guncelle', kwargs={'pk': kayit.pk}),
+            {'action': 'direct_close'},
+        )
+
+        kayit.refresh_from_db()
+        self.assertEqual(kayit.status, 'CLOSED')
+
+        sonuc = self.toki.bildirimler.filter(mesaj__icontains='tamamlandı ve onaylandı')
+        self.assertEqual(sonuc.count(), 1, "tam olarak bir olumlu sonuç bildirimi olmalı")
+
+    def test_talep_reddedilince_talep_edene_olumsuz_bildirim_gider(self):
+        kayit = Kusur.objects.create(
+            santiye=self.a, title='REDDEDILECEK', description='x', ada='9', blok='Z', daire_mahal='9',
+            created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
+        )
+
+        self.client.login(username='sef_kb', password='Sifre12345!')
+        self.client.post(
+            reverse('talep_reddet', kwargs={'tur': 'kusur', 'pk': kayit.pk}),
+            {'neden': 'Bu mahal sözleşme kapsamı dışında'},
+        )
+
+        kayit.refresh_from_db()
+        self.assertEqual(kayit.status, 'TALEP_RED')
+        self.assertEqual(kayit.talep_red_nedeni, 'Bu mahal sözleşme kapsamı dışında')
+
+        sonuc = self.toki.bildirimler.filter(mesaj__icontains='reddedildi')
+        self.assertEqual(sonuc.count(), 1)
+        self.assertIn('sözleşme kapsamı dışında', sonuc.first().mesaj)
+
+    def test_cimer_bildirimi_ve_takip_ekrani(self):
+        self.client.login(username='toki_kb', password='Sifre12345!')
+        self.client.post(reverse('kurum_cimer_bildir'), {
+            'baslik': 'CIMER TALEBI', 'detay': 'Su basıyor',
+            'santiye': self.a.id, 'ada': '3', 'blok': 'D', 'daire_mahal': '4',
+            'resmi_sure_sonu': timezone.localdate().isoformat(),
+        })
+
+        kayit = CimerSikayet.objects.get(baslik='CIMER TALEBI')
+        self.assertEqual(kayit.durum, 'PENDING_ASSIGN')
+        self.assertIsNone(kayit.atanan_usta)
+        self.assertEqual(kayit.talep_eden, self.toki)
+
+        # "Bildirdiklerim" ekranında görünmeli
+        r = self.client.get(reverse('taleplerim'))
+        self.assertContains(r, 'CIMER TALEBI')
+        self.assertContains(r, 'Atama Bekliyor')

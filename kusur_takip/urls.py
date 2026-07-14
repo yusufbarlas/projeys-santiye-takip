@@ -16,6 +16,14 @@ urlpatterns = [
     path('kusur/<int:pk>/', views.KusurDetailView.as_view(), name='kusur_detay'),
     path('kusur/<int:pk>/guncelle/', views.kusur_durum_guncelle, name='kusur_durum_guncelle'),
 
+    # Kurum Bildirimi (TOKİ / UBM) — bildir, takip et; atamayı admin/şef yapar
+    path('bildirim/kusur/', views.KurumKusurBildirView.as_view(), name='kurum_kusur_bildir'),
+    path('bildirim/cimer/', views.KurumCimerBildirView.as_view(), name='kurum_cimer_bildir'),
+    path('taleplerim/', views.TaleplerimView.as_view(), name='taleplerim'),
+    path('talepler/bekleyen/', views.BekleyenTaleplerView.as_view(), name='bekleyen_talepler'),
+    path('talepler/<str:tur>/<int:pk>/ata/', views.talep_ata, name='talep_ata'),
+    path('talepler/<str:tur>/<int:pk>/reddet/', views.talep_reddet, name='talep_reddet'),
+
     # Ekip Yönetim İşlemleri
     path('ekip/', views.EkipListeleView.as_view(), name='ekip_listesi'),
     path('ekip/ekle/', views.EkipEkleView.as_view(), name='ekip_ekle'),

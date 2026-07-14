@@ -61,6 +61,8 @@ class SantiyeRolu(models.Model):
     can_close_defect = models.BooleanField(default=False, verbose_name="Kusuru Onaylayıp Kapatabilir")
     can_reject_defect = models.BooleanField(default=False, verbose_name="Kusuru Reddedebilir/Revizyon İsteyebilir")
     can_manage_team = models.BooleanField(default=False, verbose_name="Ekip ve Rol Yönetimi Yapabilir")
+    # Denetçi rolleri (TOKİ / UBM): şantiyeye atanmadan tüm şantiyeleri görürler.
+    can_view_all_santiyeler = models.BooleanField(default=False, verbose_name="Tüm Şantiyeleri Görebilir (Denetçi)")
 
     def __str__(self):
         return self.name
@@ -139,13 +141,21 @@ class UserProfile(models.Model):
     def can_manage_team(self):
         return self.has_perm('can_manage_team')
 
+    @property
+    def can_view_all_santiyeler(self):
+        return self.has_perm('can_view_all_santiyeler')
+
 
 class Kusur(models.Model):
+    # PENDING_ASSIGN: TOKİ/UBM yetkilisinin bildirdiği, henüz ustası atanmamış kayıt.
+    # TALEP_RED: bildirimi admin/şef geçersiz bulup reddetti (uç durum).
     STATUS_CHOICES = [
+        ('PENDING_ASSIGN', 'Atama Bekliyor'),
         ('OPEN', 'Açık'),
         ('MASTER_CONTROL', 'Kısım Şefi Kontrolünde'),
         ('AWAITING_APPROVAL', 'Şantiye Şefi Onayında'),
         ('CLOSED', 'Kapatıldı'),
+        ('TALEP_RED', 'Talep Reddedildi'),
     ]
 
     santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='kusurlar', verbose_name="Şantiye")
@@ -188,22 +198,36 @@ class Kusur(models.Model):
         verbose_name="Şantiye Şefi"
     )
     
+    # Atama bekleyen (kurum bildirimi) kayıtta usta henüz yoktur.
     assigned_to = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE, 
-        related_name='assigned_kusurlar', 
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='assigned_kusurlar',
         verbose_name="Taşeron Usta"
     )
-    
+
     approved_by = models.ForeignKey(
-        User, 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
-        related_name='approved_kusurlar', 
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_kusurlar',
         verbose_name="Onaylayan Yetkili"
     )
-    
+
+    # Kaydı TOKİ/UBM yetkilisi bildirdiyse dolar. Sonuç bildirimleri bu kişiye gider.
+    talep_eden = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='talep_ettigi_kusurlar',
+        verbose_name="Bildiren Kurum Yetkilisi"
+    )
+    talep_red_nedeni = models.TextField(blank=True, default='', verbose_name="Talep Red Nedeni")
+
     initial_image = models.ImageField(
         upload_to='kusurlar/baslangic/',
         blank=True,
@@ -345,11 +369,14 @@ def save_user_profile(sender, instance, **kwargs):
 
 
 class CimerSikayet(models.Model):
+    # PENDING_ASSIGN / TALEP_RED: Kusur ile aynı kurum bildirimi akışı (bkz. Kusur.STATUS_CHOICES).
     CIMER_STATUS_CHOICES = [
+        ('PENDING_ASSIGN', 'Atama Bekliyor'),
         ('OPEN', 'Açık'),
         ('IN_PROGRESS', 'Usta İşleminde'),
         ('CONTROL', 'Şef Kontrolünde'),
         ('CLOSED', 'Çözüldü/Kapatıldı'),
+        ('TALEP_RED', 'Talep Reddedildi'),
     ]
 
     santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='cimer_sikayetleri', verbose_name="Şantiye")
@@ -362,9 +389,12 @@ class CimerSikayet(models.Model):
     blok = models.CharField(max_length=100, verbose_name="Blok")
     daire_mahal = models.CharField(max_length=100, verbose_name="Daire / Mahal")
     
+    # Atama bekleyen (kurum bildirimi) kayıtta usta henüz yoktur.
     atanan_usta = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name='assigned_cimer_sikayetleri',
         verbose_name="Taşeron Usta"
     )
@@ -382,6 +412,16 @@ class CimerSikayet(models.Model):
         related_name='approved_cimer_sikayetleri',
         verbose_name="Onaylayan Yetkili"
     )
+    # Kaydı TOKİ/UBM yetkilisi bildirdiyse dolar. Sonuç bildirimleri bu kişiye gider.
+    talep_eden = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='talep_ettigi_cimerler',
+        verbose_name="Bildiren Kurum Yetkilisi"
+    )
+    talep_red_nedeni = models.TextField(blank=True, default='', verbose_name="Talep Red Nedeni")
     durum = models.CharField(
         max_length=30,
         choices=CIMER_STATUS_CHOICES,

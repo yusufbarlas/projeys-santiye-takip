@@ -467,7 +467,7 @@
             <!-- Şantiye Filtresi: admin tümünü, çoklu şantiyedeki şef/usta kendi şantiyelerini seçer -->
             {% if santiye_list %}
             <select name="santiye" class="filter-select" onchange="this.form.submit()">
-                <option value="all" {% if active_santiye_id == 'all' %}selected{% endif %}>--- Tüm Şantiyeler ---</option>
+                <option value="all" {% if active_santiye_id == 'all' %}selected{% endif %}>--- {% if user.is_superuser or user.is_staff %}Tüm Şantiyeler{% else %}Şantiyelerim{% endif %} ---</option>
                 {% for s in santiye_list %}
                 <option value="{{ s.id }}" {% if active_santiye_id == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
                 {% endfor %}

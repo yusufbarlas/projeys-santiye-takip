@@ -13,11 +13,16 @@
                 Şantiye eksik ve imalat kusurları dijital takip platformu.
                 <span class="date-badge"><i class="fa-regular fa-calendar"></i> {% now "d F Y" %}</span>
             </p>
-            <!-- Şantiye sekmeleri: yalnızca birden fazla şantiyede çalışanlara gösterilir -->
+            {% comment %}
+            Şantiye sekmeleri: yalnızca birden fazla şantiyede çalışanlara gösterilir.
+            "Tüm Şantiyeler" ibaresi yalnızca yöneticiye ve denetçi kuruma aittir;
+            şef/usta kendi şantiyelerini görür ("Şantiyelerim").
+            {% endcomment %}
             {% if santiye_list %}
             <div class="santiye-sekmeler" role="tablist">
                 <a href="{% url 'dashboard' %}" class="santiye-sekme {% if active_santiye_id == 'all' %}active{% endif %}">
-                    <i class="fa-solid fa-layer-group"></i> Tüm Şantiyeler
+                    <i class="fa-solid fa-layer-group"></i>
+                    {% if is_admin %}Tüm Şantiyeler{% elif denetci_mi %}Tüm Şantiyeler (Denetim){% else %}Şantiyelerim{% endif %}
                 </a>
                 {% for s in santiye_list %}
                 <a href="?santiye={{ s.id }}" class="santiye-sekme {% if active_santiye_id == s.id|stringformat:'s' %}active{% endif %}">
@@ -108,6 +113,12 @@
             <a href="{% url 'dashboard' %}?status=MASTER_CONTROL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-master {% if active_filter == 'MASTER_CONTROL' %}active{% endif %}">Kısım Şefi Kontrolünde</a>
             <a href="{% url 'dashboard' %}?status=AWAITING_APPROVAL{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-awaiting {% if active_filter == 'AWAITING_APPROVAL' %}active{% endif %}">Şantiye Şefi Onayında</a>
             <a href="{% url 'dashboard' %}?status=CLOSED{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-closed {% if active_filter == 'CLOSED' %}active{% endif %}">Kapatıldı</a>
+            {% if pending_assign_count %}
+            <a href="{% url 'dashboard' %}?status=PENDING_ASSIGN{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn filter-pending {% if active_filter == 'PENDING_ASSIGN' %}active{% endif %}">Atama Bekliyor</a>
+            {% endif %}
+            {% if talep_red_count %}
+            <a href="{% url 'dashboard' %}?status=TALEP_RED{% if active_ada and active_ada != 'all' %}&ada={{ active_ada }}{% endif %}" class="filter-btn {% if active_filter == 'TALEP_RED' %}active{% endif %}">Reddedildi</a>
+            {% endif %}
         </div>
     </div>
 
@@ -162,7 +173,7 @@
                         </td>
                         <td data-label="Başlık">
                             <div class="defect-title-cell">
-                                <i class="fa-solid fa-circle-exclamation defect-dot {% if is.status == 'OPEN' %}dot-open{% elif is.status == 'MASTER_CONTROL' %}dot-master{% elif is.status == 'AWAITING_APPROVAL' %}dot-awaiting{% else %}dot-closed{% endif %}"></i>
+                                <i class="fa-solid fa-circle-exclamation defect-dot {% if is.status == 'OPEN' %}dot-open{% elif is.status == 'MASTER_CONTROL' %}dot-master{% elif is.status == 'AWAITING_APPROVAL' %}dot-awaiting{% elif is.status == 'PENDING_ASSIGN' %}dot-pending{% elif is.status == 'TALEP_RED' %}dot-red{% else %}dot-closed{% endif %}"></i>
                                 {% if is.is_cimer %}
                                     <span class="title-text">{{ is.baslik }}</span>
                                     <span class="badge cimer-badge-tag"><i class="fa-solid fa-triangle-exclamation"></i> CİMER ŞİKAYETİ</span>
@@ -176,16 +187,20 @@
                         </td>
                         <td data-label="Usta">
                             <span class="master-name">
-                                <i class="fa-solid fa-user-gear"></i> 
+                                <i class="fa-solid fa-user-gear"></i>
                                 {% if is.is_cimer %}
-                                    {{ is.atanan_usta.get_full_name|default:is.atanan_usta.username }}
+                                    {% if is.atanan_usta %}{{ is.atanan_usta.get_full_name|default:is.atanan_usta.username }}{% else %}Atanmadı{% endif %}
                                 {% else %}
-                                    {{ is.assigned_to.get_full_name|default:is.assigned_to.username }}
+                                    {% if is.assigned_to %}{{ is.assigned_to.get_full_name|default:is.assigned_to.username }}{% else %}Atanmadı{% endif %}
                                 {% endif %}
                             </span>
                         </td>
                         <td data-label="Durum">
-                            {% if is.is_cimer %}
+                            {% if is.status == 'PENDING_ASSIGN' %}
+                                <span class="badge badge-pending">Atama Bekliyor</span>
+                            {% elif is.status == 'TALEP_RED' %}
+                                <span class="badge badge-red">Talep Reddedildi</span>
+                            {% elif is.is_cimer %}
                                 {% if is.status == 'OPEN' %}
                                     <span class="badge badge-open">Açık</span>
                                 {% elif is.status == 'MASTER_CONTROL' %}

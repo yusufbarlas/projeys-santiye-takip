@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% comment %}
+Kurum yetkilisinin (TOKİ/UBM) bildirdiği işler ve güncel durumları.
+Görünüm tek listedir: kusur ve CİMER kayıtları ortak alan adlarıyla (title/status/assigned_to)
+normalize edilmiş halde gelir — bkz. TaleplerimView.
+{% endcomment %}
+
+{% block title %}Bildirdiklerim - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+
+    <div class="dashboard-header-bar">
+        <div>
+            <h1 class="welcome-title">Bildirdiklerim</h1>
+            <p class="welcome-subtitle">
+                Bildirdiğiniz işlerin güncel durumu. İş sonuçlandığında (kapatıldı veya reddedildi)
+                size bildirim gelir.
+            </p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <a href="{% url 'kurum_kusur_bildir' %}" class="btn-primary">
+                <i class="fa-solid fa-plus"></i> Sorun Bildir
+            </a>
+            <a href="{% url 'kurum_cimer_bildir' %}" class="btn-secondary">
+                <i class="fa-solid fa-file-circle-plus"></i> CİMER Bildir
+            </a>
+        </div>
+    </div>
+
+    <div class="ozet-serit">
+        <div class="ozet-kutu">
+            <span class="ozet-sayi">{{ isler|length }}</span>
+            <span class="ozet-etiket">Toplam Bildirim</span>
+        </div>
+        <div class="ozet-kutu">
+            <span class="ozet-sayi" style="color: var(--status-pending);">{{ bekleyen_sayi }}</span>
+            <span class="ozet-etiket">Atama Bekliyor</span>
+        </div>
+        <div class="ozet-kutu">
+            <span class="ozet-sayi" style="color: var(--status-closed);">{{ sonuclanan_sayi }}</span>
+            <span class="ozet-etiket">Sonuçlandı</span>
+        </div>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom: 1rem;">
+        <div class="filter-buttons">
+            <a href="{% url 'taleplerim' %}" class="filter-btn {% if active_durum == 'all' %}active{% endif %}">Tümü</a>
+            <a href="?durum=PENDING_ASSIGN" class="filter-btn filter-pending {% if active_durum == 'PENDING_ASSIGN' %}active{% endif %}">Atama Bekliyor</a>
+            <a href="?durum=OPEN" class="filter-btn filter-open {% if active_durum == 'OPEN' %}active{% endif %}">İşlemde</a>
+            <a href="?durum=CLOSED" class="filter-btn filter-closed {% if active_durum == 'CLOSED' %}active{% endif %}">Kapatıldı</a>
+            <a href="?durum=TALEP_RED" class="filter-btn {% if active_durum == 'TALEP_RED' %}active{% endif %}">Reddedildi</a>
+        </div>
+    </div>
+
+    <div class="table-container glass-card">
+        {% if isler %}
+        <div class="responsive-table-wrapper">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Tür</th>
+                        <th>Başlık</th>
+                        <th>Şantiye / Lokasyon</th>
+                        <th>Atanan Usta</th>
+                        <th>Durum</th>
+                        <th>Bildirim Tarihi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for is in isler %}
+                    <tr>
+                        <td data-label="Tür">
+                            {% if is.is_cimer %}
+                                <span class="badge cimer-badge-tag"><i class="fa-solid fa-triangle-exclamation"></i> CİMER</span>
+                            {% else %}
+                                <span class="badge badge-open">Kusur</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Başlık">
+                            <a href="{% if is.is_cimer %}{% url 'cimer_detay' is.pk %}{% else %}{% url 'kusur_detay' is.pk %}{% endif %}" class="title-text">
+                                {{ is.title }}
+                            </a>
+                            {% if is.status == 'TALEP_RED' and is.talep_red_nedeni %}
+                            <div class="red-nedeni">
+                                <i class="fa-solid fa-ban"></i> Red nedeni: {{ is.talep_red_nedeni }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td data-label="Şantiye / Lokasyon">
+                            <span class="location-text">
+                                <i class="fa-solid fa-location-dot"></i>
+                                {{ is.santiye.name|default:"—" }} · {{ is.location }}
+                            </span>
+                        </td>
+                        <td data-label="Atanan Usta">
+                            <span class="master-name">
+                                <i class="fa-solid fa-user-gear"></i>
+                                {% if is.assigned_to %}{{ is.assigned_to.get_full_name|default:is.assigned_to.username }}{% else %}Atanmadı{% endif %}
+                            </span>
+                        </td>
+                        <td data-label="Durum">
+                            {% if is.status == 'PENDING_ASSIGN' %}
+                                <span class="badge badge-pending">Atama Bekliyor</span>
+                            {% elif is.status == 'CLOSED' %}
+                                <span class="badge badge-closed">Tamamlandı</span>
+                            {% elif is.status == 'TALEP_RED' %}
+                                <span class="badge badge-red">Talep Reddedildi</span>
+                            {% elif is.status == 'AWAITING_APPROVAL' or is.status == 'CONTROL' %}
+                                <span class="badge badge-awaiting">Şef Kontrolünde</span>
+                            {% elif is.status == 'MASTER_CONTROL' or is.status == 'IN_PROGRESS' %}
+                                <span class="badge badge-master">Usta İşleminde</span>
+                            {% else %}
+                                <span class="badge badge-open">Açık</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Bildirim Tarihi">
+                            <span class="date-text">{{ is.created_at|date:"d.m.Y H:i" }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="bos-ekran">
+            {% include "parts/bos_arsiv.svg" %}
+            <h3>Henüz bildirim yapmadınız</h3>
+            <p>Sahada gördüğünüz bir sorunu "Sorun Bildir" ile iletebilirsiniz.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<style>
+    .ozet-serit {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.25rem;
+    }
+
+    .ozet-kutu {
+        flex: 1 1 160px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        padding: 1rem 1.25rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-left: 4px solid var(--primary);
+        border-radius: var(--radius);
+    }
+
+    .ozet-sayi {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .ozet-etiket {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .red-nedeni {
+        margin-top: 0.35rem;
+        font-size: 0.8rem;
+        color: var(--status-red);
+    }
+
+    .bos-ekran {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--text-secondary);
+    }
+    .bos-ekran h3 { margin: 1rem 0 0.35rem; color: var(--text-primary); }
+    .bos-ekran p { font-size: 0.88rem; }
+</style>
+{% endblock %}

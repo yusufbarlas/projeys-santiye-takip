@@ -19,7 +19,9 @@
             <h1 class="defect-detail-title">{{ kusur.title }}</h1>
             <div class="header-meta">
                 <span class="location-badge"><i class="fa-solid fa-location-dot"></i> {{ kusur.location }}</span>
-                {% if kusur.status == 'OPEN' %}
+                {% if kusur.status == 'PENDING_ASSIGN' %}
+                    <span class="badge badge-pending">Atama Bekliyor</span>
+                {% elif kusur.status == 'OPEN' %}
                     <span class="badge badge-open">Açık</span>
                 {% elif kusur.status == 'MASTER_CONTROL' %}
                     <span class="badge badge-master">Kısım Şefi Kontrolünde</span>
@@ -27,6 +29,8 @@
                     <span class="badge badge-awaiting">Şantiye Şefi Onayında</span>
                 {% elif kusur.status == 'CLOSED' %}
                     <span class="badge badge-closed">Kapatıldı</span>
+                {% elif kusur.status == 'TALEP_RED' %}
+                    <span class="badge badge-red">Talep Reddedildi</span>
                 {% endif %}
             </div>
         </div>
@@ -45,7 +49,7 @@
                 <div class="info-row-grid">
                     <div class="info-row-item">
                         <span class="label">Atanan Taşeron:</span>
-                        <span class="value"><i class="fa-solid fa-user-gear"></i> {{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% if kusur.assigned_to %}{{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}{% else %}Atanmadı{% endif %}</span>
                     </div>
                     <div class="info-row-item">
                         <span class="label">Bildiren Şef:</span>
@@ -284,6 +288,24 @@
                         <div class="empty-action-msg">
                             <i class="fa-solid fa-circle-check" style="color: var(--status-closed);"></i>
                             <p>Bu kusur başarıyla giderilmiş ve <strong>Kapatılmıştır</strong>.</p>
+                        </div>
+
+                    <!-- 5. KURUM BİLDİRİMİ: ustası atanmamış / talebi reddedilmiş -->
+                    {% elif kusur.status == 'PENDING_ASSIGN' %}
+                        <div class="empty-action-msg">
+                            <i class="fa-solid fa-user-clock" style="color: var(--status-pending);"></i>
+                            <p>Bu kayıt kurum yetkilisi tarafından bildirildi; <strong>usta ataması bekleniyor</strong>.
+                            {% if user.userprofile.can_manage_team or user.is_superuser or user.is_staff %}
+                            <a href="{% url 'bekleyen_talepler' %}">Atama Bekleyenler</a> ekranından usta atayabilirsiniz.
+                            {% endif %}
+                            </p>
+                        </div>
+                    {% elif kusur.status == 'TALEP_RED' %}
+                        <div class="empty-action-msg">
+                            <i class="fa-solid fa-ban" style="color: var(--status-red);"></i>
+                            <p>Bu bildirim <strong>reddedildi</strong>.
+                            {% if kusur.talep_red_nedeni %}<br>Neden: {{ kusur.talep_red_nedeni }}{% endif %}
+                            </p>
                         </div>
                     {% endif %}
 

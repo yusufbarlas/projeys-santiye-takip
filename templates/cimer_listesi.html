@@ -51,13 +51,15 @@
                             <span class="location-text"><i class="fa-solid fa-location-dot"></i> {{ sikayet.location }}</span>
                         </td>
                         <td data-label="Usta">
-                            <span class="master-name"><i class="fa-solid fa-user-gear"></i> {{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}</span>
+                            <span class="master-name"><i class="fa-solid fa-user-gear"></i> {% if sikayet.atanan_usta %}{{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}{% else %}Atanmadı{% endif %}</span>
                         </td>
                         <td data-label="Süre Sonu">
                             <span class="date-text" style="color: #fda4af;"><i class="fa-regular fa-calendar-xmark"></i> {{ sikayet.resmi_sure_sonu|date:"d.m.Y" }}</span>
                         </td>
                         <td data-label="Durum">
-                            {% if sikayet.durum == 'OPEN' %}
+                            {% if sikayet.durum == 'PENDING_ASSIGN' %}
+                                <span class="badge badge-pending">Atama Bekliyor</span>
+                            {% elif sikayet.durum == 'OPEN' %}
                                 <span class="badge badge-open">Açık</span>
                             {% elif sikayet.durum == 'IN_PROGRESS' %}
                                 <span class="badge badge-master">Usta İşleminde</span>
@@ -65,6 +67,8 @@
                                 <span class="badge badge-awaiting">Şef Kontrolünde</span>
                             {% elif sikayet.durum == 'CLOSED' %}
                                 <span class="badge badge-closed">Çözüldü/Kapatıldı</span>
+                            {% elif sikayet.durum == 'TALEP_RED' %}
+                                <span class="badge badge-red">Talep Reddedildi</span>
                             {% endif %}
                         </td>
                         <td data-label="Tarih">

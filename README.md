@@ -33,8 +33,8 @@ Durdurmak için sunucu penceresinde **CTRL+C**. Tarayıcıda değişiklik görü
 | `kisim` | Kısım Şefi | Kendi ustalarını denetler |
 | `usta` | Taşeron Usta | Kendine atanan işleri yapar, puantaj girer |
 | `personel` | Personel | Usta dışı saha personeli; atanan işi yapar, puantaj girer |
-| `toki` | TOKİ Yetkilisi | Onay/red yetkisi |
-| `ubm` | UBM Yetkilisi | Onay/red yetkisi |
+| `toki` | TOKİ Yetkilisi | **Denetçi:** tüm şantiyeleri görür, sorun/CİMER bildirir, takip eder; onay/red yetkisi |
+| `ubm` | UBM Yetkilisi | **Denetçi:** tüm şantiyeleri görür, sorun/CİMER bildirir, takip eder; onay/red yetkisi |
 
 > Yeni kullanıcı: **Ekip Yönetimi** ekranından (şef/admin) veya `/admin/` panelinden eklenir.
 
@@ -135,9 +135,13 @@ yükler, puantaj girer — onay yetkisi yoktur).
 | Rol | Ne görür |
 |-----|----------|
 | Yönetici | Her şey |
+| **TOKİ / UBM (denetçi)** | **Tüm şantiyeler** — şantiyeye atanmasına gerek yok (`can_view_all_santiyeler`). Yönetim ekranlarına giremez. |
 | Şantiye Şefi | Kendi şantiye(ler)inin tamamı |
 | Kısım Şefi | Kendine bağlı ustaların işleri |
 | Taşeron Usta / Personel | **Yalnızca kendine atanan işler + kendi geçmişi** (tamamladığı işler, kendi puantajı) |
+
+"Tüm Şantiyeler" ibaresi yalnızca yönetici ve denetçi kurumda görünür; çoklu şantiyede çalışan
+şef/usta panelde **"Şantiyelerim"** görür.
 
 Bu kural **tek merkezde** tanımlıdır (`views.py` → `gorunur_kusurlar()` / `gorunur_cimerler()`) ve
 **ekranlar, listeler, CSV / Excel / PDF / yazdırma çıktılarının hepsi** bu yardımcıları kullanır.
@@ -151,7 +155,7 @@ dosya olarak indirebilir.
 | Kısım Şefi | Ustaları denetler, işi şefe gönderir | Hayır | Ara onay |
 | Taşeron Usta | Atanan işi yapar, fotoğraf yükler, puantaj girer | **Evet** | Hayır |
 | Personel | Usta dışı saha personeli — aynı şekilde işi yapar | **Evet** | Hayır |
-| TOKİ / UBM | Onay bekleyeni inceleyip kapatır/reddeder | Hayır | Evet |
+| TOKİ / UBM | **Sorun/CİMER bildirir**, takip eder; onay bekleyeni kapatır/reddeder | Hayır | Evet |
 
 Roller **Rol Yönetimi** ekranından veya `/admin/` üzerinden düzenlenebilir. Yetki alanları:
 
@@ -163,7 +167,23 @@ Roller **Rol Yönetimi** ekranından veya `/admin/` üzerinden düzenlenebilir. 
 | `can_approve_defect_to_waiting` | İşi onaylayıp şefe gönderir (kısım şefi) |
 | `can_close_defect` | Kusuru kapatır (final onay) |
 | `can_reject_defect` | Reddeder / revizyon ister |
-| `can_manage_team` | Ekip + rol yönetimi + **Puantaj Onay** + **İş Analizi** |
+| `can_manage_team` | Ekip + rol yönetimi + **Puantaj Onay** + **İş Analizi** + **Atama Bekleyenler** |
+| `can_view_all_santiyeler` | **Denetçi (TOKİ/UBM):** şantiyeye atanmadan tümünü görür |
+
+### Kurum bildirimi akışı (TOKİ / UBM)
+
+TOKİ/UBM yetkilisi sahada gördüğü sorunu **usta seçmeden** bildirir; ustayı yönetici veya
+şantiye şefi atar. Yetkili işin aşamasını takip eder ve **sonucu bildirim olarak alır**.
+
+```
+Yetkili bildirir  →  ATAMA BEKLİYOR  →  (yönetici/şefe bildirim)
+                          ├─ Usta atanır  →  AÇIK → … → KAPATILDI  →  ✅ yetkiliye olumlu bildirim
+                          └─ Reddedilir   →  TALEP REDDEDİLDİ      →  ❌ yetkiliye nedeniyle bildirim
+```
+
+- **Sorun Bildir / CİMER Bildir** (yetkili) · **Bildirdiklerim** (takip ekranı)
+- **Atama Bekleyenler** (yönetici + şantiye şefi, yan menüde kırmızı rozet): usta ata veya gerekçeli reddet.
+- Reddedilen talep **İş Arşivi'ne girmez** (yapılmış iş değil); panelde "Reddedildi" filtresiyle görünür.
 
 ---
 
@@ -219,7 +239,7 @@ python manage.py createsuperuser    # Yeni yönetici oluştur
 
 ## 7. Otomatik Testler
 
-`python manage.py test kusur_takip` — **65 test**: şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
+`python manage.py test kusur_takip` — **76 test**: **kurum bildirimi akışı** (TOKİ/UBM kapsamı, atama bekleyen iş ustada görünmüyor mu, olumlu/olumsuz sonuç bildirimi, başka şantiyenin ustası atanamıyor mu), şantiye izolasyonu, çoklu şef, **çoklu şantiye ataması**, erişim kontrolü, puantaj süre hesabı ve onay akışı, serbest metin, **işten ayrılma** (hesap kapanıyor mu, iş geçmişi korunuyor mu, işe iade), **Excel/PDF çıktıları**, **şantiye sekmeleri ve URL zorlama güvenliği**, **süreli atama + yönetici onayı**, **iş arşivi kapsamı**, **rol yetkileri** (şef iş yapmaz, usta onaylamaz).
 
 > Not: Testler Python 3.14 uyumu için doğrudan view mantığı (RequestFactory) üzerinden yazılmıştır.
 
