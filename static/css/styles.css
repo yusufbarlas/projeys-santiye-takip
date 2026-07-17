@@ -736,9 +736,13 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-muted);
 }
 
-.form-select option {
+/* Açılır menü (native) seçenek listesi: bazı tarayıcılarda color-scheme'e rağmen
+   beyaz kalıyordu. Koyu temada siyaha yakın zemin + açık yazı, açık temada tersi —
+   her iki temada okunur. .ar-input (İş Arşivi filtreleri) de bu kurala dahil. */
+.form-select option,
+.ar-input option {
     background: var(--bg-main);
-    color: #fff;
+    color: var(--text-primary);
 }
 
 
