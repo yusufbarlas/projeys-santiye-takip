@@ -25,7 +25,9 @@ from kusur_takip.gorsel import kucult
 from kusur_takip.models import (
     Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
 )
-from kusur_takip.forms import SantiyeForm
+from kusur_takip.forms import (
+    SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm,
+)
 from kusur_takip.views import (
     DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope,
 )
@@ -1229,3 +1231,86 @@ class KurumBildirimTest(TestCase):
         r = self.client.get(reverse('taleplerim'))
         self.assertContains(r, 'CIMER TALEBI')
         self.assertContains(r, 'Atama Bekliyor')
+
+
+class GorevAtamaTest(TestCase):
+    """Adım 2: Görev yalnızca o şantiyede çalışan ustaya atanır.
+    - Personel (yalnızca puantaj) atama havuzunda YER ALMAZ.
+    - Başka şantiyenin ustası seçilirse 'usta bu şantiyede değil' hatası döner."""
+
+    def setUp(self):
+        from django.core.management import call_command
+        call_command('kurulum', verbosity=0, stdout=io.StringIO())
+
+        self.a = Santiye.objects.create(name='A Şantiyesi')
+        self.b = Santiye.objects.create(name='B Şantiyesi')
+        self.admin = User.objects.create_superuser('admin_ga', 'a@a.com', 'Sifre12345!')
+
+        self.usta_a = self._kisi('usta_a', 'Taşeron Usta', self.a)
+        self.usta_b = self._kisi('usta_b', 'Taşeron Usta', self.b)
+        self.personel_a = self._kisi('personel_a', 'Personel', self.a)
+        self.sef_a = self._kisi('sef_a', 'Şantiye Şefi', self.a)
+        self.toki_a = self._kisi('toki_a', 'TOKİ Yetkilisi', self.a)
+
+    def _kisi(self, username, rol_adi, santiye):
+        u = User.objects.create_user(username, password='Sifre12345!', first_name=username)
+        prof = u.userprofile
+        prof.role = SantiyeRolu.objects.get(name=rol_adi)
+        prof.santiye = santiye
+        prof.save()
+        prof.santiyeler.add(santiye)
+        return u
+
+    # --- Havuz ---
+
+    def test_havuz_yalnizca_ustalari_icerir(self):
+        """Görev sahada işi yapan ustaya verilir; personel/şef/denetçi havuzda olmaz."""
+        form = GorevAtaForm(request_user=self.admin)
+        havuz = list(form.fields['assigned_to'].queryset)
+        self.assertIn(self.usta_a, havuz)
+        self.assertIn(self.usta_b, havuz)
+        self.assertNotIn(self.personel_a, havuz, "personel görev havuzunda olmamalı")
+        self.assertNotIn(self.sef_a, havuz, "şef saha işi yapmaz, havuzda olmamalı")
+        self.assertNotIn(self.toki_a, havuz, "denetçi (TOKİ) havuzda olmamalı")
+
+    def test_personel_kurum_atama_havuzunda_yer_almaz(self):
+        form = TalepAtamaForm(santiye=self.a)
+        havuz = list(form.fields['usta'].queryset)
+        self.assertIn(self.usta_a, havuz)
+        self.assertNotIn(self.personel_a, havuz, "personel kurum atama havuzunda olmamalı")
+        self.assertNotIn(self.usta_b, havuz, "başka şantiyenin ustası bu havuzda olmamalı")
+
+    def test_personel_kusur_ve_cimer_atama_havuzlarinda_yer_almaz(self):
+        """Şef'in doğrudan kusur/CİMER açarken atadığı usta havuzunda da personel yok."""
+        santiye_qs = Santiye.objects.filter(id=self.a.id)
+        kusur_form = KusurEkleForm(santiye_qs=santiye_qs)
+        cimer_form = CimerSikayetEkleForm(santiye_qs=santiye_qs)
+        self.assertIn(self.usta_a, kusur_form.fields['assigned_to'].queryset)
+        self.assertNotIn(self.personel_a, kusur_form.fields['assigned_to'].queryset)
+        self.assertIn(self.usta_a, cimer_form.fields['atanan_usta'].queryset)
+        self.assertNotIn(self.personel_a, cimer_form.fields['atanan_usta'].queryset)
+
+    # --- Şantiye uyumu ---
+
+    def _form_veri(self, kisi, santiye):
+        return {
+            'title': 'GOREV', 'description': 'x', 'ada': '1', 'blok': '1A',
+            'daire_mahal': '5', 'assigned_to': kisi.id, 'santiye': santiye.id,
+        }
+
+    def test_capraz_santiye_atama_reddedilir(self):
+        form = GorevAtaForm(data=self._form_veri(self.usta_a, self.b), request_user=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn('santiye', form.errors)
+        self.assertIn('bu şantiyede değil', ' '.join(form.errors['santiye']).lower())
+
+    def test_ayni_santiye_atama_gecerli(self):
+        form = GorevAtaForm(data=self._form_veri(self.usta_a, self.a), request_user=self.admin)
+        self.assertTrue(form.is_valid(), form.errors.as_text())
+
+    def test_secenege_santiye_id_gomulur(self):
+        """JS'in daraltma yapabilmesi için her seçeneğe data-santiyeler eklenir."""
+        form = GorevAtaForm(request_user=self.admin)
+        html = str(form['assigned_to'])
+        self.assertIn('data-santiyeler', html)
+        self.assertIn(str(self.a.id), html)

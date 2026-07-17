@@ -58,6 +58,24 @@ DAIRE_MAHAL_CHOICES = [
 ] + [(str(i), f"Daire {i}") for i in range(1, 19)]
 
 
+class AtanacakKisiSelect(forms.Select):
+    """Görev atama listesinde her kişi seçeneğine çalıştığı şantiye id'lerini
+    `data-santiyeler` olarak ekler; şablon JS'i seçilen şantiyeye göre kişi
+    listesini daraltır (sadece o şantiyede çalışanlar görünür)."""
+    santiye_haritasi = {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        try:
+            uid = int(str(value))
+        except (TypeError, ValueError):
+            uid = None
+        if uid is not None:
+            ids = self.santiye_haritasi.get(uid, [])
+            option['attrs']['data-santiyeler'] = ','.join(str(i) for i in ids)
+        return option
+
+
 class MultipleFileInput(forms.FileInput):
     allow_multiple_selected = True
 
@@ -111,7 +129,12 @@ class KusurEkleForm(forms.ModelForm):
 
     def __init__(self, *args, santiye_qs=None, **kwargs):
         super().__init__(*args, **kwargs)
-        usta_qs = User.objects.filter(is_active=True, userprofile__role__can_upload_completed_image=True)
+        # Yalnızca işi yapıp görebilen ustalar; personel (can_view_defects=False) atanamaz.
+        usta_qs = User.objects.filter(
+            is_active=True,
+            userprofile__role__can_upload_completed_image=True,
+            userprofile__role__can_view_defects=True,
+        )
         if santiye_qs is not None:
             self.fields['santiye'].queryset = santiye_qs
             ids = list(santiye_qs.values_list('id', flat=True))
@@ -185,14 +208,18 @@ class GorevAtaForm(forms.ModelForm):
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Görev başlığı (Örn: Su kaçağı kontrolü)'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Ne yapılması gerektiğini yazınız (Örn: Daire sakini su kaçağı bildirdi, gidip kontrol et)'}),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'assigned_to': AtanacakKisiSelect(attrs={'class': 'form-select'}),
         }
 
     def __init__(self, *args, request_user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Atanabilir kişiler: yönetici olmayan, en az bir şantiyeye bağlı aktif kullanıcılar
+        # Atanabilir kişiler: sahada işi YAPAN ustalar (tamamlanma fotoğrafı yükleyebilen)
+        # ve atanan işi görebilenler. Bu; şef/kısım şefi (denetler), denetçi (TOKİ/UBM) ve
+        # personeli (yalnızca puantaj, can_view_defects=False) doğal olarak dışlar.
         kisiler = (User.objects
-                   .filter(is_active=True, is_superuser=False, is_staff=False)
+                   .filter(is_active=True, is_superuser=False, is_staff=False,
+                           userprofile__role__can_upload_completed_image=True,
+                           userprofile__role__can_view_defects=True)
                    .filter(Q(userprofile__santiye__isnull=False) | Q(userprofile__santiyeler__isnull=False))
                    .select_related('userprofile', 'userprofile__role', 'userprofile__santiye')
                    .distinct()
@@ -208,8 +235,13 @@ class GorevAtaForm(forms.ModelForm):
             santiyeler = santiyeler.filter(id__in=ids or [0])
         self.fields['santiye'].queryset = santiyeler
         self.fields['assigned_to'].queryset = kisiler
-        self.fields['assigned_to'].label = "Atanacak Kişi (Usta / Personel)"
+        self.fields['assigned_to'].label = "Atanacak Kişi (Usta)"
         self.fields['assigned_to'].label_from_instance = self._kisi_etiketi
+        # Seçilen şantiyeye göre daraltma için her kişinin şantiye id'leri (JS okur)
+        self.fields['assigned_to'].widget.santiye_haritasi = {
+            u.id: sorted(u.userprofile.santiye_ids) if getattr(u, 'userprofile', None) else []
+            for u in kisiler
+        }
 
     @staticmethod
     def _kisi_etiketi(user):
@@ -225,7 +257,8 @@ class GorevAtaForm(forms.ModelForm):
         if kisi and santiye:
             prof = getattr(kisi, 'userprofile', None)
             if prof and santiye.id not in prof.santiye_ids:
-                self.add_error('santiye', "Bu kişi seçilen şantiyede çalışmıyor. Önce Şantiye Yönetimi'nden bu şantiyeye atayın.")
+                self.add_error('santiye', "Usta bu şantiyede değil — seçilen şantiyede çalışmıyor. "
+                                           "Önce Şantiye Yönetimi'nden bu şantiyeye atayın.")
         return cleaned
 
     def _hedef_santiye(self, kisi):
@@ -521,7 +554,12 @@ class CimerSikayetEkleForm(forms.ModelForm):
 
     def __init__(self, *args, santiye_qs=None, **kwargs):
         super().__init__(*args, **kwargs)
-        usta_qs = User.objects.filter(is_active=True, userprofile__role__can_upload_completed_image=True)
+        # Yalnızca işi yapıp görebilen ustalar; personel (can_view_defects=False) atanamaz.
+        usta_qs = User.objects.filter(
+            is_active=True,
+            userprofile__role__can_upload_completed_image=True,
+            userprofile__role__can_view_defects=True,
+        )
         if santiye_qs is not None:
             self.fields['santiye'].queryset = santiye_qs
             ids = list(santiye_qs.values_list('id', flat=True))
@@ -561,7 +599,12 @@ class TalepAtamaForm(forms.Form):
 
     def __init__(self, *args, santiye=None, **kwargs):
         super().__init__(*args, **kwargs)
-        qs = User.objects.filter(is_active=True, userprofile__role__can_upload_completed_image=True)
+        # Yalnızca işi yapıp görebilen ustalar; personel (can_view_defects=False) atanamaz.
+        qs = User.objects.filter(
+            is_active=True,
+            userprofile__role__can_upload_completed_image=True,
+            userprofile__role__can_view_defects=True,
+        )
         qs = santiyelere_gore_filtrele(qs, [santiye.id] if santiye else [])
         self.fields['usta'].queryset = qs
 

@@ -15,8 +15,9 @@
     <div class="glass-card form-card">
         <p class="gorev-intro">
             <i class="fa-solid fa-circle-info"></i>
-            Bir daire sakininden gelen sorunu doğrudan bir usta/personele iletin. Kişi seçildiğinde
-            görev otomatik olarak onun şantiyesine bağlanır ve kişiye <strong>anında bildirim</strong> gider.
+            Bir daire sakininden gelen sorunu doğrudan bir ustaya iletin. Şantiye seçtiğinizde
+            liste yalnızca <strong>o şantiyede çalışan ustalara</strong> daralır; kişi seçilince görev
+            onun şantiyesine bağlanır ve kişiye <strong>anında bildirim</strong> gider.
         </p>
 
         <form method="post" enctype="multipart/form-data" class="defect-form">
@@ -41,7 +42,7 @@
             <!-- Atanacak Kişi -->
             <div class="form-group">
                 <label for="{{ form.assigned_to.id_for_label }}">
-                    <i class="fa-solid fa-user-gear"></i> Atanacak Kişi (Usta / Personel) <span class="required">*</span>
+                    <i class="fa-solid fa-user-gear"></i> Atanacak Kişi (Usta) <span class="required">*</span>
                 </label>
                 {{ form.assigned_to }}
                 <small class="form-help">Görevi yapacak kişiyi seçin. Yanında rolü ve çalıştığı şantiye(ler) yazar.</small>
@@ -130,5 +131,37 @@
     .form-errors-box { background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.2); padding: 1rem; border-radius: var(--radius); color: #fb7185; }
     .form-errors-box h4 { font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
     .form-errors-box ul { list-style-type: disc; padding-left: 1.5rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
+    .kisi-uyari { display: none; margin-top: 0.35rem; color: var(--status-open); font-size: 0.8rem; }
+    .kisi-uyari.goster { display: block; }
 </style>
+
+<script>
+// Şantiye seçildiğinde "Atanacak Kişi" listesini yalnızca o şantiyede çalışan ustalara daraltır.
+// Sunucu tarafı doğrulama (usta bu şantiyede değil) yine de son güvencedir.
+(function () {
+    var santiyeSel = document.getElementById('id_santiye');
+    var kisiSel = document.getElementById('id_assigned_to');
+    if (!kisiSel) return;
+
+    function daralt() {
+        var sid = santiyeSel ? santiyeSel.value : '';
+        var gorunen = 0;
+        Array.prototype.forEach.call(kisiSel.options, function (opt) {
+            if (!opt.value) { opt.hidden = false; return; }  // boş seçenek
+            var ham = opt.getAttribute('data-santiyeler') || '';
+            var ids = ham ? ham.split(',') : [];
+            var uygun = !sid || ids.indexOf(sid) !== -1;
+            opt.hidden = !uygun;
+            opt.disabled = !uygun;
+            if (uygun) gorunen++;
+        });
+        // Seçili kişi artık gizlendiyse seçimi temizle
+        var secili = kisiSel.selectedOptions[0];
+        if (secili && secili.value && secili.hidden) kisiSel.value = '';
+    }
+
+    if (santiyeSel) santiyeSel.addEventListener('change', daralt);
+    daralt();
+})();
+</script>
 {% endblock %}
