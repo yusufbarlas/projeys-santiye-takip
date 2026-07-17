@@ -45,13 +45,33 @@ def user_santiye(user):
 
 def tum_santiyeleri_gorur(user):
     """Şantiye kapsamı olmadan her şantiyeyi görebilen kullanıcı mı?
-    Yönetici + denetçi kurum rolleri (TOKİ/UBM: can_view_all_santiyeler).
-    Not: bu YALNIZCA görme kapsamıdır — yönetim ekranları is_admin() ile korunur,
-    denetçiler oralara giremez."""
+    Kural olarak yalnızca Yönetici. TOKİ/UBM artık YALNIZCA atandıkları şantiyeyi görür
+    (can_view_all_santiyeler kapatıldı); denetçi olmaları can_view_all_defects/denetci_kurum
+    bayraklarındandır, şantiye kapsamı değil. İleride bir denetim rolüne yeniden 'tümünü gör'
+    verilmek istenirse can_view_all_santiyeler=True yeterlidir."""
     if is_admin(user):
         return True
     prof = getattr(user, 'userprofile', None)
     return bool(prof and prof.can_view_all_santiyeler)
+
+
+def denetci_kurum_mu(user):
+    """Denetçi kurum yetkilisi mi (TOKİ/UBM)? Kurum bildir/takip ekranlarına erişimi belirler.
+    Yönetici de bu ekranlara erişebilir (geriye dönük uyumluluk)."""
+    if is_admin(user):
+        return True
+    prof = getattr(user, 'userprofile', None)
+    return bool(prof and prof.denetci_kurum)
+
+
+def kusur_ekranlari_gorur(user):
+    """Kusur/CİMER iş akışı ekranlarını görebilir mi?
+    Personel (yalnızca puantaj) göremez — bu kişiler için tüm kusur/CİMER listeleri boş döner
+    ve ilgili ekranlar puantaja yönlendirilir."""
+    if is_admin(user):
+        return True
+    prof = getattr(user, 'userprofile', None)
+    return bool(prof and prof.can_view_defects)
 
 
 def visible_santiye_ids(user):
@@ -107,6 +127,10 @@ def gorunur_kusurlar(user, qs=None):
     qs = Kusur.objects.all() if qs is None else qs
     profile = getattr(user, 'userprofile', None)
 
+    # Personel (yalnızca puantaj) hiçbir kusuru görmez.
+    if not kusur_ekranlari_gorur(user):
+        return qs.none()
+
     if not is_admin(user):
         if _kisim_sefi_mi(profile):
             qs = qs.filter(assigned_to__userprofile__parent_manager=user)
@@ -121,6 +145,10 @@ def gorunur_cimerler(user, qs=None):
     """Kullanıcının görmeye yetkili olduğu CİMER şikayetleri (rol + şantiye kapsamı)."""
     qs = CimerSikayet.objects.all() if qs is None else qs
     profile = getattr(user, 'userprofile', None)
+
+    # Personel (yalnızca puantaj) hiçbir CİMER şikayetini görmez.
+    if not kusur_ekranlari_gorur(user):
+        return qs.none()
 
     if not is_admin(user):
         sef = profile and profile.role and profile.role.name == 'Şantiye Şefi'
@@ -201,8 +229,19 @@ class RoleRequiredMixin(UserPassesTestMixin):
         return redirect('dashboard')
 
 
+# Kusur/CİMER ekranlarını personelden (yalnızca puantaj) gizler; puantaja yönlendirir.
+class KusurEkraniMixin(UserPassesTestMixin):
+    def test_func(self):
+        return self.request.user.is_authenticated and kusur_ekranlari_gorur(self.request.user)
+
+    def handle_no_permission(self):
+        if self.request.user.is_authenticated:
+            return redirect('puantaj')
+        return redirect('login')
+
+
 # Dashboard Görünümü
-class DashboardView(LoginRequiredMixin, ListView):
+class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
     model = Kusur
     template_name = 'dashboard.html'
     context_object_name = 'kusurlar'
@@ -514,7 +553,7 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
 
 
 # Kusur Detay Görünümü
-class KusurDetailView(LoginRequiredMixin, DetailView):
+class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
     model = Kusur
     template_name = 'kusur_detay.html'
     context_object_name = 'kusur'
@@ -1151,7 +1190,7 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
 
 
 # CİMER Şikayet Listesi Görünümü
-class CimerSikayetListView(LoginRequiredMixin, ListView):
+class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin, ListView):
     model = CimerSikayet
     template_name = 'cimer_listesi.html'
     context_object_name = 'sikayetler'
@@ -1203,7 +1242,7 @@ class CimerSikayetEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
 
 
 # CİMER Şikayet Detay Görünümü
-class CimerSikayetDetailView(LoginRequiredMixin, DetailView):
+class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
     model = CimerSikayet
     template_name = 'cimer_detay.html'
     context_object_name = 'sikayet'
@@ -1870,6 +1909,8 @@ def _puantaj_scope(request):
 
 @login_required
 def kusur_export_csv(request):
+    if not kusur_ekranlari_gorur(request.user):
+        return redirect('puantaj')
     # Rol kapsamı şart: usta, panelde göremediği işleri dosya olarak da indirememeli
     qs = gorunur_kusurlar(
         request.user, Kusur.objects.select_related('santiye', 'assigned_to')
@@ -1901,7 +1942,7 @@ def puantaj_export_csv(request):
                          rows)
 
 
-class KusurRaporView(LoginRequiredMixin, ListView):
+class KusurRaporView(LoginRequiredMixin, KusurEkraniMixin, ListView):
     """Yazdırılabilir (PDF olarak kaydedilebilir) kusur raporu."""
     template_name = 'rapor_kusur.html'
     context_object_name = 'kusurlar'
@@ -2013,7 +2054,7 @@ def _arsiv_kalemleri(kusur_qs, cimer_qs):
     return kalemler
 
 
-class IsArsiviView(LoginRequiredMixin, TemplateView):
+class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
     """Tamamlanmış işlerin arşivi: kapatılmış kusurlar + çözülmüş CİMER şikayetleri."""
     template_name = 'is_arsivi.html'
 
@@ -2047,6 +2088,8 @@ class IsArsiviYazdirView(IsArsiviView):
 
 @login_required
 def is_arsivi_excel(request):
+    if not kusur_ekranlari_gorur(request.user):
+        return redirect('puantaj')
     kusur_qs, cimer_qs, f, _ = _arsiv_filtreleri(request)
     kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
     satirlar = [[
@@ -2063,6 +2106,8 @@ def is_arsivi_excel(request):
 
 @login_required
 def is_arsivi_pdf(request):
+    if not kusur_ekranlari_gorur(request.user):
+        return redirect('puantaj')
     kusur_qs, cimer_qs, f, _ = _arsiv_filtreleri(request)
     kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
     kusur_sayisi = sum(1 for k in kalemler if k['tur'] == 'Kusur')
@@ -2615,7 +2660,7 @@ class DenetciRequiredMixin(UserPassesTestMixin):
     """Yalnızca denetçi kurum rolleri (TOKİ/UBM) ve yöneticiler."""
 
     def test_func(self):
-        return self.request.user.is_authenticated and tum_santiyeleri_gorur(self.request.user)
+        return self.request.user.is_authenticated and denetci_kurum_mu(self.request.user)
 
     def handle_no_permission(self):
         messages.error(self.request, "Bu sayfa yalnızca kurum yetkilileri içindir.")

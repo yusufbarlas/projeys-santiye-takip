@@ -84,11 +84,13 @@
              Not: menü daraltıldığında yalnızca ikon kalır; metin .menu-text ile gizlenir,
              data-title ise ikonun yanında çıkan isim baloncuğunu besler. -->
         <ul class="sidebar-menu">
+            {% if kusur_ekrani_gorur %}
             <li class="menu-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
                 <a href="{% url 'dashboard' %}" data-title="Kontrol Paneli">
                     <i class="fa-solid fa-gauge-high"></i> <span class="menu-text">Kontrol Paneli</span>
                 </a>
             </li>
+            {% endif %}
 
             <li class="menu-item {% if request.resolver_match.url_name == 'bildirim_listesi' %}active{% endif %}">
                 <a href="{% url 'bildirim_listesi' %}" data-title="Bildirimler">
@@ -152,18 +154,20 @@
             </li>
             {% endif %}
 
+            {% if kusur_ekrani_gorur %}
             <li class="menu-item cimer-item {% if 'cimer' in request.path %}active{% endif %}">
                 <a href="{% url 'cimer_listesi' %}" data-title="CİMER Şikayetleri">
                     <i class="fa-solid fa-circle-exclamation"></i> <span class="menu-text">CİMER Şikayetleri</span>
                 </a>
             </li>
 
-            <!-- İş Arşivi: herkes görür (usta kendi tamamladığı işleri, şef şantiyesini, admin tümünü) -->
+            <!-- İş Arşivi: kusur ekranı görenler (usta kendi işini, şef şantiyesini, admin tümünü). Personel görmez. -->
             <li class="menu-item {% if 'arsiv' in request.path %}active{% endif %}">
                 <a href="{% url 'is_arsivi' %}" data-title="İş Arşivi">
                     <i class="fa-solid fa-box-archive"></i> <span class="menu-text">İş Arşivi</span>
                 </a>
             </li>
+            {% endif %}
 
             {% if user.userprofile.can_upload_completed_image %}
             <li class="menu-item {% if request.resolver_match.url_name == 'puantaj' %}active{% endif %}">

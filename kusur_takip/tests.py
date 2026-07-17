@@ -958,6 +958,16 @@ class RolYetkileriTest(TestCase):
             self.assertFalse(rol.can_close_defect)
             self.assertFalse(rol.can_manage_team)
 
+        # Görünürlük ayrımı: usta kusuru görür, personel görmez (yalnızca puantaj)
+        self.assertTrue(usta.can_view_defects)
+        self.assertFalse(personel.can_view_defects)
+
+        # Denetçi kurumlar (TOKİ/UBM): artık YALNIZCA atandığı şantiyeyi görür
+        for ad in ('TOKİ Yetkilisi', 'UBM Yetkilisi'):
+            rol = SantiyeRolu.objects.get(name=ad)
+            self.assertTrue(rol.denetci_kurum)
+            self.assertFalse(rol.can_view_all_santiyeler)
+
     def test_personel_rolu_puantaj_girebilir(self):
         from django.core.management import call_command
         call_command('kurulum', verbosity=0, stdout=io.StringIO())
@@ -971,6 +981,23 @@ class RolYetkileriTest(TestCase):
         r = c.get(reverse('puantaj'))
 
         self.assertEqual(r.status_code, 200)
+
+    def test_personel_kusur_ekranlarini_goremez_puantaja_yonlenir(self):
+        """Personel yalnızca puantaj görür: kusur/CİMER/arşiv/panel ekranları puantaja yönlendirir."""
+        from django.core.management import call_command
+        call_command('kurulum', verbosity=0, stdout=io.StringIO())
+
+        kisi = User.objects.create_user('personel_y', password='Sifre12345!')
+        kisi.userprofile.role = SantiyeRolu.objects.get(name='Personel')
+        kisi.userprofile.save()
+
+        c = Client()
+        c.login(username='personel_y', password='Sifre12345!')
+
+        for ad in ('dashboard', 'cimer_listesi', 'is_arsivi', 'kusur_rapor'):
+            r = c.get(reverse(ad))
+            self.assertEqual(r.status_code, 302, f"{ad} personele açılmamalı")
+            self.assertIn(reverse('puantaj'), r.url, f"{ad} puantaja yönlenmeli")
 
 
 class KurumBildirimTest(TestCase):
@@ -1003,14 +1030,15 @@ class KurumBildirimTest(TestCase):
         prof.save()
         prof.santiyeler.add(self.a)
 
-        # TOKİ yetkilisi: HİÇBİR şantiyeye atanmadı — yine de hepsini görmeli
+        # TOKİ yetkilisi: YALNIZCA atandığı şantiyeyi (A) görür; denetçi kurum bayrağı açık.
         self.toki_rol = SantiyeRolu.objects.create(
             name='TOKİ Yetkilisi', can_view_all_defects=True, can_create_defect=True,
-            can_close_defect=True, can_reject_defect=True, can_view_all_santiyeler=True,
+            can_close_defect=True, can_reject_defect=True, denetci_kurum=True,
         )
         self.toki = User.objects.create_user('toki_kb', password='Sifre12345!', first_name='Toki')
         self.toki.userprofile.role = self.toki_rol
         self.toki.userprofile.save()
+        self.toki.userprofile.santiyeler.add(self.a)
 
         # İki ayrı şantiyede birer iş
         self.is_a = Kusur.objects.create(
@@ -1024,13 +1052,27 @@ class KurumBildirimTest(TestCase):
 
     # --- Kapsam ---
 
-    def test_toki_santiyeye_atanmadan_tum_santiyeleri_gorur(self):
-        """Eski davranış: şantiyesi olmayan yetkili HİÇBİR iş göremiyordu (boş panel)."""
+    def test_toki_yalnizca_atandigi_santiyeyi_gorur(self):
+        """Yeni kural: denetçi (TOKİ/UBM) YALNIZCA atandığı şantiyeyi görür.
+        toki A'ya atandı -> A ISI görünür, B ISI görünmez."""
         self.client.login(username='toki_kb', password='Sifre12345!')
         r = self.client.get(reverse('dashboard'))
 
         self.assertContains(r, 'A ISI')
-        self.assertContains(r, 'B ISI')
+        self.assertNotContains(r, 'B ISI')
+
+    def test_toki_atanmadigi_santiyede_is_goremez_ve_bildiremez(self):
+        """toki B'ye atanmadı: B'yi panelde görmez ve B'ye sorun bildiremez (form B'yi sunmaz)."""
+        self.client.login(username='toki_kb', password='Sifre12345!')
+        # Panelde B şantiyesi sekmesi zorlanamaz
+        r = self.client.get(f"{reverse('dashboard')}?santiye={self.b.id}")
+        self.assertNotContains(r, 'B ISI')
+        # B şantiyesine bildirim reddedilmeli (form santiye seçeneğinde B yok)
+        self.client.post(reverse('kurum_kusur_bildir'), {
+            'title': 'B YE BILDIRIM', 'description': 'x',
+            'santiye': self.b.id, 'ada': '1', 'blok': 'A', 'daire_mahal': '1',
+        })
+        self.assertFalse(Kusur.objects.filter(title='B YE BILDIRIM').exists())
 
     def test_toki_yonetim_ekranlarina_giremez(self):
         """Denetçi yalnızca görür ve bildirir — yönetim ekranları kapalı."""

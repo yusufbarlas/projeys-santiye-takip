@@ -63,6 +63,13 @@ class SantiyeRolu(models.Model):
     can_manage_team = models.BooleanField(default=False, verbose_name="Ekip ve Rol Yönetimi Yapabilir")
     # Denetçi rolleri (TOKİ / UBM): şantiyeye atanmadan tüm şantiyeleri görürler.
     can_view_all_santiyeler = models.BooleanField(default=False, verbose_name="Tüm Şantiyeleri Görebilir (Denetçi)")
+    # Personel gibi yalnızca puantaj girenlerde False olur: kusur/CİMER ekranlarını göremez,
+    # tüm kusur listeleri boş döner ve ilgili ekranlar puantaja yönlendirir.
+    can_view_defects = models.BooleanField(default=True, verbose_name="Kusur/CİMER Ekranlarını Görebilir")
+    # Denetçi kurum yetkilisi (TOKİ/UBM): sorun bildirir, onay bekleyeni kapatır. Bu bayrak
+    # "kurum ekranlarına erişim" içindir; şantiye kapsamı normaldir (yalnızca atandığı şantiyeyi
+    # görür) — can_view_all_santiyeler ile karıştırma.
+    denetci_kurum = models.BooleanField(default=False, verbose_name="Denetçi Kurum Yetkilisi (TOKİ/UBM)")
 
     def __str__(self):
         return self.name
@@ -144,6 +151,14 @@ class UserProfile(models.Model):
     @property
     def can_view_all_santiyeler(self):
         return self.has_perm('can_view_all_santiyeler')
+
+    @property
+    def can_view_defects(self):
+        return self.has_perm('can_view_defects')
+
+    @property
+    def denetci_kurum(self):
+        return self.has_perm('denetci_kurum')
 
 
 class Kusur(models.Model):

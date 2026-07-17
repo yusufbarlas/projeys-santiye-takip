@@ -15,48 +15,48 @@ ROLLER = {
         can_view_all_defects=True, can_create_defect=True, can_upload_initial_image=True,
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=True,
-        can_view_all_santiyeler=False,
+        can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
     ),
     'Kısım Şefi': dict(
         description='Kendisine bağlı ustaları denetler; sadece kendi ustalarını yönetir.',
         can_view_all_defects=False, can_create_defect=True, can_upload_initial_image=True,
         can_upload_completed_image=False, can_approve_defect_to_waiting=True,
         can_close_defect=False, can_reject_defect=True, can_manage_team=False,
-        can_view_all_santiyeler=False,
+        can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
     ),
     'Taşeron Usta': dict(
         description='Atanan imalat eksikliklerini düzeltir ve tamamlanma resmi yükler.',
         can_view_all_defects=False, can_create_defect=False, can_upload_initial_image=False,
         can_upload_completed_image=True, can_approve_defect_to_waiting=False,
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
-        can_view_all_santiyeler=False,
+        can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
     ),
     'Personel': dict(
-        description='Usta dışındaki saha personeli; kendisine atanan işi yapar, '
-                    'tamamlanma fotoğrafı yükler ve puantaj girer. Kontrol/onay yetkisi yoktur.',
+        description='Saha personeli; YALNIZCA puantaj girer. Kusur/CİMER ekranlarını görmez '
+                    '(can_view_defects=False). Kontrol/onay yetkisi yoktur.',
         can_view_all_defects=False, can_create_defect=False, can_upload_initial_image=False,
         can_upload_completed_image=True, can_approve_defect_to_waiting=False,
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
-        can_view_all_santiyeler=False,
+        can_view_all_santiyeler=False, can_view_defects=False, denetci_kurum=False,
     ),
-    # Denetçi kurumlar: şantiyeye atanmadan hepsini görürler, sorun bildirirler
+    # Denetçi kurumlar: YALNIZCA atandıkları şantiyeleri görürler; sorun bildirirler
     # (bildirdikleri iş "Atama Bekliyor" düşer, ustayı admin/şef atar) ve
     # onay bekleyen kusurlarda nihai kapatma/red verirler.
     'TOKİ Yetkilisi': dict(
-        description='Denetçi kurum yetkilisi: tüm şantiyeleri görür, sorun bildirir, '
+        description='Denetçi kurum yetkilisi: atandığı şantiyeleri görür, sorun bildirir, '
                     'onay bekleyen kusurlarda nihai kapatma/red verir.',
         can_view_all_defects=True, can_create_defect=True, can_upload_initial_image=True,
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
-        can_view_all_santiyeler=True,
+        can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
     ),
     'UBM Yetkilisi': dict(
-        description='Denetçi kurum yetkilisi: tüm şantiyeleri görür, sorun bildirir, '
+        description='Denetçi kurum yetkilisi: atandığı şantiyeleri görür, sorun bildirir, '
                     'onay bekleyen kusurlarda nihai kapatma/red verir.',
         can_view_all_defects=True, can_create_defect=True, can_upload_initial_image=True,
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
-        can_view_all_santiyeler=True,
+        can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
     ),
 }
 

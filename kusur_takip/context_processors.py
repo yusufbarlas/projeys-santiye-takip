@@ -16,8 +16,11 @@ def bildirimler(request):
     profile = getattr(user, 'userprofile', None)
     yonetici = user.is_superuser or user.is_staff
 
-    # Denetçi kurum yetkilisi (TOKİ/UBM): menüde "Sorun Bildir" / "Bildirdiklerim" görünür
-    ctx['denetci_mi'] = bool(profile and profile.can_view_all_santiyeler) and not yonetici
+    # Denetçi kurum yetkilisi (TOKİ/UBM): menüde "Sorun Bildir" / "Bildirdiklerim" görünür.
+    # Not: denetci_kurum artık şantiye kapsamından bağımsız (TOKİ/UBM yalnızca atandığı şantiyeyi görür).
+    ctx['denetci_mi'] = bool(profile and profile.denetci_kurum) and not yonetici
+    # Personel yalnızca puantaj görür: kusur/CİMER/arşiv menü öğeleri gizlenir.
+    ctx['kusur_ekrani_gorur'] = yonetici or bool(profile and profile.can_view_defects)
 
     # Yöneticiye: onay bekleyen (süresi dolmuş) atama sayısı — menüde rozet olarak görünür
     if yonetici:
