@@ -5,6 +5,7 @@ WinAnsi ile sınırlıdır ve 'ş / ğ / ı / İ' harflerini basamaz. reportlab 
 birlikte gelen Vera.ttf bu harfleri içerir ve her platformda (Windows + Linux
 sunucu) bulunur — dışarıdan font kurmaya gerek kalmaz.
 """
+import math
 import os
 from urllib.parse import quote
 
@@ -59,17 +60,53 @@ GENIS_SUTUN_GENISLIGI = 45
 EN_DAR = 10
 EN_GENIS = 32   # normal sütunlar için üst sınır
 
+# Kaydırılan hücrelerin satır yüksekliği (yarım görünmesini önler)
+_SATIR_PUANI = 15          # bir metin satırının yaklaşık punto yüksekliği
+_EN_FAZLA_METIN_SATIRI = 12  # aşırı uzun metinlerde yükseklik üst sınırı
 
-def _sutun_genisligi(baslik, degerler):
-    """Sütun genişliği: başlığa göre tip belirlenir, içeriğe göre ölçülür."""
-    if baslik.strip().lower() in GENIS_SUTUNLAR:
-        return GENIS_SUTUN_GENISLIGI
 
-    en_uzun = len(str(baslik))
-    for d in degerler:
-        if d is not None:
-            en_uzun = max(en_uzun, len(str(d)))
-    return max(EN_DAR, min(en_uzun + 3, EN_GENIS))
+def _en_uzun_parca(deger):
+    """Bir hücre değerinin (satır sonlarına göre) en uzun tek satırının uzunluğu."""
+    if deger is None:
+        return 0
+    return max((len(p) for p in str(deger).split('\n')), default=0)
+
+
+def _sutun_plani(basliklar, satirlar):
+    """Her sütun için (kaydır?, genişlik) belirler.
+    - Bilinen uzun-metin sütunları: sabit geniş + kaydırma.
+    - Beklenmedik uzun içerik taşıyan sütunlar: üst sınıra sabitlenip kaydırılır
+      (yandaki hücrenin üstüne taşmaz, yarım kalmaz).
+    - Diğerleri: içeriğe göre ölçülür, taşmayacak kadar geniş."""
+    kaydir, genislikler = [], []
+    for i, baslik in enumerate(basliklar):
+        en_uzun = len(str(baslik))
+        for s in satirlar:
+            if i < len(s):
+                en_uzun = max(en_uzun, _en_uzun_parca(s[i]))
+
+        genis_metin = baslik.strip().lower() in GENIS_SUTUNLAR
+        wrap = genis_metin or en_uzun > EN_GENIS
+        kaydir.append(wrap)
+        if genis_metin:
+            genislikler.append(GENIS_SUTUN_GENISLIGI)
+        elif wrap:
+            genislikler.append(EN_GENIS)
+        else:
+            genislikler.append(max(EN_DAR, min(en_uzun + 3, EN_GENIS)))
+    return kaydir, genislikler
+
+
+def _satir_yuksekligi(satir, kaydir, genislikler):
+    """Kaydırılan sütunlardaki metne göre satırın kaç metin-satırı gerektirdiği."""
+    en_cok = 1
+    for i, deger in enumerate(satir):
+        if i < len(kaydir) and kaydir[i] and deger not in (None, ''):
+            genislik = max(genislikler[i] - 2, 1)  # kenar payı
+            gereken = sum(max(1, math.ceil(len(parca) / genislik))
+                          for parca in str(deger).split('\n'))
+            en_cok = max(en_cok, gereken)
+    return en_cok
 
 
 def _hucre_degeri(deger):
@@ -94,7 +131,12 @@ def xlsx_response(filename, sayfalar):
 
     for sekme_adi, basliklar, satirlar in sayfalar:
         ws = wb.create_sheet(title=sekme_adi[:31])  # Excel sekme adı sınırı
+        n = len(basliklar)
 
+        # Sütun tipini/genişliğini içeriğe göre planla (taşma/yarım görünme olmasın)
+        kaydir, genislikler = _sutun_plani(basliklar, satirlar)
+
+        # Başlık satırı
         ws.append(list(basliklar))
         for hucre in ws[1]:
             hucre.fill = _BASLIK_DOLGU
@@ -103,28 +145,28 @@ def xlsx_response(filename, sayfalar):
             hucre.border = _KENAR
         ws.row_dimensions[1].height = 28
 
-        # Hangi sütunlar uzun metin taşıyor? (kaydırma yalnızca onlarda)
-        kaydir = [b.strip().lower() in GENIS_SUTUNLAR for b in basliklar]
-
+        # Veri satırları
         for satir in satirlar:
             ws.append([_hucre_degeri(h) for h in satir])
             son = ws.max_row
-            for i in range(1, len(basliklar) + 1):
+            for i in range(1, n + 1):
                 hucre = ws.cell(row=son, column=i)
                 hucre.border = _KENAR
-                hucre.alignment = Alignment(
-                    vertical='top',
-                    wrap_text=kaydir[i - 1] if i - 1 < len(kaydir) else False,
-                )
+                wrap = kaydir[i - 1] if i - 1 < len(kaydir) else False
+                # Sayılar sağa (Excel varsayılanı korunur), metin sola; kaydırılanlar üstten
+                hucre.alignment = Alignment(vertical='top', wrap_text=wrap)
+            metin_satiri = _satir_yuksekligi(satir, kaydir, genislikler)
+            if metin_satiri > 1:
+                ws.row_dimensions[son].height = min(metin_satiri, _EN_FAZLA_METIN_SATIRI) * _SATIR_PUANI
 
-        for i, baslik in enumerate(basliklar, start=1):
-            degerler = [s[i - 1] for s in satirlar if i <= len(s)]
-            ws.column_dimensions[get_column_letter(i)].width = _sutun_genisligi(baslik, degerler)
+        # Sütun genişlikleri
+        for i, genislik in enumerate(genislikler, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = genislik
 
         ws.freeze_panes = 'A2'   # başlık satırı kaydırırken sabit kalır
         if satirlar:
             # Başlıklara filtre okları — kullanıcı Excel'de kendi süzmesini yapabilsin
-            ws.auto_filter.ref = f"A1:{get_column_letter(len(basliklar))}{len(satirlar) + 1}"
+            ws.auto_filter.ref = f"A1:{get_column_letter(n)}{len(satirlar) + 1}"
 
     resp = HttpResponse(
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

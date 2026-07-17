@@ -734,6 +734,18 @@ class ExcelBicimTest(TestCase):
             self.assertLessEqual(genislik, 46, "sütun aşırı geniş olmamalı")
             self.assertGreaterEqual(genislik, 10, "sütun aşırı dar olmamalı")
 
+    def test_uzun_metin_satiri_yukseltilir(self):
+        """Kaydırılan uzun metin yarım görünmesin diye satır yüksekliği artırılır."""
+        ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
+
+        uzun_satirlar = [h.row for satir in ws.iter_rows(min_row=2) for h in satir
+                         if isinstance(h.value, str) and len(h.value) > 60]
+        self.assertTrue(uzun_satirlar, "test verisi uzun metin içermeli")
+        for satir_no in set(uzun_satirlar):
+            yukseklik = ws.row_dimensions[satir_no].height
+            self.assertIsNotNone(yukseklik, "uzun metinli satırın yüksekliği ayarlanmalı")
+            self.assertGreater(yukseklik, 15, "tek satırdan yüksek olmalı (metin yarım kalmasın)")
+
     def test_baslik_satiri_sabit_ve_filtreli(self):
         ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
 
