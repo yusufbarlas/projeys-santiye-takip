@@ -153,16 +153,12 @@ LOGIN_REDIRECT_URL = 'dashboard'
 
 # --- WEB PUSH BİLDİRİMİ (VAPID) ---
 # Uygulama kapalıyken de bildirim gönderebilmek için Web Push protokolü kullanılır.
-# Bu anahtar çifti SABİTTİR ve yerel ile canlıda AYNI olmalıdır: public anahtar tarayıcı
-# aboneliklerine gömülür; değişirse tüm mevcut abonelikler geçersiz olur. Bu yüzden burada
-# (env'e taşınmak istenirse taşınabilir). Private anahtar yalnızca push gönderirken sunucuda
-# kullanılır; ele geçse en fazla bu uygulamanın abonelerine sahte bildirim atılabilir (SECRET_KEY
-# kadar kritik değildir). İstenirse DJANGO_VAPID_* ortam değişkenleriyle ezilebilir.
-VAPID_PUBLIC_KEY = os.environ.get(
-    'DJANGO_VAPID_PUBLIC_KEY',
-    'BBY27rOidgLTZcMeh3a5RQObxq-tBlB1tasMUhM1HL5ldKQyUSCp-O2D9chgMiNbV66Eu7PdiygUm-4bSU9n_6U')
-VAPID_PRIVATE_KEY = os.environ.get(
-    'DJANGO_VAPID_PRIVATE_KEY',
-    'sCqdDipGQxt8vBbcYHtOm2NHGvPN3hYigqRnOGYl1FQ')
+# GİZLİLİK: VAPID private anahtarı GİT'E KONMAZ (SECRET_KEY gibi). Canlıda üretim
+# settings bloğunda (git dışı) tanımlıdır; burada yalnızca env okunur, varsayılan BOŞ.
+# Anahtar yoksa push sessizce devre dışı kalır (uygulama içi bildirim çalışmaya devam eder).
+# Not: public+private SABİT bir çift olmalı ve her yerde AYNI olmalıdır — public anahtar
+# tarayıcı aboneliklerine gömülür; değişirse mevcut tüm abonelikler geçersizleşir.
+VAPID_PUBLIC_KEY = os.environ.get('DJANGO_VAPID_PUBLIC_KEY', '')
+VAPID_PRIVATE_KEY = os.environ.get('DJANGO_VAPID_PRIVATE_KEY', '')
 # Push servislerinin bize ulaşabilmesi için iletişim adresi (VAPID "sub" iddiası).
 VAPID_CLAIMS_EMAIL = os.environ.get('DJANGO_VAPID_EMAIL', 'mailto:yusufbarlas01@gmail.com')
