@@ -63,6 +63,33 @@
                 <small class="form-help">Bu şantiyeyi görüp yönetecek şefleri seçin — birden fazla seçebilirsiniz (Ctrl/Cmd ile). Bir şef birden fazla şantiyeye atanabilir.</small>
             </div>
 
+            <!-- Konum (geofence): puantaj yalnızca şantiye alanında başlatılabilsin -->
+            <div class="form-group">
+                <label><i class="fa-solid fa-location-crosshairs"></i> Şantiye Konumu (opsiyonel)</label>
+                <small class="form-help" style="margin-bottom: 0.6rem;">
+                    Enlem ve boylam girilirse personel işe <strong>yalnızca şantiye alanında</strong> başlayabilir.
+                    Boş bırakılırsa konum kısıtı uygulanmaz. Şantiyedeyseniz "Konumumu Kullan" ile otomatik doldurabilirsiniz.
+                </small>
+                <div class="konum-izgara">
+                    <div>
+                        <label for="id_enlem" class="mini-label">Enlem</label>
+                        {{ form.enlem }}
+                    </div>
+                    <div>
+                        <label for="id_boylam" class="mini-label">Boylam</label>
+                        {{ form.boylam }}
+                    </div>
+                    <div>
+                        <label for="{{ form.yaricap_m.id_for_label }}" class="mini-label">Yarıçap (m)</label>
+                        {{ form.yaricap_m }}
+                    </div>
+                </div>
+                <button type="button" id="konumumu-kullan" class="btn-secondary" style="margin-top: 0.7rem;">
+                    <i class="fa-solid fa-location-dot"></i> Konumumu Kullan
+                </button>
+                <small class="form-help" id="konum-durum"></small>
+            </div>
+
             <div class="form-group" style="display: flex; align-items: center; gap: 0.6rem;">
                 {{ form.is_active }}
                 <label for="{{ form.is_active.id_for_label }}" style="margin: 0;"><i class="fa-solid fa-toggle-on"></i> Şantiye Aktif</label>
@@ -95,6 +122,37 @@
         if (bos) bos.classList.add('gizli');
     });
 })();
+
+// "Konumumu Kullan": şantiyedeyken enlem/boylamı tarayıcıdan doldurur
+(function () {
+    const btn = document.getElementById('konumumu-kullan');
+    const enlem = document.getElementById('id_enlem');
+    const boylam = document.getElementById('id_boylam');
+    const durum = document.getElementById('konum-durum');
+    if (!btn || !enlem || !boylam) return;
+
+    btn.addEventListener('click', function () {
+        if (!navigator.geolocation) {
+            durum.textContent = 'Cihazınız konum desteklemiyor.';
+            return;
+        }
+        durum.textContent = 'Konum alınıyor...';
+        btn.disabled = true;
+        navigator.geolocation.getCurrentPosition(
+            function (pos) {
+                enlem.value = pos.coords.latitude.toFixed(6);
+                boylam.value = pos.coords.longitude.toFixed(6);
+                durum.textContent = 'Konum alındı. Kaydetmeyi unutmayın.';
+                btn.disabled = false;
+            },
+            function (err) {
+                durum.textContent = 'Konum alınamadı: ' + (err.message || 'izin verilmedi');
+                btn.disabled = false;
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+    });
+})();
 </script>
 
 <style>
@@ -117,5 +175,8 @@
     .form-errors-box { background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.2); padding: 1rem; border-radius: var(--radius); color: #fb7185; }
     .form-errors-box h4 { font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
     .form-errors-box ul { list-style-type: disc; padding-left: 1.5rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
+    .konum-izgara { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; }
+    .mini-label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+    @media (max-width: 560px) { .konum-izgara { grid-template-columns: 1fr; } }
 </style>
 {% endblock %}

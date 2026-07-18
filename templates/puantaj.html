@@ -43,8 +43,17 @@
             <div class="live-idle">
                 <i class="fa-solid fa-clock"></i>
                 <p>Şu anda aktif mesainiz yok.</p>
-                <form method="post" action="{% url 'puantaj_baslat' %}">{% csrf_token %}
-                    <button class="btn-primary btn-lg"><i class="fa-solid fa-play"></i> İşe Başla</button>
+                <form method="post" action="{% url 'puantaj_baslat' %}" id="baslat-form"
+                      data-konum-gerekli="{% if konum_gerekli %}1{% else %}0{% endif %}">{% csrf_token %}
+                    <input type="hidden" name="enlem" id="baslat-enlem">
+                    <input type="hidden" name="boylam" id="baslat-boylam">
+                    <button type="submit" class="btn-primary btn-lg" id="baslat-btn">
+                        <i class="fa-solid fa-play"></i> İşe Başla
+                    </button>
+                    {% if konum_gerekli %}
+                    <p class="konum-not"><i class="fa-solid fa-location-crosshairs"></i>
+                        İşe başlamak için şantiye alanında olmanız ve konum izni vermeniz gerekir.</p>
+                    {% endif %}
                 </form>
             </div>
         {% endif %}
@@ -105,9 +114,54 @@
     .live-idle { display:flex; flex-direction:column; align-items:center; gap:1rem; padding:1.5rem; }
     .live-idle i { font-size:2.5rem; color:var(--text-muted); }
     .live-idle p { color:var(--text-secondary); }
+    .konum-not { font-size:0.8rem !important; color:var(--text-muted) !important; max-width:340px; margin-top:0.4rem; display:flex; gap:0.4rem; align-items:flex-start; text-align:left; }
     .btn-lg { font-size:1.15rem !important; padding:1rem 2.5rem !important; }
     .table-container { padding:1.5rem 0; }
     .responsive-table-wrapper { overflow-x:auto; }
     .empty-icon { font-size:3rem; color:var(--text-muted); margin-bottom:1rem; }
 </style>
+
+<script>
+// İşe başlarken geofence: şantiye konumu tanımlıysa tarayıcıdan konum alınır ve
+// gizli alanlara yazılıp form gönderilir. Alan/izin kontrolünü sunucu yapar.
+(function () {
+    var form = document.getElementById('baslat-form');
+    if (!form || form.dataset.konumGerekli !== '1') return;   // konum gerekmiyorsa normal gönderim
+
+    var btn = document.getElementById('baslat-btn');
+    var enlemEl = document.getElementById('baslat-enlem');
+    var boylamEl = document.getElementById('baslat-boylam');
+    var konumAlindi = false;
+
+    form.addEventListener('submit', function (e) {
+        if (konumAlindi) return;                 // konum hazır → normal gönder
+        e.preventDefault();
+
+        if (!navigator.geolocation) {
+            alert('Cihazınız konum desteklemiyor; işe şantiyede başlamak için konum gerekli.');
+            return;
+        }
+
+        var eskiHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-location-crosshairs fa-spin"></i> Konum alınıyor...';
+
+        navigator.geolocation.getCurrentPosition(
+            function (pos) {
+                enlemEl.value = pos.coords.latitude;
+                boylamEl.value = pos.coords.longitude;
+                konumAlindi = true;
+                form.submit();                   // bu kez sunucuya gider
+            },
+            function (err) {
+                btn.disabled = false;
+                btn.innerHTML = eskiHtml;
+                alert('Konum alınamadı: ' + (err.message || 'izin verilmedi') +
+                      '. İşe başlamak için konum iznini açmanız gerekiyor.');
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+    });
+})();
+</script>
 {% endblock %}

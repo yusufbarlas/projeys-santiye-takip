@@ -1776,8 +1776,19 @@ class PuantajView(LoginRequiredMixin, TemplateView):
         ctx['aktif'] = aktif
         ctx['acik_mola'] = aktif.acik_mola if aktif else None
         ctx['gecmis'] = Puantaj.objects.filter(usta=user).exclude(durum='ACTIVE').order_by('-giris')[:30]
-        ctx['santiye'] = user_santiye(user)
+        santiye = user_santiye(user)
+        ctx['santiye'] = santiye
+        # Şantiyenin konumu tanımlıysa işe başlamadan önce tarayıcıdan konum alınır (geofence)
+        ctx['konum_gerekli'] = bool(santiye and santiye.konum_tanimli)
         return ctx
+
+
+def _konum_oku(request):
+    """POST'tan enlem/boylam okur. Geçerli sayı değilse (None, None) döner."""
+    try:
+        return float(request.POST['enlem']), float(request.POST['boylam'])
+    except (KeyError, TypeError, ValueError):
+        return None, None
 
 
 @login_required
@@ -1787,9 +1798,27 @@ def puantaj_baslat(request):
     user = request.user
     if Puantaj.objects.filter(usta=user, durum='ACTIVE').exists():
         messages.error(request, "Zaten devam eden bir mesainiz var.")
-    else:
-        Puantaj.objects.create(usta=user, santiye=user_santiye(user), giris=timezone.now(), durum='ACTIVE')
-        messages.success(request, "İşe başlama kaydedildi. İyi çalışmalar!")
+        return redirect('puantaj')
+
+    santiye = user_santiye(user)
+    enlem, boylam = _konum_oku(request)
+
+    # Geofence: şantiyenin konumu tanımlıysa yalnızca alan içinde başlanabilir.
+    # Konum tanımlı değilse kısıt yok (eski akış korunur).
+    if santiye and santiye.konum_tanimli:
+        if enlem is None or boylam is None:
+            messages.error(request, "Konumunuz alınamadı; işe başlanamadı. Telefonunuzda konum iznini "
+                                    "açıp tekrar deneyin (işe yalnızca şantiyede başlayabilirsiniz).")
+            return redirect('puantaj')
+        if not santiye.alanda_mi(enlem, boylam):
+            uzaklik = int(santiye.mesafe_metre(enlem, boylam))
+            messages.error(request, f"Şantiye alanının dışındasınız (yaklaşık {uzaklik} m uzakta). "
+                                    f"İşe ancak şantiyede başlayabilirsiniz.")
+            return redirect('puantaj')
+
+    Puantaj.objects.create(usta=user, santiye=santiye, giris=timezone.now(), durum='ACTIVE',
+                           giris_enlem=enlem, giris_boylam=boylam)
+    messages.success(request, "İşe başlama kaydedildi. İyi çalışmalar!")
     return redirect('puantaj')
 
 

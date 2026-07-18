@@ -319,13 +319,34 @@ class SantiyeForm(forms.ModelForm):
 
     class Meta:
         model = Santiye
-        fields = ['name', 'address', 'kapak', 'sefler', 'is_active']
+        fields = ['name', 'address', 'kapak', 'sefler', 'is_active', 'enlem', 'boylam', 'yaricap_m']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: Kayaşehir 522 Konut'}),
             'address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'İl / İlçe / Adres (opsiyonel)'}),
             'kapak': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*', 'id': 'id_kapak'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            # Geofence: boş bırakılırsa konum kısıtı uygulanmaz
+            'enlem': forms.NumberInput(attrs={'class': 'form-control', 'step': 'any',
+                                              'placeholder': 'Örn: 41.086', 'id': 'id_enlem'}),
+            'boylam': forms.NumberInput(attrs={'class': 'form-control', 'step': 'any',
+                                               'placeholder': 'Örn: 28.780', 'id': 'id_boylam'}),
+            'yaricap_m': forms.NumberInput(attrs={'class': 'form-control', 'min': '20', 'step': '10'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Konum tamamen opsiyonel; yarıçap boş bırakılırsa varsayılan (200 m) kullanılır
+        self.fields['yaricap_m'].required = False
+
+    def clean(self):
+        temiz = super().clean()
+        enlem, boylam = temiz.get('enlem'), temiz.get('boylam')
+        # Konum kısmi girilemez: ya ikisi de dolu (geofence açık) ya ikisi de boş (kapalı)
+        if (enlem is None) != (boylam is None):
+            raise forms.ValidationError("Konum için enlem ve boylamın ikisini de girin ya da ikisini de boş bırakın.")
+        if not temiz.get('yaricap_m'):
+            temiz['yaricap_m'] = 200
+        return temiz
 
     def save(self, commit=True):
         santiye = super().save(commit=False)

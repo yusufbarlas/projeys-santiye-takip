@@ -32,10 +32,36 @@ class Santiye(models.Model):
         verbose_name="Şantiye Şefleri",
     )
     is_active = models.BooleanField(default=True, verbose_name="Aktif")
+    # Konum (geofence): puantajı yalnızca şantiye alanında başlatabilmek için. Boşsa geofence
+    # uygulanmaz (kişi her yerden başlayabilir) — admin koordinat girince kural devreye girer.
+    enlem = models.FloatField(null=True, blank=True, verbose_name="Enlem (Konum)")
+    boylam = models.FloatField(null=True, blank=True, verbose_name="Boylam (Konum)")
+    yaricap_m = models.PositiveIntegerField(default=200, verbose_name="İzin Yarıçapı (metre)")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
 
     def __str__(self):
         return self.name
+
+    @property
+    def konum_tanimli(self):
+        """Geofence uygulanabilir mi? (Enlem+boylam girilmişse)"""
+        return self.enlem is not None and self.boylam is not None
+
+    def mesafe_metre(self, enlem, boylam):
+        """Verilen konumun şantiye merkezine uzaklığı (metre). Haversine formülü."""
+        from math import radians, sin, cos, asin, sqrt
+        r = 6371000  # Dünya yarıçapı (m)
+        d_enlem = radians(enlem - self.enlem)
+        d_boylam = radians(boylam - self.boylam)
+        a = (sin(d_enlem / 2) ** 2
+             + cos(radians(self.enlem)) * cos(radians(enlem)) * sin(d_boylam / 2) ** 2)
+        return 2 * r * asin(sqrt(a))
+
+    def alanda_mi(self, enlem, boylam):
+        """Verilen konum şantiye yarıçapı içinde mi?"""
+        if not self.konum_tanimli:
+            return True
+        return self.mesafe_metre(enlem, boylam) <= self.yaricap_m
 
     @property
     def sefler_str(self):
@@ -557,6 +583,9 @@ class Puantaj(models.Model):
     durum = models.CharField(max_length=20, choices=DURUM_CHOICES, default='ACTIVE', verbose_name="Durum")
     onaylayan = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='onayladigi_puantajlar', verbose_name="Onaylayan")
     aciklama = models.CharField(max_length=300, blank=True, null=True, verbose_name="Açıklama / Gerekçe")
+    # İşe başlarken doğrulanan konum (geofence). Boş = konum kaydı olmadan başlanmış eski kayıt.
+    giris_enlem = models.FloatField(null=True, blank=True, verbose_name="Giriş Enlemi")
+    giris_boylam = models.FloatField(null=True, blank=True, verbose_name="Giriş Boylamı")
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property

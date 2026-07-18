@@ -1433,3 +1433,72 @@ class SantiyeSilTest(TestCase):
             self.client.post(reverse('santiye_sil', args=[self.santiye.pk]), {'onay': 'evet'})
 
             self.assertFalse(os.path.exists(yol), "silinen kusurun fotoğrafı diskte kalmamalı")
+
+
+class PuantajGeofenceTest(TestCase):
+    """Adım 6: puantaj yalnızca şantiye alanında başlatılabilir."""
+
+    def setUp(self):
+        self.client = Client()
+        # İstanbul civarı örnek merkez
+        self.santiye = Santiye.objects.create(name='Konumlu Şantiye',
+                                              enlem=41.0000, boylam=29.0000, yaricap_m=200)
+        self.acik = Santiye.objects.create(name='Konumsuz Şantiye')  # koordinat yok
+
+        self.usta = User.objects.create_user('usta_geo', password='Sifre12345!')
+        self.usta.userprofile.role = _usta_rol()
+        self.usta.userprofile.santiye = self.santiye
+        self.usta.userprofile.save()
+        self.usta.userprofile.santiyeler.add(self.santiye)
+        self.client.login(username='usta_geo', password='Sifre12345!')
+
+    def _baslat(self, **veri):
+        return self.client.post(reverse('puantaj_baslat'), veri)
+
+    def test_alan_disinda_baslatilamaz(self):
+        # ~1.5 km kuzey → yarıçap dışı
+        self._baslat(enlem='41.0140', boylam='29.0000')
+        self.assertFalse(Puantaj.objects.filter(usta=self.usta, durum='ACTIVE').exists())
+
+    def test_alan_icinde_baslatilir(self):
+        # ~50 m → yarıçap içi
+        self._baslat(enlem='41.0004', boylam='29.0004')
+        p = Puantaj.objects.filter(usta=self.usta, durum='ACTIVE').first()
+        self.assertIsNotNone(p)
+        self.assertAlmostEqual(p.giris_enlem, 41.0004, places=4)
+
+    def test_konum_yoksa_baslatilamaz(self):
+        # Konum tanımlı şantiyede enlem/boylam gelmezse başlatılamaz (kesin engel)
+        self._baslat()
+        self.assertFalse(Puantaj.objects.filter(usta=self.usta, durum='ACTIVE').exists())
+
+    def test_konumsuz_santiyede_kisit_yok(self):
+        # Koordinatı olmayan şantiyede eski akış korunur: konumsuz başlatılabilir
+        self.usta.userprofile.santiye = self.acik
+        self.usta.userprofile.save()
+        self._baslat()
+        self.assertTrue(Puantaj.objects.filter(usta=self.usta, durum='ACTIVE').exists())
+
+    def test_alanda_mi_ve_mesafe(self):
+        self.assertTrue(self.santiye.alanda_mi(41.0004, 29.0004))
+        self.assertFalse(self.santiye.alanda_mi(41.0140, 29.0000))
+        self.assertTrue(self.acik.alanda_mi(0, 0))  # konumsuz şantiye herkesi içerir
+        self.assertLess(self.santiye.mesafe_metre(41.0000, 29.0000), 1)
+
+    def test_kismi_konum_formda_reddedilir(self):
+        form = SantiyeForm(data={'name': 'X', 'is_active': 'on', 'enlem': '41.0', 'yaricap_m': '200'})
+        self.assertFalse(form.is_valid())
+        self.assertIn('enlem ve boylam', ' '.join(form.non_field_errors()).lower())
+
+    def test_puantaj_sayfasi_konum_isteyince_render(self):
+        r = self.client.get(reverse('puantaj'))
+        self.assertContains(r, 'baslat-form')
+        self.assertContains(r, 'data-konum-gerekli="1"')
+
+    def test_santiye_formu_konum_alanlari_render(self):
+        admin = User.objects.create_superuser('admin_geo', 'a@a.com', 'Sifre12345!')
+        c = Client()
+        c.login(username='admin_geo', password='Sifre12345!')
+        r = c.get(reverse('santiye_ekle'))
+        self.assertContains(r, 'id_enlem')
+        self.assertContains(r, 'konumumu-kullan')
