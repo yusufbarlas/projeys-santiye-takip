@@ -52,6 +52,9 @@
                 <a href="{% url 'santiye_duzenle' s.pk %}" class="btn-inspect">
                     <i class="fa-solid fa-pen"></i> Düzenle
                 </a>
+                <a href="{% url 'santiye_sil' s.pk %}" class="btn-inspect btn-sil" title="Şantiyeyi arşivleyip sil">
+                    <i class="fa-solid fa-trash-can"></i>
+                </a>
             </div>
         </div>
         {% endfor %}
@@ -91,6 +94,8 @@
     .kart-satir i { width: 14px; color: var(--text-muted); }
 
     .kart-alt { display: flex; gap: 0.5rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--border-color); }
+    .btn-sil { flex: 0 0 auto; color: #fb7185; }
+    .btn-sil:hover { background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.35); color: #fb7185; }
 
     .ekip-container { display: flex; flex-direction: column; gap: 2rem; width: 100%; max-width: 1200px; margin: 0 auto; }
     .ekip-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }

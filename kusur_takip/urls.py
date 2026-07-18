@@ -42,6 +42,9 @@ urlpatterns = [
     path('santiyeler/<int:pk>/duzenle/', views.SantiyeDuzenleView.as_view(), name='santiye_duzenle'),
     path('santiyeler/<int:pk>/personel-ata/', views.santiye_personel_ata, name='santiye_personel_ata'),
     path('santiyeler/<int:pk>/personel-cikar/', views.santiye_personel_cikar, name='santiye_personel_cikar'),
+    path('santiyeler/<int:pk>/sil/', views.santiye_sil, name='santiye_sil'),
+    path('santiyeler/<int:pk>/arsiv-excel/', views.santiye_arsiv_excel, name='santiye_arsiv_excel'),
+    path('santiyeler/<int:pk>/arsiv-pdf/', views.santiye_arsiv_pdf, name='santiye_arsiv_pdf'),
 
     # Atama Süreleri: süre dolunca yönetici onayı (Sadece Yönetici)
     path('atama-sureleri/', views.AtamaSureleriView.as_view(), name='atama_sureleri'),

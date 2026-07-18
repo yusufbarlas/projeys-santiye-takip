@@ -21,8 +21,9 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
-    KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
+    Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
 # --- Font kaydı (Türkçe karakter desteği) ---
@@ -245,6 +246,65 @@ def kunye_tablosu(satirlar, genislikler=(45 * mm, 125 * mm)):
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('TOPPADDING', (0, 0), (-1, -1), 5),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    return t
+
+
+def _gorsel_flowable(kaynak, genislik, en_fazla_yukseklik):
+    """Tek görseli en-boy oranını koruyarak verilen genişliğe sığdırır.
+    kaynak: dosya yolu ya da açık dosya nesnesi. Okunamazsa None döner (arşivi engellemez)."""
+    try:
+        gp, gy = ImageReader(kaynak).getSize()
+        if gp <= 0 or gy <= 0:
+            return None
+        oran = gy / gp
+        yuk = genislik * oran
+        if yuk > en_fazla_yukseklik:
+            yuk = en_fazla_yukseklik
+            genislik = yuk / oran
+        img = Image(kaynak, width=genislik, height=yuk)
+        img.hAlign = 'LEFT'
+        return img
+    except Exception:
+        return None
+
+
+def pdf_gorsel_izgarasi(gorseller, sutun=3, alan_genisligi=170 * mm, en_fazla_yukseklik=45 * mm):
+    """Görselleri ilgili kaydın altında yan yana (ızgara) yerleştirir — dağınık durmasın.
+
+    gorseller: [(kaynak, altyazı), ...]; kaynak dosya yolu ya da dosya nesnesi.
+    Okunamayan görseller sessizce atlanır. Okunabilir görsel yoksa None döner
+    (çağıran o zaman hiçbir şey eklememeli)."""
+    stiller = pdf_stilleri()
+    ara = 4 * mm
+    hucre_gen = (alan_genisligi - ara * (sutun - 1)) / sutun
+
+    hucreler = []
+    for kaynak, altyazi in gorseller:
+        img = _gorsel_flowable(kaynak, hucre_gen, en_fazla_yukseklik)
+        if img is None:
+            continue
+        parcalar = [img]
+        if altyazi:
+            parcalar.append(Paragraph(altyazi, stiller['kucuk']))
+        hucreler.append(parcalar)
+
+    if not hucreler:
+        return None
+
+    satirlar = []
+    for i in range(0, len(hucreler), sutun):
+        satir = hucreler[i:i + sutun]
+        satir += [''] * (sutun - len(satir))   # son satırı boş hücrelerle tamamla
+        satirlar.append(satir)
+
+    t = Table(satirlar, colWidths=[hucre_gen] * sutun)
+    t.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), ara),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
     ]))
     return t
 

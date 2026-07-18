@@ -1326,3 +1326,110 @@ class GorevAtamaTest(TestCase):
         html = str(form['assigned_to'])
         self.assertIn('data-santiyeler', html)
         self.assertIn(str(self.a.id), html)
+
+
+class SantiyeSilTest(TestCase):
+    """Şantiye silme + zorunlu arşivleme (adım 5)."""
+
+    def setUp(self):
+        self.gecici_medya = tempfile.mkdtemp()
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_s', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_s', password='Sifre12345!')
+
+        self.santiye = Santiye.objects.create(name='Silinecek Şantiye')
+        self.diger = Santiye.objects.create(name='Kalan Şantiye')
+
+        self.usta = User.objects.create_user('usta_s', password='Sifre12345!', first_name='Ali')
+        self.usta.userprofile.role = _usta_rol()
+        self.usta.userprofile.santiye = self.santiye
+        self.usta.userprofile.save()
+        self.usta.userprofile.santiyeler.add(self.santiye, self.diger)
+
+        self.kusur = Kusur.objects.create(
+            santiye=self.santiye, title='Boya kabarması', description='x', ada='Sedir',
+            blok='1A', daire_mahal='3', created_by=self.admin, assigned_to=self.usta, status='OPEN')
+        self.cimer = CimerSikayet.objects.create(
+            santiye=self.santiye, baslik='CIMER-1', detay='x', ada='Sedir', blok='1A',
+            daire_mahal='3', atanan_usta=self.usta, bildiren_sef=self.admin,
+            resmi_sure_sonu=timezone.now().date(), durum='OPEN')
+        self.puantaj = Puantaj.objects.create(
+            usta=self.usta, santiye=self.santiye, giris=timezone.now() - timedelta(hours=8),
+            cikis=timezone.now(), durum='APPROVED')
+
+    def tearDown(self):
+        shutil.rmtree(self.gecici_medya, ignore_errors=True)
+
+    @staticmethod
+    def _foto(ad='foto.jpg'):
+        img = Image.new('RGB', (400, 300), (120, 90, 60))
+        tampon = io.BytesIO()
+        img.save(tampon, format='JPEG')
+        return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
+
+    def test_yetkisiz_erisemez(self):
+        c = Client()
+        User.objects.create_user('kisi_s', password='Sifre12345!')
+        c.login(username='kisi_s', password='Sifre12345!')
+        r = c.get(reverse('santiye_sil', args=[self.santiye.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Santiye.objects.filter(pk=self.santiye.pk).exists())
+
+    def test_onay_sayfasi_aciliyor(self):
+        r = self.client.get(reverse('santiye_sil', args=[self.santiye.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Silinecek Şantiye')
+        self.assertContains(r, 'Kalıcı Olarak Sil')
+        # Arşiv indirilmeden sil butonu kilitli olmalı
+        self.assertContains(r, 'id="sil-btn"')
+        self.assertContains(r, 'disabled')
+
+    def test_arsiv_indirmeden_silme_reddedilir(self):
+        r = self.client.post(reverse('santiye_sil', args=[self.santiye.pk]), {'onay': 'evet'})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Santiye.objects.filter(pk=self.santiye.pk).exists())
+
+    def test_excel_dort_sekme_uretir(self):
+        r = self.client.get(reverse('santiye_arsiv_excel', args=[self.santiye.pk]))
+        wb = load_workbook(io.BytesIO(b''.join(r)))
+        self.assertEqual(set(wb.sheetnames), {'Kusurlar', 'CİMER', 'Puantaj', 'Personel'})
+        kusur_basliklari = [s[0] for s in wb['Kusurlar'].iter_rows(min_row=2, values_only=True)]
+        self.assertIn('Boya kabarması', kusur_basliklari)
+
+    def test_pdf_uretiliyor(self):
+        r = self.client.get(reverse('santiye_arsiv_pdf', args=[self.santiye.pk]))
+        self.assertEqual(b''.join(r)[:5], b'%PDF-')
+
+    def test_arsiv_indirilince_silme_tamamlanir(self):
+        # Excel + PDF indir (oturuma bayrak yazılır), sonra sil
+        self.client.get(reverse('santiye_arsiv_excel', args=[self.santiye.pk]))
+        self.client.get(reverse('santiye_arsiv_pdf', args=[self.santiye.pk]))
+
+        r = self.client.post(reverse('santiye_sil', args=[self.santiye.pk]), {'onay': 'evet'})
+        self.assertEqual(r.status_code, 302)
+
+        self.assertFalse(Santiye.objects.filter(pk=self.santiye.pk).exists())
+        self.assertFalse(Kusur.objects.filter(pk=self.kusur.pk).exists())
+        self.assertFalse(CimerSikayet.objects.filter(pk=self.cimer.pk).exists())
+        self.assertFalse(Puantaj.objects.filter(pk=self.puantaj.pk).exists())
+
+        # Personel hesabı SİLİNMEZ; birincil şantiyesi kalan şantiyeye taşınır
+        self.usta.refresh_from_db()
+        self.assertTrue(self.usta.is_active)
+        self.usta.userprofile.refresh_from_db()
+        self.assertEqual(self.usta.userprofile.santiye, self.diger)
+        self.assertNotIn(self.santiye.pk, self.usta.userprofile.santiyeler.values_list('id', flat=True))
+
+    def test_fotograf_diskten_siliniyor(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            from kusur_takip.models import KusurIlkGorseli
+            g = KusurIlkGorseli.objects.create(defect=self.kusur, image=self._foto())
+            yol = g.image.path
+            import os
+            self.assertTrue(os.path.exists(yol))
+
+            self.client.get(reverse('santiye_arsiv_excel', args=[self.santiye.pk]))
+            self.client.get(reverse('santiye_arsiv_pdf', args=[self.santiye.pk]))
+            self.client.post(reverse('santiye_sil', args=[self.santiye.pk]), {'onay': 'evet'})
+
+            self.assertFalse(os.path.exists(yol), "silinen kusurun fotoğrafı diskte kalmamalı")

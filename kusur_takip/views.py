@@ -12,14 +12,15 @@ from django.urls import reverse_lazy, reverse
 from django.http import HttpResponseForbidden
 
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.http import JsonResponse
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, Spacer
+from reportlab.platypus import Paragraph, Spacer, PageBreak
 
 from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, bildirim_gonder, bildirim_gonder_coklu, _sure_str
-from .export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani
+from .export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 from .forms import KusurEkleForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 
@@ -2645,6 +2646,319 @@ def ayrilanlar_excel(request):
           'İşe Giriş', 'Ayrılma Tarihi', 'Ayrılma Nedeni', 'Açıklama', 'İşlemi Yapan'],
          satirlar),
     ])
+
+
+# =============================================================================
+# ŞANTİYE SİLME + ZORUNLU ARŞİVLEME
+#
+# Çok şantiye · çok veri birikince uygulama şişmesin diye şantiye tamamen
+# silinebilir: kusur/CİMER/puantaj kayıtları ve tüm fotoğraf dosyaları diskten
+# de temizlenir. Silme GERİ ALINAMAZ; bu yüzden önce Excel (tablosal) VE PDF
+# (fotoğraflar ilgili kaydın altında gömülü) arşivi indirilmeden silme açılmaz.
+# Personel hesapları silinmez (bkz. "Personel silinmez, ayrılır"): yalnızca bu
+# şantiyeyle bağları koparılır.
+# =============================================================================
+
+def _santiye_kalemleri(santiye):
+    """Şantiyeye bağlı tüm veriyi tek yerde toplar (arşiv + silme aynı kaynağı kullanır)."""
+    kusurlar = (Kusur.objects.filter(santiye=santiye)
+                .select_related('assigned_to', 'created_by', 'approved_by', 'talep_eden')
+                .prefetch_related('ilk_gorseller', 'onarim_gorselleri', 'kontrol_gorselleri',
+                                  'history__changed_by')
+                .order_by('created_at'))
+    cimerler = (CimerSikayet.objects.filter(santiye=santiye)
+                .select_related('atanan_usta', 'bildiren_sef', 'approved_by', 'talep_eden')
+                .prefetch_related('ilk_gorseller', 'onarim_gorselleri', 'kontrol_gorselleri',
+                                  'history__changed_by')
+                .order_by('created_at'))
+    puantajlar = (Puantaj.objects.filter(santiye=santiye)
+                  .select_related('usta', 'onaylayan').prefetch_related('molalar')
+                  .order_by('giris'))
+    calisanlar = santiye_calisanlari(santiye).select_related('userprofile__role').order_by('first_name', 'username')
+    return kusurlar, cimerler, puantajlar, calisanlar
+
+
+def _ad(user):
+    return (user.get_full_name() or user.username) if user else '—'
+
+
+# --- Arşiv indirme durumu (silme kilidini açan oturum bayrağı) ---
+
+def _arsiv_durumu(request, pk):
+    """Bu şantiye için oturum boyunca indirilen arşiv türleri: {'excel': True, 'pdf': True}."""
+    return request.session.get('santiye_arsiv', {}).get(str(pk), {})
+
+
+def _arsiv_isaretle(request, pk, tur):
+    tum = request.session.get('santiye_arsiv', {})
+    d = tum.get(str(pk), {})
+    d[tur] = True
+    tum[str(pk)] = d
+    request.session['santiye_arsiv'] = tum
+    request.session.modified = True
+
+
+@login_required
+def santiye_arsiv_excel(request, pk):
+    """Silmeden önce indirilen tablosal arşiv (Kusurlar / CİMER / Puantaj / Personel)."""
+    if not is_admin(request.user):
+        messages.error(request, "Bu işlem yalnızca yöneticiler içindir.")
+        return redirect('dashboard')
+    santiye = get_object_or_404(Santiye, pk=pk)
+    kusurlar, cimerler, puantajlar, calisanlar = _santiye_kalemleri(santiye)
+
+    kusur_satirlari = [[
+        k.title, k.ada, k.blok, k.daire_mahal, k.get_status_display(),
+        _ad(k.assigned_to), _ad(k.created_by), _ad(k.talep_eden), _ad(k.approved_by),
+        timezone.localtime(k.created_at).strftime('%d.%m.%Y'),
+        timezone.localtime(k.updated_at).strftime('%d.%m.%Y'),
+        k.description,
+        k.ilk_gorseller.count() + k.onarim_gorselleri.count() + k.kontrol_gorselleri.count(),
+    ] for k in kusurlar]
+
+    cimer_satirlari = [[
+        c.baslik, c.sikayet_no or '', c.hak_sahibi or '', c.telefon or '',
+        c.ada, c.location, c.get_durum_display(), _ad(c.atanan_usta), _ad(c.bildiren_sef),
+        c.resmi_sure_sonu.strftime('%d.%m.%Y') if c.resmi_sure_sonu else '',
+        timezone.localtime(c.created_at).strftime('%d.%m.%Y'), c.detay,
+        c.ilk_gorseller.count() + c.onarim_gorselleri.count() + c.kontrol_gorselleri.count(),
+    ] for c in cimerler]
+
+    puantaj_satirlari = [[
+        _ad(p.usta), timezone.localtime(p.giris).strftime('%d.%m.%Y %H:%M'),
+        timezone.localtime(p.cikis).strftime('%d.%m.%Y %H:%M') if p.cikis else '—',
+        p.get_durum_display(), p.calisma_str, p.mola_str, _ad(p.onaylayan), p.aciklama or '',
+    ] for p in puantajlar]
+
+    personel_satirlari = []
+    for u in calisanlar:
+        prof = getattr(u, 'userprofile', None)
+        personel_satirlari.append([
+            _ad(u), u.username, prof.role.name if (prof and prof.role) else 'Tanımsız',
+            (prof.telefon if prof else '') or '', u.email or '',
+            'Evet' if (prof and prof.santiye_id == santiye.id) else 'Hayır',
+        ])
+
+    _arsiv_isaretle(request, pk, 'excel')
+    return xlsx_response(_dosya_adi(f"{santiye.name}_arsiv", 'xlsx'), [
+        ('Kusurlar',
+         ['Başlık', 'Ada', 'Blok', 'Daire/Mahal', 'Durum', 'İşi Yapan', 'Bildiren Şef',
+          'Kurum Yetkilisi', 'Onaylayan', 'Açılış', 'Son Güncelleme', 'Açıklama', 'Görsel Sayısı'],
+         kusur_satirlari),
+        ('CİMER',
+         ['Başvuru', 'Şikayet No', 'Hak Sahibi', 'Telefon', 'Ada', 'Konum', 'Durum', 'İşi Yapan',
+          'Bildiren Şef', 'Resmi Süre', 'Açılış', 'Şikayet Metni', 'Görsel Sayısı'],
+         cimer_satirlari),
+        ('Puantaj',
+         ['Usta', 'Giriş', 'Paydos', 'Durum', 'Çalışma', 'Mola', 'Onaylayan', 'Açıklama'],
+         puantaj_satirlari),
+        ('Personel',
+         ['Ad Soyad', 'Kullanıcı Adı', 'Rol', 'Telefon', 'E-posta', 'Birincil Şantiye mi'],
+         personel_satirlari),
+    ])
+
+
+def _gorsel_kaynaklari(kalem):
+    """Bir kusur/CİMER kaydının tüm görsellerini (kaynak, altyazı) olarak sırayla verir.
+    Dosyası okunamayanlar export tarafında sessizce atlanır."""
+    seri = []
+    for g in kalem.ilk_gorseller.all():
+        seri.append((g.image, 'İlk durum'))
+    for g in kalem.onarim_gorselleri.all():
+        seri.append((g.image, 'Onarım / yapılan iş'))
+    for g in kalem.kontrol_gorselleri.all():
+        seri.append((g.image, 'Kontrol'))
+    kaynaklar = []
+    for alan, altyazi in seri:
+        try:
+            yol = alan.path
+        except Exception:
+            continue
+        kaynaklar.append((yol, altyazi))
+    return kaynaklar
+
+
+def _arsiv_kusur_akisi(kusur, s):
+    """Tek kusuru: künye + durum geçmişi + ALTINDA yan yana gömülü fotoğraflar."""
+    akis = [
+        Paragraph(f"KUSUR · {kusur.title}", s['bolum']),
+        kunye_tablosu([
+            ('Konum', kusur.location),
+            ('Durum', kusur.get_status_display()),
+            ('İşi Yapan', _ad(kusur.assigned_to)),
+            ('Bildiren', _ad(kusur.created_by)),
+            ('Onaylayan', _ad(kusur.approved_by)),
+            ('Açılış', timezone.localtime(kusur.created_at).strftime('%d.%m.%Y %H:%M')),
+            ('Açıklama', kusur.description),
+        ]),
+    ]
+    gecmis = list(kusur.history.all())
+    if gecmis:
+        satirlar = [[
+            timezone.localtime(h.created_at).strftime('%d.%m.%Y %H:%M'),
+            f"{h.get_old_status_display()} → {h.get_new_status_display()}",
+            _ad(h.changed_by), h.rejection_reason or '',
+        ] for h in sorted(gecmis, key=lambda x: x.created_at)]
+        akis += [Spacer(1, 2 * mm), Paragraph("Durum Geçmişi", s['metin']),
+                 pdf_tablosu(['Tarih', 'Değişim', 'İşlemi Yapan', 'Gerekçe'], satirlar,
+                             genislikler=[30 * mm, 55 * mm, 40 * mm, 45 * mm])]
+    izgara = pdf_gorsel_izgarasi(_gorsel_kaynaklari(kusur))
+    if izgara is not None:
+        akis += [Spacer(1, 2 * mm), Paragraph("Fotoğraflar", s['metin']), izgara]
+    akis.append(Spacer(1, 5 * mm))
+    return akis
+
+
+def _arsiv_cimer_akisi(cimer, s):
+    """Tek CİMER şikayeti: künye + durum geçmişi + ALTINDA yan yana gömülü fotoğraflar."""
+    akis = [
+        Paragraph(f"CİMER · {cimer.baslik}", s['bolum']),
+        kunye_tablosu([
+            ('Şikayet No', cimer.sikayet_no or '—'),
+            ('Hak Sahibi', cimer.hak_sahibi or '—'),
+            ('Telefon', cimer.telefon or '—'),
+            ('Konum', cimer.location),
+            ('Durum', cimer.get_durum_display()),
+            ('İşi Yapan', _ad(cimer.atanan_usta)),
+            ('Bildiren Şef', _ad(cimer.bildiren_sef)),
+            ('Resmi Süre', cimer.resmi_sure_sonu.strftime('%d.%m.%Y') if cimer.resmi_sure_sonu else '—'),
+            ('Şikayet Metni', cimer.detay),
+        ]),
+    ]
+    gecmis = list(cimer.history.all())
+    if gecmis:
+        satirlar = [[
+            timezone.localtime(h.created_at).strftime('%d.%m.%Y %H:%M'),
+            f"{h.get_old_status_display()} → {h.get_new_status_display()}",
+            _ad(h.changed_by), h.rejection_reason or '',
+        ] for h in sorted(gecmis, key=lambda x: x.created_at)]
+        akis += [Spacer(1, 2 * mm), Paragraph("Durum Geçmişi", s['metin']),
+                 pdf_tablosu(['Tarih', 'Değişim', 'İşlemi Yapan', 'Not'], satirlar,
+                             genislikler=[30 * mm, 55 * mm, 40 * mm, 45 * mm])]
+    izgara = pdf_gorsel_izgarasi(_gorsel_kaynaklari(cimer))
+    if izgara is not None:
+        akis += [Spacer(1, 2 * mm), Paragraph("Fotoğraflar", s['metin']), izgara]
+    akis.append(Spacer(1, 5 * mm))
+    return akis
+
+
+@login_required
+def santiye_arsiv_pdf(request, pk):
+    """Silmeden önceki görsel arşiv: her kusur/CİMER kaydının ALTINDA fotoğrafları gömülü."""
+    if not is_admin(request.user):
+        messages.error(request, "Bu işlem yalnızca yöneticiler içindir.")
+        return redirect('dashboard')
+    santiye = get_object_or_404(Santiye, pk=pk)
+    kusurlar, cimerler, puantajlar, calisanlar = _santiye_kalemleri(santiye)
+
+    s = pdf_stilleri()
+    akis = [
+        Paragraph(f"ŞANTİYE ARŞİVİ · {santiye.name}", s['baslik']),
+        Paragraph(f"{santiye.address or 'Adres girilmemiş'}  ·  "
+                  f"Rapor tarihi: {timezone.now():%d.%m.%Y %H:%M}", s['altbaslik']),
+        ozet_kartlari([
+            ('Kusur', kusurlar.count()),
+            ('CİMER', cimerler.count()),
+            ('Puantaj', puantajlar.count()),
+            ('Personel', calisanlar.count()),
+        ]),
+        Spacer(1, 6 * mm),
+    ]
+
+    if kusurlar:
+        akis.append(Paragraph("KUSUR KAYITLARI", s['bolum']))
+        for k in kusurlar:
+            akis += _arsiv_kusur_akisi(k, s)
+    if cimerler:
+        akis += [PageBreak() if kusurlar else Spacer(1, 2 * mm),
+                 Paragraph("CİMER ŞİKAYETLERİ", s['bolum'])]
+        for c in cimerler:
+            akis += _arsiv_cimer_akisi(c, s)
+    if not kusurlar and not cimerler:
+        akis.append(Paragraph("Bu şantiyede kayıtlı kusur veya CİMER şikayeti bulunmuyor.", s['metin']))
+
+    _arsiv_isaretle(request, pk, 'pdf')
+    return pdf_response(_dosya_adi(f"{santiye.name}_arsiv", 'pdf'), akis,
+                        baslik=f"Şantiye Arşivi · {santiye.name}",
+                        altbilgi=f"Şantiye Takip · {santiye.name} Arşivi")
+
+
+def _dosyayi_sil(alan):
+    """ImageField dosyasını depolamadan (diskten) siler. Boşsa ya da dosya yoksa sessizce geçer."""
+    if alan and alan.name:
+        try:
+            alan.delete(save=False)
+        except Exception:
+            pass
+
+
+@login_required
+def santiye_sil(request, pk):
+    """Şantiyeyi ve ona bağlı tüm veriyi (fotoğraflar dahil) kalıcı olarak siler.
+    Silme, Excel VE PDF arşivi indirilmeden açılmaz (oturum bayrağıyla korunur)."""
+    if not is_admin(request.user):
+        messages.error(request, "Bu işlem yalnızca yöneticiler içindir.")
+        return redirect('dashboard')
+
+    santiye = get_object_or_404(Santiye, pk=pk)
+    kusurlar, cimerler, puantajlar, calisanlar = _santiye_kalemleri(santiye)
+    durum = _arsiv_durumu(request, pk)
+    arsiv_hazir = bool(durum.get('excel')) and bool(durum.get('pdf'))
+
+    if request.method == 'POST':
+        if not arsiv_hazir:
+            messages.error(request, "Silmeden önce hem Excel hem de fotoğraflı PDF arşivini indirmelisiniz.")
+            return redirect('santiye_sil', pk=pk)
+        if request.POST.get('onay') != 'evet':
+            messages.error(request, "Silme işlemini onaylamanız gerekiyor.")
+            return redirect('santiye_sil', pk=pk)
+
+        ad = santiye.name
+        with transaction.atomic():
+            # 1) Fotoğraf dosyalarını diskten temizle (satırlar silinince dosyalar kalırdı)
+            for k in kusurlar:
+                _dosyayi_sil(k.initial_image)
+                _dosyayi_sil(k.completed_image)
+                for g in list(k.ilk_gorseller.all()) + list(k.onarim_gorselleri.all()) + list(k.kontrol_gorselleri.all()):
+                    _dosyayi_sil(g.image)
+            for c in cimerler:
+                for g in list(c.ilk_gorseller.all()) + list(c.onarim_gorselleri.all()) + list(c.kontrol_gorselleri.all()):
+                    _dosyayi_sil(g.image)
+            _dosyayi_sil(santiye.kapak)
+
+            # 2) Personeli ayır — hesaplar SİLİNMEZ, yalnızca bu şantiyeyle bağı kopar
+            for prof in UserProfile.objects.filter(santiyeler=santiye):
+                prof.santiyeler.remove(santiye)
+            for prof in UserProfile.objects.filter(santiye=santiye):
+                prof.santiye = prof.santiyeler.exclude(id=santiye.id).first()
+                prof.save(update_fields=['santiye'])
+
+            # 3) Veri satırlarını sil (görsel/geçmiş/mola CASCADE ile gider)
+            Kusur.objects.filter(santiye=santiye).delete()
+            CimerSikayet.objects.filter(santiye=santiye).delete()
+            Puantaj.objects.filter(santiye=santiye).delete()
+            AtamaSuresi.objects.filter(santiye=santiye).delete()
+            santiye.delete()
+
+        # Oturum bayrağını temizle
+        tum = request.session.get('santiye_arsiv', {})
+        tum.pop(str(pk), None)
+        request.session['santiye_arsiv'] = tum
+        request.session.modified = True
+
+        messages.success(request, f"'{ad}' şantiyesi ve tüm kayıtları kalıcı olarak silindi.")
+        return redirect('santiye_listesi')
+
+    return render(request, 'santiye_sil.html', {
+        'santiye': santiye,
+        'kusur_sayisi': kusurlar.count(),
+        'cimer_sayisi': cimerler.count(),
+        'puantaj_sayisi': puantajlar.count(),
+        'personel_sayisi': calisanlar.count(),
+        'excel_indi': bool(durum.get('excel')),
+        'pdf_indi': bool(durum.get('pdf')),
+        'arsiv_hazir': arsiv_hazir,
+    })
 
 
 # =============================================================================

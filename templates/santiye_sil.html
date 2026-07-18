@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Şantiye Sil: {{ santiye.name }} - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-bar">
+        <a href="{% url 'santiye_listesi' %}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Şantiye Listesine Dön
+        </a>
+        <h1 class="page-title"><i class="fa-solid fa-trash-can"></i> Şantiye Sil</h1>
+    </div>
+
+    <div class="glass-card form-card">
+
+        <div class="uyari-kutu">
+            <h4><i class="fa-solid fa-triangle-exclamation"></i> Bu işlem geri alınamaz</h4>
+            <p>
+                <strong>{{ santiye.name }}</strong> şantiyesi ve ona bağlı tüm kayıtlar
+                (fotoğraflar dahil) kalıcı olarak silinecek. Silmeden önce mutlaka arşivi indirin —
+                silinen veri geri getirilemez.
+            </p>
+        </div>
+
+        <!-- Silinecek veri özeti -->
+        <div class="silinecek-ozet">
+            <div class="ozet-hucre"><span class="sayi">{{ kusur_sayisi }}</span><span class="etiket">Kusur</span></div>
+            <div class="ozet-hucre"><span class="sayi">{{ cimer_sayisi }}</span><span class="etiket">CİMER</span></div>
+            <div class="ozet-hucre"><span class="sayi">{{ puantaj_sayisi }}</span><span class="etiket">Puantaj</span></div>
+            <div class="ozet-hucre"><span class="sayi">{{ personel_sayisi }}</span><span class="etiket">Personel bağı</span></div>
+        </div>
+        <p class="form-help">
+            Kusur, CİMER, puantaj ve fotoğraflar tamamen silinir. Personel hesapları silinmez —
+            yalnızca bu şantiyeyle bağları koparılır, diğer şantiyelerdeki işleri etkilenmez.
+        </p>
+
+        <!-- 1. Adım: zorunlu arşiv -->
+        <div class="adim-baslik">1. Adım — Arşivi indirin <span class="zorunlu">(zorunlu)</span></div>
+        <div class="arsiv-butonlari">
+            <a href="{% url 'santiye_arsiv_excel' santiye.pk %}" class="btn-inspect arsiv-btn" data-arsiv>
+                <i class="fa-solid fa-file-excel"></i> Excel indir (tablo)
+                {% if excel_indi %}<i class="fa-solid fa-circle-check ok"></i>{% endif %}
+            </a>
+            <a href="{% url 'santiye_arsiv_pdf' santiye.pk %}" class="btn-inspect arsiv-btn" data-arsiv>
+                <i class="fa-solid fa-file-pdf"></i> PDF indir (fotoğraflı)
+                {% if pdf_indi %}<i class="fa-solid fa-circle-check ok"></i>{% endif %}
+            </a>
+        </div>
+        {% if not arsiv_hazir %}
+        <p class="form-help">
+            İndirdikten sonra bu sayfa otomatik yenilenir ve silme açılır.
+            {% if excel_indi %}Excel indirildi ✓ {% endif %}{% if pdf_indi %}PDF indirildi ✓{% endif %}
+        </p>
+        {% else %}
+        <p class="form-help arsiv-tamam"><i class="fa-solid fa-circle-check"></i> Her iki arşiv de indirildi — artık silebilirsiniz.</p>
+        {% endif %}
+
+        <!-- 2. Adım: onay + sil -->
+        <div class="adim-baslik">2. Adım — Silmeyi onaylayın</div>
+        <form method="post" class="sil-form">
+            {% csrf_token %}
+            <label class="onay-satiri {% if not arsiv_hazir %}pasif{% endif %}">
+                <input type="checkbox" name="onay" value="evet" id="onay-kutu" {% if not arsiv_hazir %}disabled{% endif %}>
+                <span>Bu şantiyeyi ve tüm kayıtlarını kalıcı olarak silmek istediğimi, geri alınamayacağını anlıyorum.</span>
+            </label>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-danger" id="sil-btn" {% if not arsiv_hazir %}disabled{% endif %}>
+                    <i class="fa-solid fa-trash-can"></i> Şantiyeyi Kalıcı Olarak Sil
+                </button>
+                <a href="{% url 'santiye_listesi' %}" class="btn-secondary">İptal Et</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Arşiv indirildiğinde oturuma bayrak sunucu tarafında yazılır; sayfayı yenileyip
+// silme kilidini açmak için indirmeden kısa süre sonra sayfa otomatik yenilenir.
+(function () {
+    document.querySelectorAll('[data-arsiv]').forEach(function (a) {
+        a.addEventListener('click', function () {
+            setTimeout(function () { location.reload(); }, 2500);
+        });
+    });
+
+    // Onay kutusu işaretlenmeden sil butonu çalışmasın (sunucu da ayrıca kontrol eder)
+    var kutu = document.getElementById('onay-kutu');
+    var btn = document.getElementById('sil-btn');
+    if (kutu && btn && !kutu.disabled) {
+        var guncelle = function () { btn.disabled = !kutu.checked; };
+        guncelle();
+        kutu.addEventListener('change', guncelle);
+    }
+})();
+</script>
+
+<style>
+    .form-container { width: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
+    .form-header-bar { display: flex; align-items: center; gap: 1.5rem; }
+    .btn-back { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: var(--radius); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: all 0.2s; }
+    .btn-back:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .form-card { padding: 2.25rem; display: flex; flex-direction: column; gap: 1.4rem; }
+    .form-help { display: block; color: var(--text-muted); font-size: 0.82rem; margin: 0; }
+
+    .uyari-kutu { background: rgba(244,63,94,0.10); border: 1px solid rgba(244,63,94,0.25); padding: 1.1rem 1.25rem; border-radius: var(--radius); color: #fb7185; }
+    .uyari-kutu h4 { font-size: 1rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem; }
+    .uyari-kutu p { font-size: 0.88rem; line-height: 1.5; color: var(--text-secondary); }
+    .uyari-kutu strong { color: var(--text-primary); }
+
+    .silinecek-ozet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+    .ozet-hucre { background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.9rem 0.5rem; text-align: center; display: flex; flex-direction: column; gap: 0.2rem; }
+    .ozet-hucre .sayi { font-size: 1.5rem; font-weight: 700; color: var(--text-primary); }
+    .ozet-hucre .etiket { font-size: 0.75rem; color: var(--text-muted); }
+
+    .adim-baslik { font-weight: 700; color: var(--text-primary); font-size: 0.95rem; border-top: 1px solid var(--border-color); padding-top: 1.2rem; }
+    .zorunlu { color: var(--status-open); font-weight: 600; font-size: 0.8rem; }
+    .arsiv-butonlari { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .arsiv-btn .ok { color: var(--status-closed, #22c55e); margin-left: 0.35rem; }
+    .arsiv-tamam { color: var(--status-closed, #22c55e); font-weight: 600; }
+
+    .sil-form { display: flex; flex-direction: column; gap: 1rem; }
+    .onay-satiri { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.88rem; color: var(--text-secondary); cursor: pointer; }
+    .onay-satiri.pasif { opacity: 0.5; cursor: not-allowed; }
+    .onay-satiri input { margin-top: 0.2rem; }
+    .form-actions { display: flex; gap: 1rem; }
+</style>
+{% endblock %}
