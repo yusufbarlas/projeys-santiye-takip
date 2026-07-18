@@ -33,7 +33,7 @@ if _env_debug is not None:
 else:
     DEBUG = (os.name == 'nt')  # nt = Windows = geliştirme makinesi
 
-ALLOWED_HOSTS = ['senecamuhendistik.com', 'www.senecamuhendistik.com', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['projeys.com', 'www.projeys.com', 'localhost', '127.0.0.1']
 
 # Geçici HTTPS tüneli (cloudflared) ile telefonda deneme: tünel adresleri
 # *.trycloudflare.com üzerinden gelir. Yalnızca deneme amaçlı — kalıcı yayın değildir.

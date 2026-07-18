@@ -11,9 +11,9 @@ if ! grep -q "CANLI SUNUCU" $APP/santiye_takip/settings.py; then
   cat >> $APP/santiye_takip/settings.py <<EOF
 
 # --- CANLI SUNUCU (uretim) — deploy tarafindan eklendi ---
-ALLOWED_HOSTS = ['45.136.6.131', 'kaanmimarlik.com.tr', 'www.kaanmimarlik.com.tr', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['45.136.6.131', 'projeys.com', 'www.projeys.com', 'localhost', '127.0.0.1']
 SECRET_KEY = '$SECRET'
-CSRF_TRUSTED_ORIGINS = ['https://kaanmimarlik.com.tr', 'https://www.kaanmimarlik.com.tr']
+CSRF_TRUSTED_ORIGINS = ['https://projeys.com', 'https://www.projeys.com']
 DATABASES['default']['OPTIONS'] = {'timeout': 20}
 EOF
   echo "ayarlar eklendi"
@@ -53,7 +53,7 @@ echo "== [5/5] nginx reverse proxy =="
 cat > /etc/nginx/sites-available/santiye <<'NGINX'
 server {
     listen 80;
-    server_name 45.136.6.131 kaanmimarlik.com.tr www.kaanmimarlik.com.tr;
+    server_name 45.136.6.131 projeys.com www.projeys.com;
     client_max_body_size 30M;
 
     location / {
