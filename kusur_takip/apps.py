@@ -17,6 +17,23 @@ def _sqlite_pragmalari_uygula(sender, connection, **kwargs):
         cur.execute('PRAGMA busy_timeout=20000;')   # kilit varsa anında hata verme, 20 sn bekle
 
 
+def _immediate_transaction_yamasi():
+    """SQLite atomic transaction'larını BEGIN IMMEDIATE ile başlat.
+
+    WAL + busy_timeout tek başına yetmez: `update_or_create` gibi OKU-sonra-YAZ atomic
+    işlemler, eşzamanlı yazınca SQLite'ın deadlock önlemesi yüzünden busy_timeout'u BEKLEMEDEN
+    'database is locked' verir. IMMEDIATE ile yazma kilidi transaction başında alınır → eşzamanlı
+    yazarlar busy_timeout kadar bekler, hata yerine sıraya girer. (Django 5.1'deki
+    OPTIONS['transaction_mode']='IMMEDIATE' ayarının Django 5.0 için elle karşılığı.)
+    """
+    from django.db.backends.sqlite3 import base as sqlite_base
+
+    def _begin_immediate(self):
+        self.cursor().execute('BEGIN IMMEDIATE')
+
+    sqlite_base.DatabaseWrapper._start_transaction_under_autocommit = _begin_immediate
+
+
 class KusurTakipConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'kusur_takip'
@@ -26,6 +43,8 @@ class KusurTakipConfig(AppConfig):
         from . import patches
         patches.apply()
 
-        # SQLite eşzamanlılık sertleştirmesi (WAL) — çok worker + web push yazmaları için
+        # SQLite eşzamanlılık sertleştirmesi (çok worker + web push yazmaları için):
+        # WAL modu (bağlantı başına PRAGMA) + IMMEDIATE transaction (yazma kilidini baştan al).
         from django.db.backends.signals import connection_created
         connection_created.connect(_sqlite_pragmalari_uygula, dispatch_uid='sqlite_wal_pragma')
+        _immediate_transaction_yamasi()
