@@ -1,0 +1,13 @@
+[Unit]
+Description=Santiye Takip (gunicorn)
+After=network.target
+
+[Service]
+User=santiye
+Group=santiye
+WorkingDirectory=/opt/santiye
+ExecStart=/opt/santiye/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8001 --timeout 120 santiye_takip.wsgi:application
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

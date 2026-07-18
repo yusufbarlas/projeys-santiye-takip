@@ -35,6 +35,13 @@ else:
 
 ALLOWED_HOSTS = ['senecamuhendistik.com', 'www.senecamuhendistik.com', 'localhost', '127.0.0.1']
 
+# Geçici HTTPS tüneli (cloudflared) ile telefonda deneme: tünel adresleri
+# *.trycloudflare.com üzerinden gelir. Yalnızca deneme amaçlı — kalıcı yayın değildir.
+ALLOWED_HOSTS += ['.trycloudflare.com']
+# Bazı tarayıcılar host'u sonda noktayla (FQDN, ör. "...trycloudflare.com.") gönderir;
+# her iki biçim de güvenilir sayılmalı, yoksa girişte CSRF "Origin" hatası olur.
+CSRF_TRUSTED_ORIGINS = ['https://*.trycloudflare.com', 'https://*.trycloudflare.com.']
+
 
 # Application definition
 
