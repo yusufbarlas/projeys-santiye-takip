@@ -2251,6 +2251,11 @@ def push_abone_ol(request):
     except (ValueError, KeyError, TypeError):
         return JsonResponse({'ok': False, 'hata': 'Geçersiz abonelik verisi'}, status=400)
     from .models import PushAbonelik
+    # Bu abonelik her sayfa yüklemesinde POST edilir; hiçbir şey değişmediyse (aynı
+    # kullanıcı + aynı anahtarlar) YAZMA yapma — gereksiz DB kilidi baskısını önler.
+    mevcut = PushAbonelik.objects.filter(endpoint=endpoint).first()
+    if mevcut and mevcut.user_id == request.user.id and mevcut.p256dh == p256dh and mevcut.auth == auth:
+        return JsonResponse({'ok': True, 'degisiklik': False})
     PushAbonelik.objects.update_or_create(
         endpoint=endpoint,
         defaults={

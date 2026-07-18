@@ -1617,3 +1617,30 @@ class PushBildirimTest(TestCase):
         b = bildirim_gonder(self.ali, 'Görev atandı', url='/dashboard/', tur='GOREV')
         self.assertIsNotNone(b)
         self.assertTrue(Bildirim.objects.filter(alici=self.ali, mesaj='Görev atandı').exists())
+
+    def test_ayni_abonelik_tekrar_post_edilince_yazma_yok(self):
+        """Değişmemiş abonelik yeniden POST edilince yazma yapılmaz (kilit baskısı azalır)."""
+        from kusur_takip.views import push_abone_ol
+        ep = 'https://push.example/tekrar'
+        push_abone_ol(self._post('/push/abone/', self.ali, self._abonelik(ep)))
+        resp = push_abone_ol(self._post('/push/abone/', self.ali, self._abonelik(ep)))
+        self.assertEqual(resp.status_code, 200)
+        import json as _j
+        self.assertFalse(_j.loads(resp.content).get('degisiklik', True))
+
+
+class SqliteEszamanlilikTest(TestCase):
+    """SQLite WAL modu: çok worker + web push yazmalarında 'database is locked' önlenir."""
+
+    def test_wal_modu_aktif(self):
+        from django.db import connection
+        if connection.vendor != 'sqlite':
+            self.skipTest('SQLite değil')
+        with connection.cursor() as cur:
+            cur.execute('PRAGMA journal_mode;')
+            mode = cur.fetchone()[0].lower()
+        # Test veritabanı bellek-içi olabilir ('memory'); WAL yalnızca dosya tabanlı
+        # (üretim) veritabanında geçerlidir — connection_created sinyali orada WAL kurar.
+        if mode == 'memory':
+            self.skipTest('Bellek-içi test veritabanı — WAL yalnızca dosya tabanlıda')
+        self.assertEqual(mode, 'wal')
