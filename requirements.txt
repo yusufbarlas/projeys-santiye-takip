@@ -7,3 +7,6 @@ tzdata==2026.2
 # Dışa aktarma: gerçek Excel (.xlsx) ve gerçek PDF çıktıları
 openpyxl==3.1.5
 reportlab==5.0.0
+
+# Web push bildirimi (uygulama kapalıyken de bildirim) — VAPID + Web Push protokolü
+pywebpush==2.0.3

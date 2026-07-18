@@ -20,6 +20,16 @@
         {% endif %}
     </div>
 
+    <!-- Sesli/anlık bildirim (uygulama kapalıyken de) aç/kapat -->
+    <div class="push-kart glass-card">
+        <div class="push-kart-ikon"><i class="fa-solid fa-bell-concierge"></i></div>
+        <div class="push-kart-govde">
+            <strong>Cihaz Bildirimleri</strong>
+            <span id="push-durum" class="push-durum">Bildirim durumu kontrol ediliyor…</span>
+        </div>
+        <button type="button" id="push-ac-btn" class="btn-primary" style="display:none;">Bildirimleri Aç</button>
+    </div>
+
     <div class="table-container glass-card">
         {% if bildirimler %}
         <ul class="bildirim-list">
@@ -81,5 +91,16 @@
     .empty-icon { font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem; }
     .pagination-bar { display: flex; align-items: center; justify-content: center; gap: 1rem; }
     .page-info { color: var(--text-secondary); font-size: 0.85rem; }
+
+    /* Cihaz bildirimleri (push) aç/kapat kartı */
+    .push-kart { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; }
+    .push-kart-ikon { flex-shrink: 0; width: 42px; height: 42px; border-radius: var(--radius); display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; background: var(--primary-soft); color: var(--primary); }
+    .push-kart-govde { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; min-width: 0; }
+    .push-kart-govde strong { color: var(--text-primary); font-size: 0.95rem; }
+    .push-durum { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.35; }
+    .push-durum.acik { color: #34d399; }
+    .push-durum.engelli { color: #f87171; }
+    #push-ac-btn { flex-shrink: 0; white-space: nowrap; }
+    @media (max-width: 520px) { .push-kart { flex-wrap: wrap; } #push-ac-btn { width: 100%; } }
 </style>
 {% endblock %}

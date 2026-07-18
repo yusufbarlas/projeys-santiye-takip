@@ -443,9 +443,20 @@
             setInterval(tazele, 20000);
         })();
     </script>
+
+    <!-- Web push abonelik yapılandırması + yönetimi (uygulama kapalıyken bildirim) -->
+    <script>
+        window.PUSH = {
+            vapidKey: '{{ vapid_public_key }}',
+            aboneUrl: '{% url "push_abone_ol" %}',
+            iptalUrl: '{% url "push_abonelik_iptal" %}',
+            csrf: '{{ csrf_token }}'
+        };
+    </script>
+    <script src="{% static_v 'js/push.js' %}" defer></script>
     {% endif %}
 
-    <!-- PWA service worker kaydı (bildirim/push yok; kurulabilirlik + çevrimdışı kabuk) -->
+    <!-- PWA service worker kaydı (kurulabilirlik + çevrimdışı kabuk + web push) -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

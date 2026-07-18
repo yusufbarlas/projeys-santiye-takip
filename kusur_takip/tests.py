@@ -1546,3 +1546,74 @@ class PWATest(TestCase):
         self.assertContains(r, 'rel="manifest"')
         self.assertContains(r, 'serviceWorker')
         self.assertContains(r, 'apple-touch-icon')
+
+
+class PushBildirimTest(TestCase):
+    """Web push abonelik uçları + bildirim entegrasyonu.
+
+    Abonelik `endpoint` (cihaz) bazlıdır: aynı cihazda hesap değişince kayıt yeni
+    kullanıcıya devredilir — böylece admin test için başka hesaba geçip geri dönünce
+    yanlış bildirim almaz. Bildirim akışı push'tan bağımsız (push best-effort).
+    """
+
+    def setUp(self):
+        self.rf = RequestFactory()
+        self.ali = User.objects.create_user('ali_push', password='Sifre12345!')
+        self.veli = User.objects.create_user('veli_push', password='Sifre12345!')
+
+    def _post(self, yol, user, govde):
+        import json as _j
+        req = self.rf.post(yol, data=_j.dumps(govde), content_type='application/json')
+        req.user = user
+        return req
+
+    def _abonelik(self, endpoint='https://push.example/abc'):
+        return {'endpoint': endpoint, 'keys': {'p256dh': 'P256DH', 'auth': 'AUTH'}}
+
+    def test_abone_ol_kaydi_olusturur(self):
+        from kusur_takip.views import push_abone_ol
+        from kusur_takip.models import PushAbonelik
+        resp = push_abone_ol(self._post('/push/abone/', self.ali, self._abonelik()))
+        self.assertEqual(resp.status_code, 200)
+        ab = PushAbonelik.objects.get(endpoint='https://push.example/abc')
+        self.assertEqual(ab.user, self.ali)
+        self.assertEqual(ab.p256dh, 'P256DH')
+
+    def test_ayni_cihaz_yeni_kullaniciya_devredilir(self):
+        from kusur_takip.views import push_abone_ol
+        from kusur_takip.models import PushAbonelik
+        ep = 'https://push.example/paylasik'
+        push_abone_ol(self._post('/push/abone/', self.ali, self._abonelik(ep)))
+        push_abone_ol(self._post('/push/abone/', self.veli, self._abonelik(ep)))
+        self.assertEqual(PushAbonelik.objects.filter(endpoint=ep).count(), 1)
+        self.assertEqual(PushAbonelik.objects.get(endpoint=ep).user, self.veli)
+
+    def test_iptal_kaydi_siler(self):
+        from kusur_takip.views import push_abone_ol, push_abonelik_iptal
+        from kusur_takip.models import PushAbonelik
+        ep = 'https://push.example/sil'
+        push_abone_ol(self._post('/push/abone/', self.ali, self._abonelik(ep)))
+        self.assertTrue(PushAbonelik.objects.filter(endpoint=ep).exists())
+        resp = push_abonelik_iptal(self._post('/push/iptal/', self.ali, {'endpoint': ep}))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(PushAbonelik.objects.filter(endpoint=ep).exists())
+
+    def test_gecersiz_veri_400(self):
+        from kusur_takip.views import push_abone_ol
+        resp = push_abone_ol(self._post('/push/abone/', self.ali, {'eksik': True}))
+        self.assertEqual(resp.status_code, 400)
+
+    def test_get_ile_erisim_reddedilir(self):
+        from kusur_takip.views import push_abone_ol
+        req = self.rf.get('/push/abone/')
+        req.user = self.ali
+        self.assertEqual(push_abone_ol(req).status_code, 403)
+
+    @override_settings(VAPID_PRIVATE_KEY='')
+    def test_bildirim_gonder_cokmeden_calisir(self):
+        """Push devre dışı/abonelik olsa da bildirim_gonder uygulama içi bildirimi oluşturur."""
+        from kusur_takip.models import bildirim_gonder, Bildirim, PushAbonelik
+        PushAbonelik.objects.create(user=self.ali, endpoint='https://push.example/x', p256dh='k', auth='a')
+        b = bildirim_gonder(self.ali, 'Görev atandı', url='/dashboard/', tur='GOREV')
+        self.assertIsNotNone(b)
+        self.assertTrue(Bildirim.objects.filter(alici=self.ali, mesaj='Görev atandı').exists())

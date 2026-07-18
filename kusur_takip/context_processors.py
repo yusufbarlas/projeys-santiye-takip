@@ -1,4 +1,5 @@
 """Her şablona bildirim (🔔) verilerini enjekte eden context processor."""
+from django.conf import settings
 from django.utils import timezone
 
 from .models import AtamaSuresi, Bildirim
@@ -12,6 +13,8 @@ def bildirimler(request):
     ctx = {
         'bildirim_okunmamis_sayisi': qs.filter(okundu=False).count(),
         'bildirim_son_liste': list(qs[:8]),
+        # Web push: tarayıcı aboneliği için sunucunun VAPID public anahtarı
+        'vapid_public_key': getattr(settings, 'VAPID_PUBLIC_KEY', ''),
     }
     profile = getattr(user, 'userprofile', None)
     yonetici = user.is_superuser or user.is_staff

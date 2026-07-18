@@ -679,11 +679,50 @@ class Bildirim(models.Model):
         ordering = ['-created_at']
 
 
+class PushAbonelik(models.Model):
+    """Bir kullanıcının bir cihaz/tarayıcısının web push aboneliği (uygulama kapalıyken bildirim).
+
+    `endpoint` cihaza/tarayıcıya özgüdür — kullanıcıya değil. Aynı tarayıcıda başka bir
+    kullanıcı giriş yaparsa abonelik o kullanıcıya DEVREDİLİR (bkz. `push_abone_ol`), böylece
+    bildirim her zaman o an girişli kişiye gider; admin başka hesaba geçip test yapınca kendi
+    hesabına dönünce yanlış bildirim almaz.
+    """
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='push_abonelikleri', verbose_name="Kullanıcı")
+    endpoint = models.URLField(max_length=500, unique=True, verbose_name="Endpoint")
+    p256dh = models.CharField(max_length=200, verbose_name="p256dh anahtarı")
+    auth = models.CharField(max_length=100, verbose_name="auth anahtarı")
+    tarayici = models.CharField(max_length=200, blank=True, default='', verbose_name="Tarayıcı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Abone Tarihi")
+
+    def abonelik_bilgisi(self):
+        """pywebpush'un beklediği subscription_info sözlüğü."""
+        return {"endpoint": self.endpoint, "keys": {"p256dh": self.p256dh, "auth": self.auth}}
+
+    def __str__(self):
+        return f"{self.user.username} — {self.endpoint[:40]}"
+
+    class Meta:
+        verbose_name = "Push Aboneliği"
+        verbose_name_plural = "Push Abonelikleri"
+
+
+def _push_dene(alici, mesaj, url):
+    """Web push göndermeyi dener; altyapı yoksa/hata olursa SESSİZCE geçer.
+    Uygulama içi bildirim akışını asla bloklamaz veya bozmaz (best-effort)."""
+    try:
+        from .push import push_gonder
+        push_gonder(alici, mesaj, url)
+    except Exception:
+        pass
+
+
 def bildirim_gonder(alici, mesaj, url='', tur='GENEL'):
     """Tek bir kullanıcıya bildirim oluşturur. alici None ise sessizce atlar."""
     if alici is None:
         return None
-    return Bildirim.objects.create(alici=alici, mesaj=mesaj, url=url or '', tur=tur)
+    b = Bildirim.objects.create(alici=alici, mesaj=mesaj, url=url or '', tur=tur)
+    _push_dene(alici, mesaj, url)
+    return b
 
 
 def bildirim_gonder_coklu(aliciler, mesaj, url='', tur='GENEL'):
@@ -694,6 +733,7 @@ def bildirim_gonder_coklu(aliciler, mesaj, url='', tur='GENEL'):
             continue
         gorulen.add(alici.id)
         Bildirim.objects.create(alici=alici, mesaj=mesaj, url=url or '', tur=tur)
+        _push_dene(alici, mesaj, url)
 
 
 # ===================== ŞANTİYE ATAMA SÜRESİ =====================

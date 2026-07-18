@@ -100,6 +100,10 @@ urlpatterns = [
     path('bildirimler/sayi/', views.bildirim_sayisi_json, name='bildirim_sayisi'),
     path('bildirim/<int:pk>/ac/', views.bildirim_ac, name='bildirim_ac'),
 
+    # Web Push abonelik (uygulama kapalıyken bildirim)
+    path('push/abone/', views.push_abone_ol, name='push_abone_ol'),
+    path('push/iptal/', views.push_abonelik_iptal, name='push_abonelik_iptal'),
+
     # CİMER Şikayet Yönetim İşlemleri
     path('cimer/', views.CimerSikayetListView.as_view(), name='cimer_listesi'),
     path('cimer/ekle/', views.CimerSikayetEkleView.as_view(), name='cimer_ekle'),

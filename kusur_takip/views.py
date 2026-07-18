@@ -2232,6 +2232,53 @@ def bildirim_sayisi_json(request):
     return JsonResponse({'okunmamis': sayi})
 
 
+# --- WEB PUSH ABONELİĞİ (uygulama kapalıyken bildirim) ---
+
+@login_required
+def push_abone_ol(request):
+    """Tarayıcının push aboneliğini O AN girişli kullanıcıya bağlar.
+
+    `endpoint` benzersizdir (cihaza özgü): aynı endpoint başka kullanıcıya kayıtlıysa
+    update_or_create onu şimdiki kullanıcıya DEVREDER. Böylece bir cihazda hesap değişince
+    bildirim her zaman girişli kişiye gider (admin test için hesap değiştirdiğinde kritik)."""
+    if request.method != 'POST':
+        return HttpResponseForbidden()
+    try:
+        veri = json.loads(request.body.decode('utf-8'))
+        endpoint = veri['endpoint']
+        p256dh = veri['keys']['p256dh']
+        auth = veri['keys']['auth']
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({'ok': False, 'hata': 'Geçersiz abonelik verisi'}, status=400)
+    from .models import PushAbonelik
+    PushAbonelik.objects.update_or_create(
+        endpoint=endpoint,
+        defaults={
+            'user': request.user,
+            'p256dh': p256dh,
+            'auth': auth,
+            'tarayici': request.META.get('HTTP_USER_AGENT', '')[:200],
+        },
+    )
+    return JsonResponse({'ok': True})
+
+
+@login_required
+def push_abonelik_iptal(request):
+    """Aboneliği siler (kullanıcı bildirimi kapatınca ya da çıkış yaparken).
+    Endpoint kime kayıtlıysa onu siler — logout'ta bu cihaza artık push gitmez."""
+    if request.method != 'POST':
+        return HttpResponseForbidden()
+    try:
+        endpoint = json.loads(request.body.decode('utf-8')).get('endpoint', '')
+    except ValueError:
+        endpoint = ''
+    if endpoint:
+        from .models import PushAbonelik
+        PushAbonelik.objects.filter(endpoint=endpoint).delete()
+    return JsonResponse({'ok': True})
+
+
 # --- PERSONEL DURUMU: KİM HANGİ ŞANTİYEDE (SADECE ADMIN) ---
 
 class PersonelDurumView(LoginRequiredMixin, AdminRequiredMixin, TemplateView):

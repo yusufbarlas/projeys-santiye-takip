@@ -1,6 +1,7 @@
-{% load static %}// Şantiye Takip — Service Worker (PWA kabuğu). Bildirim/push YOK; sadece
-// kurulabilirlik + çevrimdışı kabuk. Sürüm artınca eski önbellek temizlenir.
-const SURUM = 'st-v1';
+{% load static %}// Şantiye Takip — Service Worker (PWA kabuğu + web push).
+// Kurulabilirlik + çevrimdışı kabuk + uygulama kapalıyken bildirim.
+// Sürüm artınca eski önbellek temizlenir.
+const SURUM = 'st-v2';
 const KABUK = 'kabuk-' + SURUM;
 
 // Çevrimdışıyken de açılabilmesi için önden saklanan çekirdek varlıklar
@@ -50,4 +51,36 @@ self.addEventListener('fetch', (e) => {
       })
     );
   }
+});
+
+// --- WEB PUSH: uygulama kapalı olsa bile bildirim göster ---
+self.addEventListener('push', (e) => {
+  let veri = {};
+  try { veri = e.data ? e.data.json() : {}; }
+  catch (x) { veri = { mesaj: e.data ? e.data.text() : '' }; }
+  const baslik = veri.baslik || 'Şantiye Takip';
+  const secenekler = {
+    body: veri.mesaj || '',
+    icon: '{% static "icons/icon-192.png" %}',
+    badge: '{% static "icons/icon-192.png" %}',
+    data: { url: veri.url || '/' },
+    vibrate: [90, 40, 90],       // titreşim (cihaz destekliyorsa)
+    tag: 'santiye-bildirim',
+    renotify: true,
+  };
+  e.waitUntil(self.registration.showNotification(baslik, secenekler));
+});
+
+// Bildirime tıklayınca ilgili sayfayı aç (açık sekme varsa ona odaklan)
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const hedef = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((liste) => {
+      for (const c of liste) {
+        if ('focus' in c) { try { c.navigate(hedef); } catch (x) {} return c.focus(); }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(hedef);
+    })
+  );
 });
