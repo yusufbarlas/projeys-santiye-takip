@@ -44,6 +44,10 @@ def _gonder_arkaplan(abonelikler, payload):
                 vapid_private_key=settings.VAPID_PRIVATE_KEY,
                 # pywebpush claims sözlüğüne 'exp' ekleyip değiştirir → her çağrıda taze kopya ver.
                 vapid_claims={'sub': settings.VAPID_CLAIMS_EMAIL},
+                # Urgency=high: özellikle iOS'ta bildirimi gecikmeden/kısılmadan teslim ettirir.
+                # TTL 12 saat: cihaz o an kapalıysa açılınca yine teslim edilir.
+                ttl=43200,
+                headers={'Urgency': 'high'},
                 timeout=10,
             )
         except WebPushException as e:
