@@ -1,10 +1,18 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
+from django.views.generic import TemplateView
 from . import views
 
 urlpatterns = [
     # Dashboard / Ana Sayfa
     path('', views.DashboardView.as_view(), name='dashboard'),
+
+    # PWA: manifest, service worker (kök kapsam) ve çevrimdışı sayfası — hepsi herkese açık
+    path('manifest.json', TemplateView.as_view(
+        template_name='manifest.json', content_type='application/manifest+json'), name='manifest'),
+    path('sw.js', TemplateView.as_view(
+        template_name='sw.js', content_type='application/javascript'), name='service_worker'),
+    path('offline/', TemplateView.as_view(template_name='offline.html'), name='offline'),
     
     # Kimlik Doğrulama (Auth)
     path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),

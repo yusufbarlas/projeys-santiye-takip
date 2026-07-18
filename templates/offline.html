@@ -1,0 +1,28 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Çevrimdışı · Şantiye Takip</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <style>
+        .cd-kutu { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+                   justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }
+        .cd-ikon { width: 96px; height: 96px; }
+        .cd-kutu h1 { font-size: 1.4rem; color: var(--text-primary); }
+        .cd-kutu p { color: var(--text-secondary); max-width: 360px; }
+        .cd-kutu button { margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div class="cd-kutu">
+        <img class="cd-ikon" src="{% static 'icons/icon-192.png' %}" alt="Şantiye Takip">
+        <h1>Çevrimdışısınız</h1>
+        <p>İnternet bağlantısı bulunamadı. Bağlantı gelince sayfayı yenileyin —
+           kaydettiğiniz veriler için internet gerekir.</p>
+        <button class="btn-primary" onclick="location.reload()">
+            <i class="fa-solid fa-rotate-right"></i> Yeniden Dene
+        </button>
+    </div>
+</body>
+</html>

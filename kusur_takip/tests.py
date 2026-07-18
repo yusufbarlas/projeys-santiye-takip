@@ -1502,3 +1502,47 @@ class PuantajGeofenceTest(TestCase):
         r = c.get(reverse('santiye_ekle'))
         self.assertContains(r, 'id_enlem')
         self.assertContains(r, 'konumumu-kullan')
+
+
+class PWATest(TestCase):
+    """PWA: manifest, service worker ve çevrimdışı sayfası (bildirim/push yok)."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def test_manifest_acik_ve_dogru_tip(self):
+        r = self.client.get(reverse('manifest'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/manifest+json')
+        import json
+        veri = json.loads(r.content.decode())   # geçerli JSON olmalı (tarayıcı yoksa kurmaz)
+        self.assertEqual(veri['display'], 'standalone')
+        self.assertEqual(veri['start_url'], '/')
+        amaclar = {i['purpose'] for i in veri['icons']}
+        self.assertIn('maskable', amaclar)
+
+    def test_service_worker_acik_ve_js(self):
+        r = self.client.get(reverse('service_worker'))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('javascript', r['Content-Type'])
+        icerik = r.content.decode()
+        self.assertIn("addEventListener('install'", icerik)
+        self.assertIn('/offline/', icerik)
+
+    def test_offline_sayfasi_acik(self):
+        r = self.client.get(reverse('offline'))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Çevrimdışısınız')
+
+    def test_pwa_giris_gerektirmez(self):
+        # Kurulum varlıkları herkese açık olmalı (login sayfasından önce de erişilir)
+        for ad in ('manifest', 'service_worker', 'offline'):
+            self.assertEqual(self.client.get(reverse(ad)).status_code, 200)
+
+    def test_base_manifest_ve_sw_baglantisi(self):
+        admin = User.objects.create_superuser('admin_pwa', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_pwa', password='Sifre12345!')
+        r = self.client.get(reverse('dashboard'))
+        self.assertContains(r, 'rel="manifest"')
+        self.assertContains(r, 'serviceWorker')
+        self.assertContains(r, 'apple-touch-icon')

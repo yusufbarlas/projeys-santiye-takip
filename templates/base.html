@@ -8,6 +8,16 @@
     if(localStorage.getItem('sidebarCollapsed')==='1'){document.documentElement.classList.add('sidebar-collapsed');}}catch(e){}})();</script>
     <title>{% block title %}Şantiye Takip{% endblock %}</title>
     {% load static cache_bust %}
+
+    <!-- PWA: ana ekrana eklenebilir, tam ekran, çevrimdışı kabuk (bildirim/push YOK) -->
+    <link rel="manifest" href="{% url 'manifest' %}">
+    <meta name="theme-color" content="#14171c">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Şantiye Takip">
+    <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+
     <!-- Ortak CSS (önbellek kırma: dosya değişince otomatik tazelenir) -->
     <link rel="stylesheet" href="{% static_v 'css/styles.css' %}">
     <!-- FontAwesome (İkonlar için) -->
@@ -434,6 +444,15 @@
         })();
     </script>
     {% endif %}
+
+    <!-- PWA service worker kaydı (bildirim/push yok; kurulabilirlik + çevrimdışı kabuk) -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('{% url "service_worker" %}').catch(function () {});
+            });
+        }
+    </script>
 
 </body>
 </html>
