@@ -83,7 +83,41 @@
                     </div>
                     {% endif %}
                 </div>
+
+                {% if sikayet.giris_notu or sikayet.kapanis_notu %}
+                <div class="not-listesi">
+                    {% if sikayet.giris_notu %}
+                    <div class="not-item">
+                        <span class="not-baslik"><i class="fa-solid fa-play"></i> Giriş Notu (İşe Başlama)</span>
+                        <p class="not-metin">{{ sikayet.giris_notu }}</p>
+                    </div>
+                    {% endif %}
+                    {% if sikayet.kapanis_notu %}
+                    <div class="not-item">
+                        <span class="not-baslik"><i class="fa-solid fa-flag-checkered"></i> Kapanış Notu (İş Bitirme)</span>
+                        <p class="not-metin">{{ sikayet.kapanis_notu }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
+
+            {% if sikayet.baslangic_kanitlari.exists %}
+            <div class="glass-card info-card">
+                <h3><i class="fa-solid fa-clipboard-check"></i> İşe Başlama Kanıtı (Saha Girişi)</h3>
+                <div class="image-thumbnails-grid">
+                    {% for kanit in sikayet.baslangic_kanitlari.all %}
+                        {% if kanit.is_video %}
+                            <video src="{{ kanit.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                        {% else %}
+                            <a href="{{ kanit.image.url }}" data-fancybox="cimer-baslangic" data-caption="İşe Başlama Kanıtı" class="thumbnail-wrapper">
+                                <img src="{{ kanit.image.url }}" alt="Başlangıç Kanıtı">
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
 
             <!-- Görseller Karşılaştırma Alanı (Önce / Sonra) -->
             <div class="images-comparison">
@@ -191,22 +225,47 @@
                             </div>
                         {% endif %}
                         
-                        <!-- Usta Onarım Fotoğraf Yükleme Formu -->
+                        <!-- Usta Formu: OPEN -> İşe Başla (1. aşama) / IN_PROGRESS -> İşi Bitir (2. aşama) -->
                         {% if user.userprofile.role.can_upload_completed_image and sikayet.atanan_usta == user %}
+                            {% if sikayet.durum == 'OPEN' %}
+                            <form method="post" action="{% url 'cimer_durum_guncelle' sikayet.pk %}" enctype="multipart/form-data" class="action-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="basla">
+                                <div class="form-group">
+                                    <label for="id_baslangic_foto"><i class="fa-solid fa-camera"></i> Başlangıç Fotoğrafı:</label>
+                                    {{ basla_form.baslangic_foto }}
+                                </div>
+                                <div class="form-group">
+                                    <label for="id_baslangic_video"><i class="fa-solid fa-video"></i> Başlangıç Videosu (isteğe bağlı):</label>
+                                    {{ basla_form.baslangic_video }}
+                                    <small class="form-help" style="margin-top: 5px;">En az bir fotoğraf veya video zorunludur. Video en fazla 200 MB olabilir.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="id_giris_notu"><i class="fa-solid fa-pen"></i> Giriş Notu (zorunlu):</label>
+                                    {{ basla_form.giris_notu }}
+                                </div>
+                                <button type="submit" class="btn-success w-100">
+                                    <i class="fa-solid fa-play"></i> İşe Başla
+                                </button>
+                            </form>
+                            {% else %}
                             <form method="post" action="{% url 'cimer_durum_guncelle' sikayet.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="complete">
-                                
                                 <div class="form-group">
                                     <label for="id_completed_image"><i class="fa-solid fa-camera"></i> Tamamlanma Fotoğrafı Seçiniz:</label>
                                     {{ tamamla_form.completed_image }}
                                     <small class="form-help" style="margin-top: 5px;">CİMER şikayetini giderdiğinize dair onarım görsellerini yüklemeniz zorunludur.</small>
                                 </div>
-                                
+                                <div class="form-group">
+                                    <label for="id_kapanis_notu"><i class="fa-solid fa-pen"></i> Kapanış Notu (zorunlu):</label>
+                                    {{ tamamla_form.kapanis_notu }}
+                                </div>
                                 <button type="submit" class="btn-success w-100">
                                     <i class="fa-solid fa-check"></i> İşi Şef Kontrolüne Gönder
                                 </button>
                             </form>
+                            {% endif %}
                         {% else %}
                             {% if not user.userprofile.role.name == 'Şantiye Şefi' and not user.is_superuser and not user.is_staff %}
                             <div class="empty-action-msg">
@@ -519,6 +578,13 @@
         flex-direction: column;
         gap: 1.5rem;
     }
+
+    /* İki aşamalı kanıt akışı: notlar + başlangıç videosu */
+    .not-listesi { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .not-item { background: var(--elev-1); border-radius: var(--radius); padding: 0.75rem 1rem; border-left: 3px solid var(--status-master); }
+    .not-baslik { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem; }
+    .not-metin { margin: 0; color: var(--text-primary); white-space: pre-wrap; }
+    .kanit-video { width: 100%; max-width: 260px; border-radius: var(--radius); background: #000; }
 
     .current-state-box {
         background: var(--bg-subtle);

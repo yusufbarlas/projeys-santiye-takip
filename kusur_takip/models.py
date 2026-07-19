@@ -276,6 +276,7 @@ class Kusur(models.Model):
     STATUS_CHOICES = [
         ('PENDING_ASSIGN', 'Atama Bekliyor'),
         ('OPEN', 'Açık'),
+        ('IN_PROGRESS', 'Usta Sahada'),
         ('MASTER_CONTROL', 'Kısım Şefi Kontrolünde'),
         ('AWAITING_APPROVAL', 'Şantiye Şefi Onayında'),
         ('CLOSED', 'Kapatıldı'),
@@ -356,12 +357,16 @@ class Kusur(models.Model):
     )
     
     completed_image = models.ImageField(
-        upload_to='kusurlar/tamamlanan/', 
-        blank=True, 
-        null=True, 
+        upload_to='kusurlar/tamamlanan/',
+        blank=True,
+        null=True,
         verbose_name="Tamamlanma Fotoğrafı"
     )
-    
+
+    # İki aşamalı kanıt akışı: 1) usta işe başlarken zorunlu giriş notu, 2) işi bitirirken zorunlu kapanış notu.
+    giris_notu = models.TextField(blank=True, default='', verbose_name="İşe Başlama (Giriş) Notu")
+    kapanis_notu = models.TextField(blank=True, default='', verbose_name="İş Bitirme (Kapanış) Notu")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme Tarihi")
 
@@ -428,6 +433,30 @@ class KusurIlkGorseli(models.Model):
     class Meta:
         verbose_name = "Kusur İlk Görseli"
         verbose_name_plural = "Kusur İlk Görselleri"
+        ordering = ['created_at']
+
+
+class KusurBaslangicKaniti(models.Model):
+    """İşe başlama (1. aşama) kanıtı: usta sahaya girdiğinde çektiği foto VEYA video.
+    Her satır tek bir medya taşır (image DOLU ise foto, video DOLU ise video).
+    Video sıkıştırılmaz; boyut/tip doğrulaması formda yapılır (bkz. MahalVideoField)."""
+    defect = models.ForeignKey(
+        Kusur,
+        on_delete=models.CASCADE,
+        related_name='baslangic_kanitlari',
+        verbose_name="Kusur"
+    )
+    image = models.ImageField(upload_to='kusurlar/baslangic_kanit/', blank=True, null=True, verbose_name="Başlangıç Fotoğrafı")
+    video = models.FileField(upload_to='kusurlar/baslangic_video/', blank=True, null=True, verbose_name="Başlangıç Videosu")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    @property
+    def is_video(self):
+        return bool(self.video)
+
+    class Meta:
+        verbose_name = "Kusur Başlangıç Kanıtı"
+        verbose_name_plural = "Kusur Başlangıç Kanıtları"
         ordering = ['created_at']
 
 
@@ -550,6 +579,9 @@ class CimerSikayet(models.Model):
         verbose_name="Durum"
     )
     resmi_sure_sonu = models.DateField(verbose_name="Resmi Cevaplama/Aksiyon Süresi")
+    # İki aşamalı kanıt akışı (Kusur ile ikiz): işe başlarken giriş notu, bitirirken kapanış notu.
+    giris_notu = models.TextField(blank=True, default='', verbose_name="İşe Başlama (Giriş) Notu")
+    kapanis_notu = models.TextField(blank=True, default='', verbose_name="İş Bitirme (Kapanış) Notu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Kayıt Tarihi")
 
     @property
@@ -584,6 +616,28 @@ class CimerSikayetIlkGorseli(models.Model):
     class Meta:
         verbose_name = "CİMER Şikayeti İlk Görseli"
         verbose_name_plural = "CİMER Şikayeti İlk Görselleri"
+        ordering = ['created_at']
+
+
+class CimerSikayetBaslangicKaniti(models.Model):
+    """İşe başlama (1. aşama) kanıtı — Kusur ikizi. Foto VEYA video (her satır tek medya)."""
+    defect = models.ForeignKey(
+        CimerSikayet,
+        on_delete=models.CASCADE,
+        related_name='baslangic_kanitlari',
+        verbose_name="CİMER Şikayeti"
+    )
+    image = models.ImageField(upload_to='cimer/baslangic_kanit/', blank=True, null=True, verbose_name="Başlangıç Fotoğrafı")
+    video = models.FileField(upload_to='cimer/baslangic_video/', blank=True, null=True, verbose_name="Başlangıç Videosu")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    @property
+    def is_video(self):
+        return bool(self.video)
+
+    class Meta:
+        verbose_name = "CİMER Şikayeti Başlangıç Kanıtı"
+        verbose_name_plural = "CİMER Şikayeti Başlangıç Kanıtları"
         ordering = ['created_at']
 
 

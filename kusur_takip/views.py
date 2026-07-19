@@ -19,9 +19,9 @@ from django.http import JsonResponse
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Spacer, PageBreak
 
-from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
 from .export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
-from .forms import KusurEkleForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
+from .forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 
 # --- ŞANTİYE KAPSAM (VERİ İZOLASYONU) YARDIMCILARI ---
@@ -649,6 +649,7 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['gecmis'] = self.object.history.all().order_index_by_created_at() if hasattr(self.object.history.all(), 'order_index_by_created_at') else self.object.history.all().order_by('created_at')
         
         # Formları ekle
+        context['basla_form'] = KusurBaslaForm()
         context['tamamla_form'] = KusurTamamlaForm()
         context['red_form'] = KusurRedForm()
         context['kontrol_form'] = KusurKontrolForm()
@@ -670,35 +671,63 @@ def kusur_durum_guncelle(request, pk):
     new_status = old_status
     rejection_reason = None
 
-    # 1. USTANIN İŞİ TAMAMLAMASI (MASTER_CONTROL)
-    if action == 'complete':
-        # Durum yalnızca 'Açık' iken usta müdahale edebilir
+    # 1a. USTANIN İŞE BAŞLAMASI (OPEN -> IN_PROGRESS): giriş notu + foto/video zorunlu
+    if action == 'basla':
         if old_status != 'OPEN':
-            return HttpResponseForbidden("Bu kusur şu anda onarım aşamasında değil.")
+            return HttpResponseForbidden("Bu kusur şu anda başlama aşamasında değil.")
+        if not profile.can_upload_completed_image:
+            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+        if kusur.assigned_to != user:
+            return HttpResponseForbidden("Bu kusur size atanmamış.")
+
+        form = KusurBaslaForm(request.POST, request.FILES)
+        if form.is_valid():
+            new_status = 'IN_PROGRESS'
+            kusur.status = new_status
+            kusur.giris_notu = form.cleaned_data['giris_notu']
+            kusur.save()
+
+            for f in request.FILES.getlist('baslangic_foto'):
+                KusurBaslangicKaniti.objects.create(defect=kusur, image=f)
+            for v in request.FILES.getlist('baslangic_video'):
+                KusurBaslangicKaniti.objects.create(defect=kusur, video=v)
+
+            messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
+        else:
+            hata = form.non_field_errors() or form.errors.get('giris_notu')
+            messages.error(request, hata[0] if hata else "İşe başlamak için giriş notu ve en az bir fotoğraf/video zorunludur.")
+            return redirect('kusur_detay', pk=pk)
+
+    # 1b. USTANIN İŞİ TAMAMLAMASI (IN_PROGRESS -> MASTER_CONTROL): bitmiş foto + kapanış notu zorunlu
+    elif action == 'complete':
+        # İki aşamalı akış: usta önce işe başlamış (IN_PROGRESS) olmalı
+        if old_status != 'IN_PROGRESS':
+            return HttpResponseForbidden("İşi bitirebilmek için önce 'İşe Başla' adımını tamamlamalısınız.")
         # Kullanıcının completed image yükleme yetkisi var mı ve kusur ona mı atanmış?
         if not profile.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
         if kusur.assigned_to != user:
             return HttpResponseForbidden("Bu kusur size atanmamış.")
-            
+
         form = KusurTamamlaForm(request.POST, request.FILES)
         if form.is_valid():
             new_status = 'MASTER_CONTROL'
             kusur.status = new_status
-            
+            kusur.kapanis_notu = form.cleaned_data['kapanis_notu']
+
             # Gelen tüm dosyaları alalım
             files = request.FILES.getlist('completed_image')
             if files:
                 kusur.completed_image = files[0] # Geriye dönük uyumluluk için ilk görseli tamamlanma fotoğrafı olarak kaydet
             kusur.save()
-            
+
             # Tüm dosyaları KusurOnarimGorseli olarak kaydet
             for f in files:
                 KusurOnarimGorseli.objects.create(defect=kusur, image=f)
-                
+
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kısım şefi kontrolüne gönderildi.")
         else:
-            messages.error(request, "Tamamlanma fotoğrafı yüklenmesi zorunludur.")
+            messages.error(request, "Tamamlanma fotoğrafı ve kapanış notu yüklenmesi zorunludur.")
             return redirect('kusur_detay', pk=pk)
 
     # 2. ONAYLAMA İŞLEMLERİ (Kısım Şefi veya Şantiye Şefi)
@@ -750,10 +779,13 @@ def kusur_durum_guncelle(request, pk):
                 if kusur.assigned_to.userprofile.parent_manager != user:
                     return HttpResponseForbidden("Bu usta size bağlı değil.")
                 
-                new_status = 'OPEN'
+                # İki aşamalı akış: iş zaten başlamış olduğundan IN_PROGRESS'e döner
+                # (giriş notu + başlangıç kanıtı korunur, usta yalnızca tamamlamayı yineler).
+                new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
                 kusur.status = new_status
                 kusur.completed_image = None
+                kusur.kapanis_notu = ''
                 kusur.save()
                 kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
                 kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
@@ -765,10 +797,11 @@ def kusur_durum_guncelle(request, pk):
                 if not is_authorized:
                     return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
                 
-                new_status = 'OPEN'
+                new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
                 kusur.status = new_status
                 kusur.completed_image = None
+                kusur.kapanis_notu = ''
                 kusur.save()
                 kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
                 kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
@@ -1331,6 +1364,7 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['gecmis'] = self.object.history.all().order_by('created_at')
+        context['basla_form'] = CimerSikayetBaslaForm()
         context['tamamla_form'] = CimerSikayetTamamlaForm()
         context['red_form'] = CimerSikayetRedForm()
         context['kontrol_form'] = CimerSikayetKontrolForm()
@@ -1352,10 +1386,37 @@ def cimer_durum_guncelle(request, pk):
     new_status = old_status
     rejection_reason = None
 
-    # 1. USTANIN İŞİ TAMAMLAMASI (CONTROL aşamasına gönderir)
-    if action == 'complete':
-        if old_status not in ['OPEN', 'IN_PROGRESS']:
-            return HttpResponseForbidden("Bu şikayet şu anda tamamlanma aşamasında değil.")
+    # 1a. USTANIN İŞE BAŞLAMASI (OPEN -> IN_PROGRESS): giriş notu + foto/video zorunlu
+    if action == 'basla':
+        if old_status != 'OPEN':
+            return HttpResponseForbidden("Bu şikayet şu anda başlama aşamasında değil.")
+        if not profile.role or not profile.role.can_upload_completed_image:
+            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+        if sikayet.atanan_usta != user:
+            return HttpResponseForbidden("Bu şikayet size atanmamış.")
+
+        form = CimerSikayetBaslaForm(request.POST, request.FILES)
+        if form.is_valid():
+            new_status = 'IN_PROGRESS'
+            sikayet.durum = new_status
+            sikayet.giris_notu = form.cleaned_data['giris_notu']
+            sikayet.save()
+
+            for f in request.FILES.getlist('baslangic_foto'):
+                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, image=f)
+            for v in request.FILES.getlist('baslangic_video'):
+                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, video=v)
+
+            messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
+        else:
+            hata = form.non_field_errors() or form.errors.get('giris_notu')
+            messages.error(request, hata[0] if hata else "İşe başlamak için giriş notu ve en az bir fotoğraf/video zorunludur.")
+            return redirect('cimer_detay', pk=pk)
+
+    # 1b. USTANIN İŞİ TAMAMLAMASI (IN_PROGRESS -> CONTROL): bitmiş foto + kapanış notu zorunlu
+    elif action == 'complete':
+        if old_status != 'IN_PROGRESS':
+            return HttpResponseForbidden("İşi bitirebilmek için önce 'İşe Başla' adımını tamamlamalısınız.")
         if not profile.role or not profile.role.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
         if sikayet.atanan_usta != user:
@@ -1365,6 +1426,7 @@ def cimer_durum_guncelle(request, pk):
         if form.is_valid():
             new_status = 'CONTROL'
             sikayet.durum = new_status
+            sikayet.kapanis_notu = form.cleaned_data['kapanis_notu']
             sikayet.save()
 
             # Çoklu görselleri kaydet
@@ -1374,7 +1436,7 @@ def cimer_durum_guncelle(request, pk):
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
         else:
-            messages.error(request, "Tamamlanma fotoğrafı yüklenmesi zorunludur.")
+            messages.error(request, "Tamamlanma fotoğrafı ve kapanış notu yüklenmesi zorunludur.")
             return redirect('cimer_detay', pk=pk)
 
     # 2. ŞEF ONAY/KONTROLÜ
@@ -1419,6 +1481,7 @@ def cimer_durum_guncelle(request, pk):
                 new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
                 sikayet.durum = new_status
+                sikayet.kapanis_notu = ''
                 sikayet.save()
                 # Görselleri temizle
                 sikayet.onarim_gorselleri.all().delete()

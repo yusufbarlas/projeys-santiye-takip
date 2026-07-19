@@ -23,6 +23,8 @@
                     <span class="badge badge-pending">Atama Bekliyor</span>
                 {% elif kusur.status == 'OPEN' %}
                     <span class="badge badge-open">Açık</span>
+                {% elif kusur.status == 'IN_PROGRESS' %}
+                    <span class="badge badge-master">Usta Sahada</span>
                 {% elif kusur.status == 'MASTER_CONTROL' %}
                     <span class="badge badge-master">Kısım Şefi Kontrolünde</span>
                 {% elif kusur.status == 'AWAITING_APPROVAL' %}
@@ -66,7 +68,41 @@
                     </div>
                     {% endif %}
                 </div>
+
+                {% if kusur.giris_notu or kusur.kapanis_notu %}
+                <div class="not-listesi">
+                    {% if kusur.giris_notu %}
+                    <div class="not-item">
+                        <span class="not-baslik"><i class="fa-solid fa-play"></i> Giriş Notu (İşe Başlama)</span>
+                        <p class="not-metin">{{ kusur.giris_notu }}</p>
+                    </div>
+                    {% endif %}
+                    {% if kusur.kapanis_notu %}
+                    <div class="not-item">
+                        <span class="not-baslik"><i class="fa-solid fa-flag-checkered"></i> Kapanış Notu (İş Bitirme)</span>
+                        <p class="not-metin">{{ kusur.kapanis_notu }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
+
+            {% if kusur.baslangic_kanitlari.exists %}
+            <div class="glass-card info-card">
+                <h3><i class="fa-solid fa-clipboard-check"></i> İşe Başlama Kanıtı (Saha Girişi)</h3>
+                <div class="image-thumbnails-grid">
+                    {% for kanit in kusur.baslangic_kanitlari.all %}
+                        {% if kanit.is_video %}
+                            <video src="{{ kanit.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                        {% else %}
+                            <a href="{{ kanit.image.url }}" data-fancybox="kusur-baslangic" data-caption="İşe Başlama Kanıtı" class="thumbnail-wrapper">
+                                <img src="{{ kanit.image.url }}" alt="Başlangıç Kanıtı">
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
 
             <!-- Görseller Karşılaştırma Alanı (Önce / Sonra) -->
             <div class="images-comparison">
@@ -166,19 +202,55 @@
 
                 <div class="actions-wrapper">
                     
-                    <!-- 1. AÇIK (OPEN) DURUMU: USTA İŞİ TAMAMLAR -->
+                    <!-- 1. AÇIK (OPEN) DURUMU: USTA İŞE BAŞLAR (1. AŞAMA) -->
                     {% if kusur.status == 'OPEN' %}
                         {% if user.userprofile.can_upload_completed_image and kusur.assigned_to == user %}
                             <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
+                                <input type="hidden" name="action" value="basla">
+
+                                <div class="form-group">
+                                    <label for="id_baslangic_foto"><i class="fa-solid fa-camera"></i> Başlangıç Fotoğrafı:</label>
+                                    {{ basla_form.baslangic_foto }}
+                                </div>
+                                <div class="form-group">
+                                    <label for="id_baslangic_video"><i class="fa-solid fa-video"></i> Başlangıç Videosu (isteğe bağlı):</label>
+                                    {{ basla_form.baslangic_video }}
+                                    <small class="form-help" style="margin-top: 5px;">En az bir fotoğraf veya video zorunludur. Video en fazla 200 MB olabilir.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="id_giris_notu"><i class="fa-solid fa-pen"></i> Giriş Notu (zorunlu):</label>
+                                    {{ basla_form.giris_notu }}
+                                </div>
+
+                                <button type="submit" class="btn-success w-100">
+                                    <i class="fa-solid fa-play"></i> İşe Başla
+                                </button>
+                            </form>
+                        {% else %}
+                            <div class="empty-action-msg">
+                                <i class="fa-solid fa-lock"></i>
+                                <p>Kusur şu anda <strong>Açık</strong> durumundadır. Taşeron ustanın işe başlaması bekleniyor.</p>
+                            </div>
+                        {% endif %}
+
+                    <!-- 1b. USTA SAHADA (IN_PROGRESS) DURUMU: USTA İŞİ BİTİRİR (2. AŞAMA) -->
+                    {% elif kusur.status == 'IN_PROGRESS' %}
+                        {% if user.userprofile.can_upload_completed_image and kusur.assigned_to == user %}
+                            <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
+                                {% csrf_token %}
                                 <input type="hidden" name="action" value="complete">
-                                
+
                                 <div class="form-group">
                                     <label for="id_completed_image"><i class="fa-solid fa-camera"></i> Tamamlanma Fotoğrafı Seçiniz:</label>
                                     {{ tamamla_form.completed_image }}
                                     <small class="form-help" style="margin-top: 5px;">Kusuru giderdiğinize dair yaptığınız imalatın fotoğrafını yüklemeniz zorunludur.</small>
                                 </div>
-                                
+                                <div class="form-group">
+                                    <label for="id_kapanis_notu"><i class="fa-solid fa-pen"></i> Kapanış Notu (zorunlu):</label>
+                                    {{ tamamla_form.kapanis_notu }}
+                                </div>
+
                                 <button type="submit" class="btn-success w-100">
                                     <i class="fa-solid fa-check"></i> İşi Tamamlandı Olarak İşaretle
                                 </button>
@@ -186,7 +258,7 @@
                         {% else %}
                             <div class="empty-action-msg">
                                 <i class="fa-solid fa-lock"></i>
-                                <p>Kusur şu anda <strong>Açık</strong> durumundadır. Taşeron ustanın onarım fotoğrafı yüklemesi bekleniyor.</p>
+                                <p>Kusur şu anda <strong>Usta Sahada</strong> aşamasındadır. Taşeron ustanın işi bitirip tamamlama fotoğrafı yüklemesi bekleniyor.</p>
                             </div>
                         {% endif %}
 
@@ -324,7 +396,7 @@
         <div class="timeline">
             {% for log in gecmis %}
             <div class="timeline-item">
-                <div class="timeline-node {% if log.new_status == 'CLOSED' %}node-closed{% elif log.new_status == 'OPEN' and log.old_status != 'OPEN' %}node-open{% elif log.new_status == 'MASTER_CONTROL' %}node-master{% else %}node-awaiting{% endif %}"></div>
+                <div class="timeline-node {% if log.new_status == 'CLOSED' %}node-closed{% elif log.new_status == 'OPEN' and log.old_status != 'OPEN' %}node-open{% elif log.new_status == 'MASTER_CONTROL' or log.new_status == 'IN_PROGRESS' %}node-master{% else %}node-awaiting{% endif %}"></div>
                 <div class="timeline-content">
                     <div class="timeline-meta">
                         <span class="timeline-user"><i class="fa-solid fa-user-circle"></i> {{ log.changed_by.get_full_name|default:log.changed_by.username }} ({{ log.changed_by.userprofile.role.name|default:"Rol Tanımsız" }})</span>
@@ -572,9 +644,17 @@
     }
 
     .status-OPEN { color: var(--status-open); }
+    .status-IN_PROGRESS { color: var(--status-master); }
     .status-MASTER_CONTROL { color: var(--status-master); }
     .status-AWAITING_APPROVAL { color: var(--status-awaiting); }
     .status-CLOSED { color: var(--status-closed); }
+
+    /* İki aşamalı kanıt akışı: notlar + başlangıç videosu */
+    .not-listesi { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .not-item { background: var(--elev-1); border-radius: var(--radius); padding: 0.75rem 1rem; border-left: 3px solid var(--status-master); }
+    .not-baslik { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem; }
+    .not-metin { margin: 0; color: var(--text-primary); white-space: pre-wrap; }
+    .kanit-video { width: 100%; max-width: 260px; border-radius: var(--radius); background: #000; }
 
     .actions-wrapper {
         flex-grow: 1;

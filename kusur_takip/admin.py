@@ -3,8 +3,9 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
 from .models import (
     UserProfile, Kusur, KusurGecmisi, SantiyeRolu, Santiye,
-    KusurOnarimGorseli, KusurKontrolGorseli,
-    CimerSikayet, CimerSikayetGecmisi, Puantaj, Mola, Bildirim,
+    KusurOnarimGorseli, KusurKontrolGorseli, KusurBaslangicKaniti,
+    CimerSikayet, CimerSikayetGecmisi, CimerSikayetBaslangicKaniti,
+    Puantaj, Mola, Bildirim,
     AyrilanPersonel, AtamaSuresi,
     Ada, Blok, Daire, Mahal,
 )
@@ -45,6 +46,10 @@ class KusurKontrolGorseliInline(admin.TabularInline):
     model = KusurKontrolGorseli
     extra = 1
 
+class KusurBaslangicKanitiInline(admin.TabularInline):
+    model = KusurBaslangicKaniti
+    extra = 0
+
 @admin.register(Kusur)
 class KusurAdmin(admin.ModelAdmin):
     list_display = ('title', 'santiye', 'ada', 'blok', 'daire', 'mahal', 'status', 'assigned_to', 'created_at')
@@ -52,7 +57,7 @@ class KusurAdmin(admin.ModelAdmin):
     search_fields = ('title', 'description', 'ada__ad', 'blok__ad', 'daire__ad', 'mahal__ad')
     autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'assigned_to')
     readonly_fields = ('created_at', 'updated_at')
-    inlines = [KusurOnarimGorseliInline, KusurKontrolGorseliInline]
+    inlines = [KusurBaslangicKanitiInline, KusurOnarimGorseliInline, KusurKontrolGorseliInline]
 
 
 @admin.register(Santiye)
@@ -63,12 +68,17 @@ class SantiyeAdmin(admin.ModelAdmin):
     filter_horizontal = ('sefler',)
 
 
+class CimerSikayetBaslangicKanitiInline(admin.TabularInline):
+    model = CimerSikayetBaslangicKaniti
+    extra = 0
+
 @admin.register(CimerSikayet)
 class CimerSikayetAdmin(admin.ModelAdmin):
     list_display = ('baslik', 'santiye', 'ada', 'blok', 'daire', 'durum', 'atanan_usta', 'resmi_sure_sonu', 'created_at')
     list_filter = ('santiye', 'durum', 'atanan_usta')
     search_fields = ('baslik', 'sikayet_no', 'hak_sahibi', 'detay')
     autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'atanan_usta')
+    inlines = [CimerSikayetBaslangicKanitiInline]
 
 
 # --- KONUM MASTER DATA (yalnızca admin/superuser) ---

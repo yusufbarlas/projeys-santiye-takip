@@ -138,6 +138,40 @@ class MultipleImageField(forms.ImageField):
         return result
 
 
+# --- Video yükleme (iki aşamalı kanıt akışı) ---
+# Video SIKIŞTIRILMAZ; yalnızca boyut + tip doğrulaması yapılır. nginx tarafında
+# client_max_body_size da yükseltilmelidir (bkz. deploy/nginx-santiye.conf).
+VIDEO_AZAMI_BOYUT = 200 * 1024 * 1024  # 200 MB
+VIDEO_IZINLI_UZANTILAR = ('.mp4', '.mov', '.m4v', '.webm')
+VIDEO_IZINLI_TIPLER = ('video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', '')
+
+
+def _video_dogrula(dosya):
+    """Tek bir yüklenen video dosyasını boyut ve tip açısından doğrular."""
+    if dosya.size > VIDEO_AZAMI_BOYUT:
+        mb = VIDEO_AZAMI_BOYUT // (1024 * 1024)
+        raise forms.ValidationError(f"Video en fazla {mb} MB olabilir. Lütfen daha kısa/küçük bir video yükleyin.")
+    ad = (dosya.name or '').lower()
+    tip = getattr(dosya, 'content_type', '') or ''
+    # Mobil tarayıcılar content_type'ı boş/yanlış gönderebildiğinden uzantı ile de kontrol edilir.
+    if not ad.endswith(VIDEO_IZINLI_UZANTILAR) and tip not in VIDEO_IZINLI_TIPLER:
+        raise forms.ValidationError("Geçersiz video biçimi. Yalnızca MP4, MOV, M4V veya WEBM kabul edilir.")
+    return dosya
+
+
+class MultipleVideoField(forms.FileField):
+    """Çoklu video yükleme alanı (MultipleImageField'in video karşılığı)."""
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', MultipleFileInput(attrs={'multiple': True, 'class': 'form-control', 'accept': 'video/*'}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            return [_video_dogrula(single_file_clean(d, initial)) for d in data]
+        return _video_dogrula(single_file_clean(data, initial))
+
+
 class KusurEkleForm(KonumAlanlariMixin, forms.ModelForm):
     santiye = forms.ModelChoiceField(
         queryset=Santiye.objects.none(),
@@ -306,9 +340,39 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
         return instance
 
 
+class KusurBaslaForm(forms.Form):
+    """1. aşama — İşe başlama: usta sahaya girdiğinde foto/video + zorunlu giriş notu."""
+    baslangic_foto = MultipleImageField(
+        label="Başlangıç Fotoğrafı (Çoklu Seçilebilir)",
+        required=False
+    )
+    baslangic_video = MultipleVideoField(
+        label="Başlangıç Videosu (İsteğe Bağlı)",
+        required=False
+    )
+    giris_notu = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Sahadaki mevcut durumu, yapacağınız işi kısaca yazınız...'}),
+        label="Giriş Notu",
+        required=True
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        fotolar = cleaned.get('baslangic_foto') or []
+        videolar = cleaned.get('baslangic_video') or []
+        if not fotolar and not videolar:
+            raise forms.ValidationError("İşe başlamak için en az bir fotoğraf veya video yüklemelisiniz.")
+        return cleaned
+
+
 class KusurTamamlaForm(forms.Form):
     completed_image = MultipleImageField(
         label="Tamamlanma Fotoğrafı (Çoklu Seçilebilir)",
+        required=True
+    )
+    kapanis_notu = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Yapılan imalatı, kullanılan malzemeyi kısaca yazınız...'}),
+        label="Kapanış Notu",
         required=True
     )
 
@@ -650,9 +714,39 @@ class TalepRedForm(forms.Form):
     )
 
 
+class CimerSikayetBaslaForm(forms.Form):
+    """1. aşama — İşe başlama (Kusur ikizi): foto/video + zorunlu giriş notu."""
+    baslangic_foto = MultipleImageField(
+        label="Başlangıç Fotoğrafı (Çoklu Seçilebilir)",
+        required=False
+    )
+    baslangic_video = MultipleVideoField(
+        label="Başlangıç Videosu (İsteğe Bağlı)",
+        required=False
+    )
+    giris_notu = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Sahadaki mevcut durumu, yapacağınız işi kısaca yazınız...'}),
+        label="Giriş Notu",
+        required=True
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        fotolar = cleaned.get('baslangic_foto') or []
+        videolar = cleaned.get('baslangic_video') or []
+        if not fotolar and not videolar:
+            raise forms.ValidationError("İşe başlamak için en az bir fotoğraf veya video yüklemelisiniz.")
+        return cleaned
+
+
 class CimerSikayetTamamlaForm(forms.Form):
     completed_image = MultipleImageField(
         label="Tamamlanma Fotoğrafı (Çoklu Seçilebilir)",
+        required=True
+    )
+    kapanis_notu = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Yapılan imalatı, kullanılan malzemeyi kısaca yazınız...'}),
+        label="Kapanış Notu",
         required=True
     )
 

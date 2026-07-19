@@ -1650,3 +1650,174 @@ class SqliteEszamanlilikTest(TestCase):
         if mode == 'memory':
             self.skipTest('Bellek-içi test veritabanı — WAL yalnızca dosya tabanlıda')
         self.assertEqual(mode, 'wal')
+
+
+class IkiAsamaliKanitAkisiTest(TestCase):
+    """Özellik A — iki aşamalı kanıt akışı: usta önce 'İşe Başla' (foto/video + giriş
+    notu → IN_PROGRESS), sonra 'İşi Bitir' (bitmiş foto + kapanış notu → kontrol).
+    Kusur ve CİMER ikizdir; her iki tarafı da doğrular."""
+
+    def setUp(self):
+        self.gecici_medya = tempfile.mkdtemp()
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_ka', 'a@a.com', 'Sifre12345!')
+        self.santiye = Santiye.objects.create(name='Kanıt Şantiyesi')
+        self.usta_rol = SantiyeRolu.objects.create(
+            name='Taşeron Usta', can_upload_completed_image=True, can_view_defects=True,
+        )
+        self.usta = User.objects.create_user('usta_ka', password='Sifre12345!')
+        prof = self.usta.userprofile
+        prof.role = self.usta_rol
+        prof.santiye = self.santiye
+        prof.save()
+        prof.santiyeler.add(self.santiye)
+
+        self.kusur = Kusur.objects.create(
+            santiye=self.santiye, title='Boya', description='x', **_konum(self.santiye),
+            created_by=self.admin, assigned_to=self.usta, status='OPEN',
+        )
+
+    def tearDown(self):
+        shutil.rmtree(self.gecici_medya, ignore_errors=True)
+
+    @staticmethod
+    def _foto(ad='foto.jpg'):
+        img = Image.new('RGB', (320, 240), (120, 90, 60))
+        tampon = io.BytesIO()
+        img.save(tampon, format='JPEG')
+        return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
+
+    @staticmethod
+    def _video(ad='klip.mp4', boyut=2048):
+        return SimpleUploadedFile(ad, b'0' * boyut, content_type='video/mp4')
+
+    def _giris(self):
+        self.client.login(username='usta_ka', password='Sifre12345!')
+
+    # --- KUSUR: 1. AŞAMA (İŞE BAŞLAMA) ---
+
+    def test_usta_ise_baslayinca_in_progress_ve_kanit_kaydedilir(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'basla', 'giris_notu': 'Sahaya girildi, boya kabarmış',
+                'baslangic_foto': self._foto(), 'baslangic_video': self._video(),
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'IN_PROGRESS')
+        self.assertEqual(self.kusur.giris_notu, 'Sahaya girildi, boya kabarmış')
+        self.assertEqual(self.kusur.baslangic_kanitlari.count(), 2)
+        videolu = [k for k in self.kusur.baslangic_kanitlari.all() if k.is_video]
+        self.assertEqual(len(videolu), 1, 'tam olarak bir video kanıtı olmalı')
+
+    def test_giris_notusuz_baslama_reddedilir(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'basla', 'giris_notu': '', 'baslangic_foto': self._foto(),
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'OPEN', 'giriş notu zorunlu; durum değişmemeli')
+        self.assertEqual(self.kusur.baslangic_kanitlari.count(), 0)
+
+    def test_medyasiz_baslama_reddedilir(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'basla', 'giris_notu': 'Not var ama foto/video yok',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'OPEN', 'en az bir foto/video zorunlu')
+
+    # --- KUSUR: 2. AŞAMA (İŞİ BİTİRME) ---
+
+    def test_open_iken_dogrudan_bitirme_engellenir(self):
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            r = self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'completed_image': self._foto(), 'kapanis_notu': 'bitti',
+            })
+        self.assertEqual(r.status_code, 403, 'önce işe başlanmadan bitirilemez')
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'OPEN')
+
+    def test_in_progress_iken_bitirme_master_control_olur(self):
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'completed_image': self._foto(),
+                'kapanis_notu': 'Boya yenilendi, iki kat atıldı',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'MASTER_CONTROL')
+        self.assertEqual(self.kusur.kapanis_notu, 'Boya yenilendi, iki kat atıldı')
+        self.assertEqual(self.kusur.onarim_gorselleri.count(), 1)
+
+    def test_kapanis_notsuz_bitirme_reddedilir(self):
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'completed_image': self._foto(), 'kapanis_notu': '',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'IN_PROGRESS', 'kapanış notu zorunlu')
+
+    # --- VIDEO DOĞRULAMA ---
+
+    def test_gecersiz_video_bicimi_reddedilir(self):
+        from kusur_takip.forms import KusurBaslaForm
+        form = KusurBaslaForm(
+            data={'giris_notu': 'x'},
+            files={'baslangic_video': SimpleUploadedFile('kotu.txt', b'123', content_type='text/plain')},
+        )
+        self.assertFalse(form.is_valid())
+
+    def test_cok_buyuk_video_boyutu_reddedilir(self):
+        from django.core.exceptions import ValidationError
+        from kusur_takip.forms import _video_dogrula, VIDEO_AZAMI_BOYUT
+
+        class SahteDosya:
+            name = 'buyuk.mp4'
+            size = VIDEO_AZAMI_BOYUT + 1
+            content_type = 'video/mp4'
+
+        with self.assertRaises(ValidationError):
+            _video_dogrula(SahteDosya())
+
+    # --- CİMER İKİZİ ---
+
+    def test_cimer_usta_ise_baslayinca_in_progress_olur(self):
+        sikayet = CimerSikayet.objects.create(
+            santiye=self.santiye, baslik='CİMER-1', detay='x', **_konum(self.santiye),
+            bildiren_sef=self.admin, atanan_usta=self.usta, durum='OPEN',
+            resmi_sure_sonu=timezone.now().date(),
+        )
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('cimer_durum_guncelle', args=[sikayet.pk]), {
+                'action': 'basla', 'giris_notu': 'CİMER sahaya girildi',
+                'baslangic_foto': self._foto(),
+            })
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'IN_PROGRESS')
+        self.assertEqual(sikayet.giris_notu, 'CİMER sahaya girildi')
+        self.assertEqual(sikayet.baslangic_kanitlari.count(), 1)
+
+    def test_cimer_open_iken_dogrudan_bitirme_engellenir(self):
+        sikayet = CimerSikayet.objects.create(
+            santiye=self.santiye, baslik='CİMER-2', detay='x', **_konum(self.santiye),
+            bildiren_sef=self.admin, atanan_usta=self.usta, durum='OPEN',
+            resmi_sure_sonu=timezone.now().date(),
+        )
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            r = self.client.post(reverse('cimer_durum_guncelle', args=[sikayet.pk]), {
+                'action': 'complete', 'completed_image': self._foto(), 'kapanis_notu': 'bitti',
+            })
+        self.assertEqual(r.status_code, 403)
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'OPEN')

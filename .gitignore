@@ -16,6 +16,8 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 db_yedek_*.sqlite3
+db_yedek_*.sql
+db_yedek_*.sql.gz
 
 # Yüklenen fotoğraflar (kusur / CİMER görselleri)
 media/
