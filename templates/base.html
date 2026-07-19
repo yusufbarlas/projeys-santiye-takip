@@ -82,7 +82,7 @@
             </div>
             <div class="user-info">
                 <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
-                <span class="user-role">{{ user.userprofile.role.name|default:"Rol Tanımsız" }}</span>
+                <span class="user-role">{{ user.userprofile.rol_adi }}</span>
                 <span class="user-santiye" style="font-size: 0.72rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.3rem;">
                     <i class="fa-solid fa-helmet-safety" style="font-size: 0.7rem;"></i>
                     {% if user.is_superuser or user.is_staff %}Tüm Şantiyeler{% elif denetci_mi %}Tüm Şantiyeler (Denetim){% else %}{{ user.userprofile.santiye.name|default:"Şantiye atanmadı" }}{% endif %}

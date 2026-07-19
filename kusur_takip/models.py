@@ -121,7 +121,15 @@ class UserProfile(models.Model):
     santiyeler = models.ManyToManyField('Santiye', blank=True, related_name='calisanlar', verbose_name="Çalıştığı Şantiyeler")
 
     def __str__(self):
-        return f"{self.user.get_full_name() or self.user.username} ({self.role.name if self.role else 'Tanımsız'})"
+        return f"{self.user.get_full_name() or self.user.username} ({self.rol_adi})"
+
+    @property
+    def rol_adi(self):
+        """Kullanıcıya gösterilecek rol etiketi. Yönetici (superuser/staff) rol atanmamış
+        olsa bile 'Yönetici' görünür — çünkü koddan tam yetkilidir (bkz. has_perm)."""
+        if self.user.is_superuser or self.user.is_staff:
+            return 'Yönetici'
+        return self.role.name if self.role else 'Tanımsız'
 
     @property
     def santiye_ids(self):
@@ -138,6 +146,11 @@ class UserProfile(models.Model):
         return list(Santiye.objects.filter(id__in=ids))
 
     def has_perm(self, perm_name):
+        # Yönetici (superuser/staff) tüm YETENEK yetkilerine sahiptir — rol atanmasa bile.
+        # 'denetci_kurum' bir KISIT bayrağıdır (TOKİ/UBM denetçisi, yönetim ekranlarına
+        # giremez); yöneticiye uygulanmaz, bu yüzden hariç tutulur.
+        if perm_name != 'denetci_kurum' and (self.user.is_superuser or self.user.is_staff):
+            return True
         if not self.role:
             return False
         return getattr(self.role, perm_name, False)

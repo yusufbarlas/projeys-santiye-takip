@@ -1040,6 +1040,16 @@ class EkipDuzenleView(LoginRequiredMixin, RoleRequiredMixin, UpdateView):
     success_url = reverse_lazy('ekip_listesi')
     required_permission = 'can_manage_team'
 
+    def dispatch(self, request, *args, **kwargs):
+        # Yönetici (superuser/staff) hesabının bilgi/yetkilerine yalnızca bir yönetici
+        # karışabilir; can_manage_team'i olan şef bile yöneticiyi düzenleyemez.
+        if request.user.is_authenticated:
+            hedef = get_object_or_404(User, pk=kwargs.get('pk'))
+            if (hedef.is_superuser or hedef.is_staff) and not is_admin(request.user):
+                messages.error(request, "Yönetici hesabını yalnızca bir yönetici düzenleyebilir.")
+                return redirect('ekip_listesi')
+        return super().dispatch(request, *args, **kwargs)
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['request_user'] = self.request.user
@@ -2611,7 +2621,7 @@ class PersonelAyrilView(LoginRequiredMixin, AdminRequiredMixin, FormView):
         prof = getattr(self.kisi, 'userprofile', None)
         ctx['kisi'] = self.kisi
         ctx['ad'] = self.kisi.get_full_name() or self.kisi.username
-        ctx['rol'] = prof.role.name if (prof and prof.role) else 'Tanımsız'
+        ctx['rol'] = prof.rol_adi if prof else 'Tanımsız'
         ctx['telefon'] = (prof.telefon if prof else '') or ''
         ctx['santiyeler'] = Santiye.objects.filter(id__in=prof.santiye_ids) if prof else []
         # Sonuçlanmamış (kapatılmamış ve reddedilmemiş) işler

@@ -29,7 +29,7 @@ class UserAdmin(BaseUserAdmin):
 
     def get_role(self, obj):
         try:
-            return obj.userprofile.role.name if obj.userprofile.role else "Tanımsız"
+            return obj.userprofile.rol_adi
         except UserProfile.DoesNotExist:
             return "-"
     get_role.short_description = 'Şantiye Rolü'

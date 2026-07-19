@@ -1889,3 +1889,49 @@ class KonumYonetimiTest(TestCase):
         self.client.logout()
         self.client.login(username='usta_ky', password='Sifre12345!')
         self.assertEqual(self.client.get(reverse('konum_yonetimi')).status_code, 302)
+
+
+class AdminYetkiTest(TestCase):
+    """Yönetici (superuser) rol atanmasa bile tüm yeteneklere sahiptir; 'denetci_kurum'
+    kısıt bayrağı ise uygulanmaz. Yönetici hesabına yalnızca yönetici karışabilir."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_ay', 'a@a.com', 'Sifre12345!')
+        self.sef_rol = SantiyeRolu.objects.create(name='Şantiye Şefi', can_manage_team=True)
+        self.sef = User.objects.create_user('sef_ay', password='Sifre12345!')
+        self.sef.userprofile.role = self.sef_rol
+        self.sef.userprofile.save()
+        self.usta_rol = SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+        self.uye = User.objects.create_user('uye_ay', password='Sifre12345!')
+        self.uye.userprofile.role = self.usta_rol
+        self.uye.userprofile.save()
+
+    def test_rolsuz_admin_tum_yeteneklere_sahip(self):
+        p = self.admin.userprofile
+        self.assertIsNone(p.role, "admin rolsüz olmalı (senaryonun amacı)")
+        for yetki in ['can_view_all_defects', 'can_create_defect', 'can_upload_completed_image',
+                      'can_close_defect', 'can_manage_team', 'can_view_all_santiyeler', 'can_view_defects']:
+            self.assertTrue(getattr(p, yetki), f"admin {yetki} True olmalı")
+
+    def test_admin_denetci_kurum_degildir(self):
+        # denetci_kurum bir kısıt bayrağı; admin'e uygulanmamalı
+        self.assertFalse(self.admin.userprofile.denetci_kurum)
+
+    def test_admin_rol_adi_yonetici_gorunur(self):
+        self.assertEqual(self.admin.userprofile.rol_adi, 'Yönetici')
+
+    def test_sef_yoneticiyi_duzenleyemez(self):
+        self.client.login(username='sef_ay', password='Sifre12345!')
+        r = self.client.get(reverse('ekip_duzenle', args=[self.admin.pk]))
+        self.assertEqual(r.status_code, 302, "şef yönetici düzenleme sayfasına giremez")
+
+    def test_sef_normal_uyeyi_duzenleyebilir(self):
+        self.client.login(username='sef_ay', password='Sifre12345!')
+        r = self.client.get(reverse('ekip_duzenle', args=[self.uye.pk]))
+        self.assertEqual(r.status_code, 200, "şef normal üyeyi düzenleyebilmeli")
+
+    def test_admin_yoneticiyi_duzenleyebilir(self):
+        self.client.login(username='admin_ay', password='Sifre12345!')
+        r = self.client.get(reverse('ekip_duzenle', args=[self.admin.pk]))
+        self.assertEqual(r.status_code, 200, "yönetici, yönetici hesabını düzenleyebilir")
