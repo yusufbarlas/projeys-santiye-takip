@@ -24,6 +24,17 @@ urlpatterns = [
     path('konum/daireler/', views.daireler_json, name='konum_daireler'),
     path('konum/mahaller/', views.mahaller_json, name='konum_mahaller'),
 
+    # Konum yönetimi (yalnızca yönetici): Ada/Blok/Daire/Mahal ekle-sil
+    path('konum-yonetimi/', views.KonumYonetimiView.as_view(), name='konum_yonetimi'),
+    path('konum/ada/ekle/', views.ada_ekle, name='ada_ekle'),
+    path('konum/ada/<int:pk>/sil/', views.ada_sil, name='ada_sil'),
+    path('konum/blok/ekle/', views.blok_ekle, name='blok_ekle'),
+    path('konum/blok/<int:pk>/sil/', views.blok_sil, name='blok_sil'),
+    path('konum/daire/ekle/', views.daire_ekle, name='daire_ekle'),
+    path('konum/daire/<int:pk>/sil/', views.daire_sil, name='daire_sil'),
+    path('konum/mahal/ekle/', views.mahal_ekle, name='mahal_ekle'),
+    path('konum/mahal/<int:pk>/sil/', views.mahal_sil, name='mahal_sil'),
+
     # Kusur Yönetim İşlemleri
     path('kusur/ekle/', views.KusurEkleView.as_view(), name='kusur_ekle'),
     path('gorev/ata/', views.GorevAtaView.as_view(), name='gorev_ata'),

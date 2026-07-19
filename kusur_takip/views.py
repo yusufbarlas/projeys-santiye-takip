@@ -10,6 +10,7 @@ from collections import defaultdict
 from django.contrib import messages
 from django.urls import reverse_lazy, reverse
 from django.http import HttpResponseForbidden
+from django.db.models.deletion import ProtectedError
 
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -606,6 +607,132 @@ def daireler_json(request):
     ids = _kapsam_santiye_ids(request.user)
     qs = Daire.objects.filter(blok_id=_int_param(request, 'blok'), blok__ada__santiye_id__in=ids)
     return JsonResponse({'sonuclar': [{'id': d.id, 'ad': d.ad} for d in qs.order_by('ad')]})
+
+
+# --- KONUM YÖNETİMİ (Ada/Blok/Daire/Mahal ekle-sil) — yalnızca yönetici ---
+# Listeleme için yukarıdaki *_json uçları kullanılır; buradakiler yalnızca ekleme/silme yapar.
+
+class KonumYonetimiView(LoginRequiredMixin, AdminRequiredMixin, TemplateView):
+    template_name = 'konum_yonetimi.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['santiyeler'] = Santiye.objects.all().order_by('name')
+        return context
+
+
+def _konum_yetki(request):
+    """Konum ekle/sil uçları yalnızca yöneticiye ve POST'a açıktır."""
+    if not is_admin(request.user):
+        return HttpResponseForbidden("Bu işlem yalnızca yöneticiler içindir.")
+    if request.method != 'POST':
+        return HttpResponseForbidden("Geçersiz istek.")
+    return None
+
+
+def _post_int(request, ad):
+    try:
+        return int(request.POST.get(ad, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _konum_sil(request, model, pk, tur_adi):
+    """Ortak silme: PROTECT nedeniyle kullanımda olan konum silinemez — çökmeden uyarı döner."""
+    engel = _konum_yetki(request)
+    if engel:
+        return engel
+    obj = model.objects.filter(pk=pk).first()
+    if not obj:
+        return JsonResponse({'ok': False, 'hata': f'{tur_adi} bulunamadı.'}, status=404)
+    try:
+        obj.delete()
+    except ProtectedError:
+        return JsonResponse(
+            {'ok': False, 'hata': f'Bu {tur_adi.lower()} bir kusur/CİMER kaydında kullanıldığı için silinemez.'},
+            status=409,
+        )
+    return JsonResponse({'ok': True})
+
+
+@login_required
+def ada_ekle(request):
+    engel = _konum_yetki(request)
+    if engel:
+        return engel
+    ad = (request.POST.get('ad') or '').strip()
+    santiye = Santiye.objects.filter(pk=_post_int(request, 'santiye')).first()
+    if not santiye or not ad:
+        return JsonResponse({'ok': False, 'hata': 'Şantiye ve ada adı zorunlu.'}, status=400)
+    obj, olusturuldu = Ada.objects.get_or_create(santiye=santiye, ad=ad)
+    if not olusturuldu:
+        return JsonResponse({'ok': False, 'hata': 'Bu ada zaten var.'}, status=400)
+    return JsonResponse({'ok': True, 'id': obj.id, 'ad': obj.ad})
+
+
+@login_required
+def ada_sil(request, pk):
+    return _konum_sil(request, Ada, pk, 'Ada')
+
+
+@login_required
+def blok_ekle(request):
+    engel = _konum_yetki(request)
+    if engel:
+        return engel
+    ad = (request.POST.get('ad') or '').strip()
+    ada = Ada.objects.filter(pk=_post_int(request, 'ada')).first()
+    if not ada or not ad:
+        return JsonResponse({'ok': False, 'hata': 'Ada ve blok adı zorunlu.'}, status=400)
+    obj, olusturuldu = Blok.objects.get_or_create(ada=ada, ad=ad)
+    if not olusturuldu:
+        return JsonResponse({'ok': False, 'hata': 'Bu blok zaten var.'}, status=400)
+    return JsonResponse({'ok': True, 'id': obj.id, 'ad': obj.ad})
+
+
+@login_required
+def blok_sil(request, pk):
+    return _konum_sil(request, Blok, pk, 'Blok')
+
+
+@login_required
+def daire_ekle(request):
+    engel = _konum_yetki(request)
+    if engel:
+        return engel
+    ad = (request.POST.get('ad') or '').strip()
+    blok = Blok.objects.filter(pk=_post_int(request, 'blok')).first()
+    if not blok or not ad:
+        return JsonResponse({'ok': False, 'hata': 'Blok ve daire adı zorunlu.'}, status=400)
+    obj, olusturuldu = Daire.objects.get_or_create(blok=blok, ad=ad)
+    if not olusturuldu:
+        return JsonResponse({'ok': False, 'hata': 'Bu daire zaten var.'}, status=400)
+    return JsonResponse({'ok': True, 'id': obj.id, 'ad': obj.ad})
+
+
+@login_required
+def daire_sil(request, pk):
+    return _konum_sil(request, Daire, pk, 'Daire')
+
+
+@login_required
+def mahal_ekle(request):
+    engel = _konum_yetki(request)
+    if engel:
+        return engel
+    ad = (request.POST.get('ad') or '').strip()
+    santiye = Santiye.objects.filter(pk=_post_int(request, 'santiye')).first()
+    if not santiye or not ad:
+        return JsonResponse({'ok': False, 'hata': 'Şantiye ve mahal adı zorunlu.'}, status=400)
+    obj, olusturuldu = Mahal.objects.get_or_create(santiye=santiye, ad=ad)
+    if not olusturuldu:
+        return JsonResponse({'ok': False, 'hata': 'Bu mahal zaten var.'}, status=400)
+    return JsonResponse({'ok': True, 'id': obj.id, 'ad': obj.ad})
+
+
+@login_required
+def mahal_sil(request, pk):
+    return _konum_sil(request, Mahal, pk, 'Mahal')
 
 
 # Kusur Detay Görünümü

@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Konum Yönetimi - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="ekip-container">
+
+    <div class="ekip-header-bar">
+        <div>
+            <h1 class="page-title"><i class="fa-solid fa-map-location-dot"></i> Konum Yönetimi</h1>
+            <p class="page-subtitle">Kusur/CİMER kayıtlarında seçilecek Ada, Blok, Daire ve Mahal listelerini buradan yönetin.</p>
+        </div>
+    </div>
+
+    <div class="glass-card ky-santiye-secim">
+        <label for="ky_santiye"><i class="fa-solid fa-helmet-safety"></i> Şantiye:</label>
+        <select id="ky_santiye" class="form-select">
+            <option value="">— Şantiye seçiniz —</option>
+            {% for s in santiyeler %}
+            <option value="{{ s.id }}">{{ s.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div id="ky_bos" class="empty-action-msg">
+        <i class="fa-solid fa-arrow-up"></i>
+        <p>Konumları yönetmek için önce bir <strong>şantiye</strong> seçin.</p>
+    </div>
+
+    <div id="ky_paneller" class="ky-grid" style="display:none;">
+        <!-- ADA -->
+        <div class="glass-card ky-panel">
+            <h3><i class="fa-solid fa-layer-group"></i> Adalar</h3>
+            <form class="ky-ekle-form" data-tur="ada">
+                <input type="text" class="form-control" name="ad" placeholder="Yeni ada adı" autocomplete="off">
+                <button type="submit" class="btn-primary" title="Ekle"><i class="fa-solid fa-plus"></i></button>
+            </form>
+            <ul id="ky_ada_liste" class="ky-liste"></ul>
+        </div>
+
+        <!-- BLOK -->
+        <div class="glass-card ky-panel">
+            <h3><i class="fa-solid fa-building"></i> Bloklar</h3>
+            <div id="ky_blok_ipucu" class="ky-ipucu">Sol taraftan bir <strong>ada</strong> seçin.</div>
+            <form class="ky-ekle-form" data-tur="blok" style="display:none;">
+                <input type="text" class="form-control" name="ad" placeholder="Yeni blok adı" autocomplete="off">
+                <button type="submit" class="btn-primary" title="Ekle"><i class="fa-solid fa-plus"></i></button>
+            </form>
+            <ul id="ky_blok_liste" class="ky-liste"></ul>
+        </div>
+
+        <!-- DAIRE -->
+        <div class="glass-card ky-panel">
+            <h3><i class="fa-solid fa-door-closed"></i> Daireler</h3>
+            <div id="ky_daire_ipucu" class="ky-ipucu">Önce bir <strong>blok</strong> seçin.</div>
+            <form class="ky-ekle-form" data-tur="daire" style="display:none;">
+                <input type="text" class="form-control" name="ad" placeholder="Yeni daire adı" autocomplete="off">
+                <button type="submit" class="btn-primary" title="Ekle"><i class="fa-solid fa-plus"></i></button>
+            </form>
+            <ul id="ky_daire_liste" class="ky-liste"></ul>
+        </div>
+
+        <!-- MAHAL -->
+        <div class="glass-card ky-panel">
+            <h3><i class="fa-solid fa-couch"></i> Mahaller</h3>
+            <p class="ky-not">Mahal (oda/mekân tipi) şantiye geneli için tanımlanır.</p>
+            <form class="ky-ekle-form" data-tur="mahal">
+                <input type="text" class="form-control" name="ad" placeholder="Yeni mahal adı (ör. Salon)" autocomplete="off">
+                <button type="submit" class="btn-primary" title="Ekle"><i class="fa-solid fa-plus"></i></button>
+            </form>
+            <ul id="ky_mahal_liste" class="ky-liste"></ul>
+        </div>
+    </div>
+
+    <div id="ky_mesaj" class="ky-mesaj" role="status" aria-live="polite"></div>
+</div>
+
+<style>
+    .ky-santiye-secim { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; }
+    .ky-santiye-secim label { font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+    .ky-santiye-secim .form-select { max-width: 360px; }
+
+    .ky-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.25rem; }
+    .ky-panel { display: flex; flex-direction: column; gap: 0.85rem; }
+    .ky-panel h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; }
+    .ky-not, .ky-ipucu { color: var(--text-muted); font-size: 0.8rem; margin: 0; }
+
+    .ky-ekle-form { display: flex; gap: 0.5rem; }
+    .ky-ekle-form .form-control { flex: 1; }
+    .ky-ekle-form .btn-primary { flex: 0 0 auto; padding: 0.55rem 0.8rem; }
+
+    .ky-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; max-height: 340px; overflow-y: auto; }
+    .ky-satir { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+                padding: 0.5rem 0.75rem; background: var(--elev-1); border-radius: var(--radius);
+                border: 1px solid transparent; cursor: default; }
+    .ky-satir.secilebilir { cursor: pointer; }
+    .ky-satir.secilebilir:hover { border-color: var(--border-color); }
+    .ky-satir.secili { border-color: var(--primary); background: var(--bg-subtle); }
+    .ky-satir .ad { color: var(--text-primary); font-size: 0.9rem; word-break: break-word; }
+    .ky-sil { flex: 0 0 auto; background: none; border: none; color: #fb7185; cursor: pointer;
+              padding: 0.25rem 0.4rem; border-radius: var(--radius); font-size: 0.9rem; }
+    .ky-sil:hover { background: rgba(244, 63, 94, 0.12); }
+    .ky-bos-liste { color: var(--text-muted); font-size: 0.82rem; padding: 0.4rem 0.2rem; }
+
+    .ky-mesaj { display: none; padding: 0.85rem 1.1rem; border-radius: var(--radius); font-size: 0.9rem; }
+    .ky-mesaj.hata { display: block; background: rgba(244, 63, 94, 0.12); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.3); }
+    .ky-mesaj.basari { display: block; background: rgba(34, 197, 94, 0.12); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+</style>
+
+<script>
+(function () {
+  const URLS = {
+    adalar: "{% url 'konum_adalar' %}", bloklar: "{% url 'konum_bloklar' %}",
+    daireler: "{% url 'konum_daireler' %}", mahaller: "{% url 'konum_mahaller' %}",
+    ada_ekle: "{% url 'ada_ekle' %}", blok_ekle: "{% url 'blok_ekle' %}",
+    daire_ekle: "{% url 'daire_ekle' %}", mahal_ekle: "{% url 'mahal_ekle' %}",
+    // sil uçları pk ile: /konum/<tur>/<pk>/sil/  — JS tarafında kurulur
+  };
+  // Sil URL'leri: 0 yer tutucusuyla üretilip gerçek pk ile değiştirilir (mount'tan bağımsız).
+  const SIL = {
+    ada: pk => "{% url 'ada_sil' 0 %}".replace('/0/', '/' + pk + '/'),
+    blok: pk => "{% url 'blok_sil' 0 %}".replace('/0/', '/' + pk + '/'),
+    daire: pk => "{% url 'daire_sil' 0 %}".replace('/0/', '/' + pk + '/'),
+    mahal: pk => "{% url 'mahal_sil' 0 %}".replace('/0/', '/' + pk + '/'),
+  };
+  const $ = id => document.getElementById(id);
+
+  function getCookie(name) {
+    const m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return m ? m.pop() : '';
+  }
+  const CSRF = getCookie('csrftoken');
+
+  const santiyeSel = $('ky_santiye'), paneller = $('ky_paneller'), bos = $('ky_bos'), mesaj = $('ky_mesaj');
+  let seciliSantiye = '', seciliAda = '', seciliBlok = '';
+
+  function goster(tur, metin) {
+    mesaj.className = 'ky-mesaj ' + tur;
+    mesaj.textContent = metin;
+    if (tur) setTimeout(() => { if (mesaj.textContent === metin) mesaj.className = 'ky-mesaj'; }, 4000);
+  }
+
+  function istek(url, govde) {
+    const opt = { headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+    if (govde) {
+      opt.method = 'POST';
+      opt.headers['X-CSRFToken'] = CSRF;
+      opt.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      opt.body = new URLSearchParams(govde).toString();
+    }
+    return fetch(url, opt).then(async r => {
+      let d = {};
+      try { d = await r.json(); } catch (e) {}
+      return { ok: r.ok, data: d };
+    });
+  }
+
+  // Liste render: secilebilir=true ise satır tıklanınca onSelect(pk) çağrılır
+  function renderListe(ul, items, tur, secilebilir, onSelect, seciliPk) {
+    ul.innerHTML = '';
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'ky-bos-liste';
+      li.textContent = 'Henüz kayıt yok.';
+      ul.appendChild(li);
+      return;
+    }
+    items.forEach(o => {
+      const li = document.createElement('li');
+      li.className = 'ky-satir' + (secilebilir ? ' secilebilir' : '') + (String(o.id) === String(seciliPk) ? ' secili' : '');
+      const ad = document.createElement('span');
+      ad.className = 'ad'; ad.textContent = o.ad;
+      const sil = document.createElement('button');
+      sil.className = 'ky-sil'; sil.title = 'Sil'; sil.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+      sil.addEventListener('click', ev => { ev.stopPropagation(); silKonum(tur, o.id, o.ad); });
+      li.appendChild(ad); li.appendChild(sil);
+      if (secilebilir && onSelect) li.addEventListener('click', () => onSelect(o.id));
+      ul.appendChild(li);
+    });
+  }
+
+  function yenileAda() {
+    return istek(URLS.adalar + '?santiye=' + encodeURIComponent(seciliSantiye)).then(r => {
+      renderListe($('ky_ada_liste'), r.data.sonuclar || [], 'ada', true, secAda, seciliAda);
+    });
+  }
+  function yenileMahal() {
+    return istek(URLS.mahaller + '?santiye=' + encodeURIComponent(seciliSantiye)).then(r => {
+      renderListe($('ky_mahal_liste'), r.data.sonuclar || [], 'mahal', false, null, null);
+    });
+  }
+  function yenileBlok() {
+    const form = document.querySelector('.ky-ekle-form[data-tur="blok"]'), ipucu = $('ky_blok_ipucu');
+    if (!seciliAda) {
+      form.style.display = 'none'; ipucu.style.display = '';
+      $('ky_blok_liste').innerHTML = ''; return Promise.resolve();
+    }
+    form.style.display = 'flex'; ipucu.style.display = 'none';
+    return istek(URLS.bloklar + '?ada=' + encodeURIComponent(seciliAda)).then(r => {
+      renderListe($('ky_blok_liste'), r.data.sonuclar || [], 'blok', true, secBlok, seciliBlok);
+    });
+  }
+  function yenileDaire() {
+    const form = document.querySelector('.ky-ekle-form[data-tur="daire"]'), ipucu = $('ky_daire_ipucu');
+    if (!seciliBlok) {
+      form.style.display = 'none'; ipucu.style.display = '';
+      $('ky_daire_liste').innerHTML = ''; return Promise.resolve();
+    }
+    form.style.display = 'flex'; ipucu.style.display = 'none';
+    return istek(URLS.daireler + '?blok=' + encodeURIComponent(seciliBlok)).then(r => {
+      renderListe($('ky_daire_liste'), r.data.sonuclar || [], 'daire', false, null, null);
+    });
+  }
+
+  function secAda(pk) { seciliAda = String(pk); seciliBlok = ''; yenileAda(); yenileBlok(); yenileDaire(); }
+  function secBlok(pk) { seciliBlok = String(pk); yenileBlok(); yenileDaire(); }
+
+  santiyeSel.addEventListener('change', function () {
+    seciliSantiye = this.value; seciliAda = ''; seciliBlok = '';
+    if (!seciliSantiye) { paneller.style.display = 'none'; bos.style.display = ''; return; }
+    bos.style.display = 'none'; paneller.style.display = '';
+    yenileAda(); yenileMahal(); yenileBlok(); yenileDaire();
+  });
+
+  // Ekleme formları
+  document.querySelectorAll('.ky-ekle-form').forEach(form => {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const tur = form.dataset.tur, girdi = form.querySelector('input[name="ad"]'), ad = girdi.value.trim();
+      if (!ad) return;
+      let url, govde;
+      if (tur === 'ada') { url = URLS.ada_ekle; govde = { santiye: seciliSantiye, ad: ad }; }
+      else if (tur === 'mahal') { url = URLS.mahal_ekle; govde = { santiye: seciliSantiye, ad: ad }; }
+      else if (tur === 'blok') { if (!seciliAda) return; url = URLS.blok_ekle; govde = { ada: seciliAda, ad: ad }; }
+      else if (tur === 'daire') { if (!seciliBlok) return; url = URLS.daire_ekle; govde = { blok: seciliBlok, ad: ad }; }
+      istek(url, govde).then(r => {
+        if (r.data && r.data.ok) {
+          girdi.value = '';
+          goster('basari', ad + ' eklendi.');
+          if (tur === 'ada') yenileAda();
+          else if (tur === 'mahal') yenileMahal();
+          else if (tur === 'blok') yenileBlok();
+          else if (tur === 'daire') yenileDaire();
+        } else {
+          goster('hata', (r.data && r.data.hata) || 'Eklenemedi.');
+        }
+      });
+    });
+  });
+
+  function silKonum(tur, pk, ad) {
+    if (!confirm('"' + ad + '" silinsin mi?')) return;
+    istek(SIL[tur](pk), {}).then(r => {
+      if (r.data && r.data.ok) {
+        goster('basari', ad + ' silindi.');
+        if (tur === 'ada') { if (String(pk) === seciliAda) { seciliAda = ''; seciliBlok = ''; } yenileAda(); yenileBlok(); yenileDaire(); }
+        else if (tur === 'blok') { if (String(pk) === seciliBlok) seciliBlok = ''; yenileBlok(); yenileDaire(); }
+        else if (tur === 'daire') yenileDaire();
+        else if (tur === 'mahal') yenileMahal();
+      } else {
+        goster('hata', (r.data && r.data.hata) || 'Silinemedi.');
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

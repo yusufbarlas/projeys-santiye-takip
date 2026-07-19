@@ -1821,3 +1821,71 @@ class IkiAsamaliKanitAkisiTest(TestCase):
         self.assertEqual(r.status_code, 403)
         sikayet.refresh_from_db()
         self.assertEqual(sikayet.durum, 'OPEN')
+
+
+class KonumYonetimiTest(TestCase):
+    """Konum Yönetimi ekranı: admin Ada/Blok/Daire/Mahal ekler-siler; kullanımdaki
+    konum PROTECT ile korunur; usta erişemez."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_ky', 'a@a.com', 'Sifre12345!')
+        self.santiye = Santiye.objects.create(name='KY Şantiyesi')
+        self.usta_rol = SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+        self.usta = User.objects.create_user('usta_ky', password='Sifre12345!')
+        self.usta.userprofile.role = self.usta_rol
+        self.usta.userprofile.save()
+
+    def test_admin_ada_ekleyebilir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        r = self.client.post(reverse('ada_ekle'), {'santiye': self.santiye.pk, 'ad': '5. Ada'})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Ada.objects.filter(santiye=self.santiye, ad='5. Ada').exists())
+
+    def test_admin_blok_daire_mahal_ekleyebilir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        ada = Ada.objects.create(santiye=self.santiye, ad='A1')
+        self.client.post(reverse('blok_ekle'), {'ada': ada.pk, 'ad': 'B1'})
+        blok = Blok.objects.get(ada=ada, ad='B1')
+        self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': 'D1'})
+        self.client.post(reverse('mahal_ekle'), {'santiye': self.santiye.pk, 'ad': 'Salon'})
+        self.assertTrue(Daire.objects.filter(blok=blok, ad='D1').exists())
+        self.assertTrue(Mahal.objects.filter(santiye=self.santiye, ad='Salon').exists())
+
+    def test_ayni_ada_iki_kez_eklenemez(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        Ada.objects.create(santiye=self.santiye, ad='Tekil')
+        r = self.client.post(reverse('ada_ekle'), {'santiye': self.santiye.pk, 'ad': 'Tekil'})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Ada.objects.filter(santiye=self.santiye, ad='Tekil').count(), 1)
+
+    def test_usta_konum_ekleyemez(self):
+        self.client.login(username='usta_ky', password='Sifre12345!')
+        r = self.client.post(reverse('ada_ekle'), {'santiye': self.santiye.pk, 'ad': 'Yetkisiz'})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Ada.objects.filter(ad='Yetkisiz').exists())
+
+    def test_admin_bos_ada_silebilir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        ada = Ada.objects.create(santiye=self.santiye, ad='Silinecek')
+        r = self.client.post(reverse('ada_sil', args=[ada.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Ada.objects.filter(pk=ada.pk).exists())
+
+    def test_kullanilan_konum_silinemez(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        konum = _konum(self.santiye)
+        Kusur.objects.create(
+            santiye=self.santiye, title='K', description='x', **konum,
+            created_by=self.admin, assigned_to=self.admin, status='OPEN',
+        )
+        r = self.client.post(reverse('ada_sil', args=[konum['ada'].pk]))
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(Ada.objects.filter(pk=konum['ada'].pk).exists())
+
+    def test_sayfa_admin_icin_acilir_ustaya_kapalidir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        self.assertEqual(self.client.get(reverse('konum_yonetimi')).status_code, 200)
+        self.client.logout()
+        self.client.login(username='usta_ky', password='Sifre12345!')
+        self.assertEqual(self.client.get(reverse('konum_yonetimi')).status_code, 302)

@@ -115,6 +115,11 @@
                     <i class="fa-solid fa-helmet-safety"></i> <span class="menu-text">Şantiye Yönetimi</span>
                 </a>
             </li>
+            <li class="menu-item {% if request.resolver_match.url_name == 'konum_yonetimi' %}active{% endif %}">
+                <a href="{% url 'konum_yonetimi' %}" data-title="Konum Yönetimi">
+                    <i class="fa-solid fa-map-location-dot"></i> <span class="menu-text">Konum Yönetimi</span>
+                </a>
+            </li>
             {% endif %}
 
             {% if user.userprofile.can_manage_team or user.is_superuser or user.is_staff %}
