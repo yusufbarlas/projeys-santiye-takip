@@ -43,8 +43,12 @@ class KusurTakipConfig(AppConfig):
         from . import patches
         patches.apply()
 
-        # SQLite eşzamanlılık sertleştirmesi (çok worker + web push yazmaları için):
-        # WAL modu (bağlantı başına PRAGMA) + IMMEDIATE transaction (yazma kilidini baştan al).
+        # SQLite eşzamanlılık sertleştirmesi — YALNIZCA SQLite kullanılırken gerekli.
+        # MySQL/MariaDB satır seviyesinde kilitler; WAL/IMMEDIATE yamaları ona gereksizdir.
+        # (Sinyal handler'ı zaten vendor'a bakıp SQLite değilse atlar; IMMEDIATE yaması ise
+        #  SQLite backend sınıfını global değiştirdiği için motoru burada kontrol ediyoruz.)
+        from django.conf import settings
         from django.db.backends.signals import connection_created
         connection_created.connect(_sqlite_pragmalari_uygula, dispatch_uid='sqlite_wal_pragma')
-        _immediate_transaction_yamasi()
+        if settings.DATABASES['default']['ENGINE'].endswith('sqlite3'):
+            _immediate_transaction_yamasi()

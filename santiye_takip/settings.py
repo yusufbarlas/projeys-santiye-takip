@@ -89,11 +89,25 @@ WSGI_APPLICATION = 'santiye_takip.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
-
+#
+# MySQL/MariaDB — çok firmalı/çok şantiyeli ölçek ve eşzamanlı yazma için SQLite'tan
+# geçildi. Bağlantı ayarları ORTAM DEĞİŞKENLERİNDEN okunur; şifre gibi gizli değerler
+# git'e GİRMEZ. Yerelde ve canlıda şifre `local_settings.py` (git dışı) ya da ortam
+# değişkeni ile verilir — bu dosyadaki varsayılanlar yalnızca güvenli iskelettir.
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': os.environ.get('DJANGO_DB_NAME', 'santiye_takip'),
+        'USER': os.environ.get('DJANGO_DB_USER', 'santiye'),
+        'PASSWORD': os.environ.get('DJANGO_DB_PASSWORD', ''),
+        'HOST': os.environ.get('DJANGO_DB_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('DJANGO_DB_PORT', '3306'),
+        'CONN_MAX_AGE': 60,  # kalıcı bağlantı: her istekte yeniden bağlanma
+        'OPTIONS': {
+            'charset': 'utf8mb4',  # Türkçe (ş/ğ/ı/İ) + emoji güvenli
+            # STRICT: sessizce veri kırpma/bozuk veri yerine açık hata ver
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+        },
     }
 }
 
@@ -162,3 +176,13 @@ VAPID_PUBLIC_KEY = os.environ.get('DJANGO_VAPID_PUBLIC_KEY', '')
 VAPID_PRIVATE_KEY = os.environ.get('DJANGO_VAPID_PRIVATE_KEY', '')
 # Push servislerinin bize ulaşabilmesi için iletişim adresi (VAPID "sub" iddiası).
 VAPID_CLAIMS_EMAIL = os.environ.get('DJANGO_VAPID_EMAIL', 'mailto:yusufbarlas01@gmail.com')
+
+
+# --- YEREL / CANLIYA ÖZEL AYARLAR (git dışı) ---
+# Veritabanı şifresi gibi GİZLİ değerler burada tanımlanır; dosya `.gitignore`'dadır,
+# git'e girmez. Bu blok en SONDA olmalı ki üstteki varsayılanları ezebilsin.
+# Dosya yoksa yukarıdaki ortam-değişkeni varsayılanları kullanılır (hata vermez).
+try:
+    from .local_settings import *  # noqa: F401,F403
+except ImportError:
+    pass

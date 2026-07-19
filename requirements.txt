@@ -10,3 +10,7 @@ reportlab==5.0.0
 
 # Web push bildirimi (uygulama kapalıyken de bildirim) — VAPID + Web Push protokolü
 pywebpush==2.0.3
+
+# Veritabanı: MySQL/MariaDB sürücüsü (saf-Python; Python 3.14'te derleme gerektirmez).
+# __init__.py içinde install_as_MySQLdb() ile Django'nun beklediği MySQLdb yerine geçer.
+PyMySQL==1.2.0
