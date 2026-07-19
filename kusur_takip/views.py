@@ -19,7 +19,7 @@ from django.http import JsonResponse
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Spacer, PageBreak
 
-from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from .models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
 from .export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 from .forms import KusurEkleForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
@@ -551,6 +551,61 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         kisi = self.object.assigned_to.get_full_name() or self.object.assigned_to.username
         messages.success(self.request, f"Görev oluşturuldu ve {kisi} kişisine atandı. Bildirim gönderildi.")
         return response
+
+
+# ---------------------------------------------------------------------------
+# KONUM CASCADING — bağımlı dropdown AJAX uçları (Ada→Blok→Daire, + Mahal)
+# ---------------------------------------------------------------------------
+# Tüm uçlar kullanıcının OLUŞTURABİLECEĞİ şantiyelerle sınırlıdır — başka şantiyenin
+# adası/bloğu/dairesi çekilemez (izolasyon; daha önce yaşanmış güvenlik hatası sınıfı).
+
+def _kapsam_santiye_ids(user):
+    return set(creatable_santiyeler(user).values_list('id', flat=True))
+
+
+def _int_param(request, ad):
+    try:
+        return int(request.GET.get(ad, 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+@login_required
+def adalar_json(request):
+    ids = _kapsam_santiye_ids(request.user)
+    qs = Ada.objects.filter(santiye_id__in=ids)
+    santiye_id = _int_param(request, 'santiye')
+    if santiye_id:
+        if santiye_id not in ids:
+            return JsonResponse({'sonuclar': []})
+        qs = qs.filter(santiye_id=santiye_id)
+    return JsonResponse({'sonuclar': [{'id': a.id, 'ad': a.ad} for a in qs.order_by('ad')]})
+
+
+@login_required
+def mahaller_json(request):
+    ids = _kapsam_santiye_ids(request.user)
+    qs = Mahal.objects.filter(santiye_id__in=ids)
+    santiye_id = _int_param(request, 'santiye')
+    if santiye_id:
+        if santiye_id not in ids:
+            return JsonResponse({'sonuclar': []})
+        qs = qs.filter(santiye_id=santiye_id)
+    return JsonResponse({'sonuclar': [{'id': m.id, 'ad': m.ad} for m in qs.order_by('ad')]})
+
+
+@login_required
+def bloklar_json(request):
+    ids = _kapsam_santiye_ids(request.user)
+    qs = Blok.objects.filter(ada_id=_int_param(request, 'ada'), ada__santiye_id__in=ids)
+    return JsonResponse({'sonuclar': [{'id': b.id, 'ad': b.ad} for b in qs.order_by('ad')]})
+
+
+@login_required
+def daireler_json(request):
+    ids = _kapsam_santiye_ids(request.user)
+    qs = Daire.objects.filter(blok_id=_int_param(request, 'blok'), blok__ada__santiye_id__in=ids)
+    return JsonResponse({'sonuclar': [{'id': d.id, 'ad': d.ad} for d in qs.order_by('ad')]})
 
 
 # Kusur Detay Görünümü
@@ -1943,10 +1998,10 @@ def kusur_export_csv(request):
         return redirect('puantaj')
     # Rol kapsamı şart: usta, panelde göremediği işleri dosya olarak da indirememeli
     qs = gorunur_kusurlar(
-        request.user, Kusur.objects.select_related('santiye', 'assigned_to')
+        request.user, Kusur.objects.select_related('santiye', 'assigned_to', 'ada', 'blok', 'daire', 'mahal')
     ).order_by('-created_at')
     rows = [[
-        k.title, k.santiye.name if k.santiye else '', k.ada, k.blok, k.daire_mahal,
+        k.title, k.santiye.name if k.santiye else '', k.ada.ad, k.blok.ad, f"{k.daire.ad} / {k.mahal.ad}",
         # Atama bekleyen kurum bildiriminde usta henüz yoktur
         (k.assigned_to.get_full_name() or k.assigned_to.username) if k.assigned_to else 'Atanmadı',
         k.get_status_display(), k.created_at.strftime('%d.%m.%Y %H:%M'),
@@ -2059,7 +2114,7 @@ def _arsiv_kalemleri(kusur_qs, cimer_qs):
         'tur': 'Kusur',
         'baslik': k.title,
         'santiye': k.santiye.name if k.santiye else '—',
-        'ada': k.ada,
+        'ada': k.ada.ad,
         'konum': k.location,
         'yapan': (k.assigned_to.get_full_name() or k.assigned_to.username) if k.assigned_to else '—',
         'onaylayan': (k.approved_by.get_full_name() or k.approved_by.username) if k.approved_by else '—',
@@ -2071,7 +2126,7 @@ def _arsiv_kalemleri(kusur_qs, cimer_qs):
         'tur': 'CİMER',
         'baslik': c.baslik,
         'santiye': c.santiye.name if c.santiye else '—',
-        'ada': c.ada,
+        'ada': c.ada.ad,
         'konum': c.location,
         'yapan': (c.atanan_usta.get_full_name() or c.atanan_usta.username) if c.atanan_usta else '—',
         'onaylayan': (c.approved_by.get_full_name() or c.approved_by.username) if c.approved_by else '—',
@@ -2563,11 +2618,11 @@ def ayrilan_excel(request, pk):
     ] for p in puantajlar]
 
     is_satirlari = [[
-        'Kusur', k.title, k.santiye.name if k.santiye else '', k.ada, k.blok, k.daire_mahal,
+        'Kusur', k.title, k.santiye.name if k.santiye else '', k.ada.ad, k.blok.ad, f"{k.daire.ad} / {k.mahal.ad}",
         k.get_status_display(), k.created_at.strftime('%d.%m.%Y'),
         k.updated_at.strftime('%d.%m.%Y'), k.description,
     ] for k in kusurlar] + [[
-        'CİMER', c.baslik, c.santiye.name if c.santiye else '', c.ada, c.blok, c.daire_mahal,
+        'CİMER', c.baslik, c.santiye.name if c.santiye else '', c.ada.ad, c.blok.ad, f"{c.daire.ad} / {c.mahal.ad}",
         c.get_durum_display(), c.created_at.strftime('%d.%m.%Y'), '', c.detay,
     ] for c in cimerler]
 
@@ -2789,7 +2844,7 @@ def santiye_arsiv_excel(request, pk):
     kusurlar, cimerler, puantajlar, calisanlar = _santiye_kalemleri(santiye)
 
     kusur_satirlari = [[
-        k.title, k.ada, k.blok, k.daire_mahal, k.get_status_display(),
+        k.title, k.ada.ad, k.blok.ad, f"{k.daire.ad} / {k.mahal.ad}", k.get_status_display(),
         _ad(k.assigned_to), _ad(k.created_by), _ad(k.talep_eden), _ad(k.approved_by),
         timezone.localtime(k.created_at).strftime('%d.%m.%Y'),
         timezone.localtime(k.updated_at).strftime('%d.%m.%Y'),
@@ -2799,7 +2854,7 @@ def santiye_arsiv_excel(request, pk):
 
     cimer_satirlari = [[
         c.baslik, c.sikayet_no or '', c.hak_sahibi or '', c.telefon or '',
-        c.ada, c.location, c.get_durum_display(), _ad(c.atanan_usta), _ad(c.bildiren_sef),
+        c.ada.ad, c.location, c.get_durum_display(), _ad(c.atanan_usta), _ad(c.bildiren_sef),
         c.resmi_sure_sonu.strftime('%d.%m.%Y') if c.resmi_sure_sonu else '',
         timezone.localtime(c.created_at).strftime('%d.%m.%Y'), c.detay,
         c.ilk_gorseller.count() + c.onarim_gorselleri.count() + c.kontrol_gorselleri.count(),

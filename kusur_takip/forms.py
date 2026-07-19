@@ -1,8 +1,52 @@
 from django import forms
 from django.db.models import Q
 from django.contrib.auth.models import User
-from .models import Kusur, CimerSikayet, Santiye, UserProfile, AyrilanPersonel
+from .models import Kusur, CimerSikayet, Santiye, UserProfile, AyrilanPersonel, Ada, Blok, Daire, Mahal
 from .gorsel import kucult, BOYUT_KAPAK, BOYUT_PROFIL
+
+
+class KonumAlanlariMixin(forms.Form):
+    """Ada / Blok / Daire / Mahal bağımlı (cascading) seçim alanları.
+
+    Konum artık serbest metin DEĞİL; adminin tanımladığı master-data'dan seçilir.
+    __init__'te `_konum_kur(santiye_qs)` çağrılır → queryset'ler şantiye kapsamına
+    daraltılır (izolasyon). `clean` hiyerarşi tutarlılığını sunucuda doğrular —
+    JS bypass edilse bile başka şantiyenin/adanın bloğu-dairesi kabul edilmez.
+    """
+    ada = forms.ModelChoiceField(
+        queryset=Ada.objects.none(), label="Ada", empty_label="— Ada seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_ada', 'data-konum': 'ada'}))
+    blok = forms.ModelChoiceField(
+        queryset=Blok.objects.none(), label="Blok", empty_label="— Önce ada seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_blok', 'data-konum': 'blok'}))
+    daire = forms.ModelChoiceField(
+        queryset=Daire.objects.none(), label="Daire", empty_label="— Önce blok seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_daire', 'data-konum': 'daire'}))
+    mahal = forms.ModelChoiceField(
+        queryset=Mahal.objects.none(), label="Mahal", empty_label="— Mahal seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_mahal', 'data-konum': 'mahal'}))
+
+    def _konum_kur(self, santiye_qs):
+        ids = list(santiye_qs.values_list('id', flat=True)) if santiye_qs is not None else []
+        # Queryset'ler TÜM kapsam kadar geniştir (POST doğrulaması için); daraltmayı JS/AJAX yapar.
+        self.fields['ada'].queryset = Ada.objects.filter(santiye_id__in=ids).select_related('santiye')
+        self.fields['blok'].queryset = Blok.objects.filter(ada__santiye_id__in=ids)
+        self.fields['daire'].queryset = Daire.objects.filter(blok__ada__santiye_id__in=ids)
+        self.fields['mahal'].queryset = Mahal.objects.filter(santiye_id__in=ids)
+
+    def clean(self):
+        cleaned = super().clean()
+        ada = cleaned.get('ada')
+        blok = cleaned.get('blok')
+        daire = cleaned.get('daire')
+        mahal = cleaned.get('mahal')
+        if ada and blok and blok.ada_id != ada.id:
+            self.add_error('blok', "Seçilen blok bu adaya ait değil.")
+        if blok and daire and daire.blok_id != blok.id:
+            self.add_error('daire', "Seçilen daire bu bloğa ait değil.")
+        if ada and mahal and mahal.santiye_id != ada.santiye_id:
+            self.add_error('mahal', "Seçilen mahal bu şantiyeye ait değil.")
+        return cleaned
 
 
 def santiyelere_gore_filtrele(qs, santiye_ids):
@@ -94,24 +138,12 @@ class MultipleImageField(forms.ImageField):
         return result
 
 
-class KusurEkleForm(forms.ModelForm):
+class KusurEkleForm(KonumAlanlariMixin, forms.ModelForm):
     santiye = forms.ModelChoiceField(
         queryset=Santiye.objects.none(),
         required=False,
         widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_santiye'}),
         label="Şantiye"
-    )
-    ada = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_ada', 'placeholder': 'Örn: A Adası / 1. Etap'}),
-        label="Ada"
-    )
-    blok = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_blok', 'placeholder': 'Örn: 1A Blok'}),
-        label="Blok"
-    )
-    daire_mahal = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_daire_mahal', 'placeholder': 'Örn: Daire 5 / Kazan Dairesi'}),
-        label="Daire / Mahal"
     )
     initial_image = MultipleImageField(
         label="Kusur Fotoğrafları (Çoklu Seçilebilir)",
@@ -120,7 +152,7 @@ class KusurEkleForm(forms.ModelForm):
 
     class Meta:
         model = Kusur
-        fields = ['title', 'description', 'ada', 'blok', 'daire_mahal', 'assigned_to', 'initial_image']
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'assigned_to', 'initial_image']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Kusur başlığı giriniz'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Kusurun detaylı açıklamasını giriniz'}),
@@ -129,6 +161,7 @@ class KusurEkleForm(forms.ModelForm):
 
     def __init__(self, *args, santiye_qs=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self._konum_kur(santiye_qs)
         # Yalnızca işi yapıp görebilen ustalar; personel (can_view_defects=False) atanamaz.
         usta_qs = User.objects.filter(
             is_active=True,
@@ -165,7 +198,7 @@ class KurumKusurBildirimForm(KusurEkleForm):
     yetkili her zaman sahada fotoğraf çekemeyebilir."""
 
     class Meta(KusurEkleForm.Meta):
-        fields = ['title', 'description', 'ada', 'blok', 'daire_mahal', 'initial_image']
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'initial_image']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -176,21 +209,9 @@ class KurumKusurBildirimForm(KusurEkleForm):
 # MultipleFileInput ve MultipleImageField sınıf tanımları yukarıya taşındı.
 
 
-class GorevAtaForm(forms.ModelForm):
+class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
     """Admin'in doğrudan bir usta/personele görev (sorunlu daire) ataması için form.
     Görev bir Kusur kaydı olarak açılır; şantiye, atanan kişinin şantiyesinden belirlenir."""
-    ada = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: Sedir Adası / 1. Etap'}),
-        label="Ada"
-    )
-    blok = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: 1A Blok'}),
-        label="Blok"
-    )
-    daire_mahal = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Örn: Daire 5 / Kazan Dairesi'}),
-        label="Daire / Mahal"
-    )
     initial_image = MultipleImageField(
         label="Fotoğraf (varsa — zorunlu değil)",
         required=False
@@ -204,7 +225,7 @@ class GorevAtaForm(forms.ModelForm):
 
     class Meta:
         model = Kusur
-        fields = ['title', 'description', 'ada', 'blok', 'daire_mahal', 'assigned_to', 'initial_image']
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'assigned_to', 'initial_image']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Görev başlığı (Örn: Su kaçağı kontrolü)'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Ne yapılması gerektiğini yazınız (Örn: Daire sakini su kaçağı bildirdi, gidip kontrol et)'}),
@@ -234,6 +255,7 @@ class GorevAtaForm(forms.ModelForm):
             kisiler = santiyelere_gore_filtrele(kisiler, ids)
             santiyeler = santiyeler.filter(id__in=ids or [0])
         self.fields['santiye'].queryset = santiyeler
+        self._konum_kur(santiyeler)
         self.fields['assigned_to'].queryset = kisiler
         self.fields['assigned_to'].label = "Atanacak Kişi (Usta)"
         self.fields['assigned_to'].label_from_instance = self._kisi_etiketi
@@ -533,24 +555,12 @@ class SantiyeRoluForm(forms.ModelForm):
         }
 
 
-class CimerSikayetEkleForm(forms.ModelForm):
+class CimerSikayetEkleForm(KonumAlanlariMixin, forms.ModelForm):
     santiye = forms.ModelChoiceField(
         queryset=Santiye.objects.none(),
         required=False,
         widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_santiye'}),
         label="Şantiye"
-    )
-    ada = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_ada', 'placeholder': 'Örn: A Adası / 1. Etap'}),
-        label="Ada"
-    )
-    blok = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_blok', 'placeholder': 'Örn: 1A Blok'}),
-        label="Blok"
-    )
-    daire_mahal = forms.CharField(
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'id_daire_mahal', 'placeholder': 'Örn: Daire 5 / Kazan Dairesi'}),
-        label="Daire / Mahal"
     )
     resmi_sure_sonu = forms.DateField(
         widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
@@ -563,7 +573,7 @@ class CimerSikayetEkleForm(forms.ModelForm):
 
     class Meta:
         model = CimerSikayet
-        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay', 'ada', 'blok', 'daire_mahal', 'atanan_usta', 'resmi_sure_sonu']
+        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay', 'ada', 'blok', 'daire', 'mahal', 'atanan_usta', 'resmi_sure_sonu']
         widgets = {
             'baslik': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'CİMER Başvuru No / Şikayet Konusu'}),
             'sikayet_no': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'CİMER Başvuru ID (Örn: 24001234)'}),
@@ -590,6 +600,7 @@ class CimerSikayetEkleForm(forms.ModelForm):
                 self.fields['santiye'].initial = santiye_qs.first()
             elif n > 1:
                 self.fields['santiye'].required = True
+        self._konum_kur(santiye_qs)
         # Kurum bildirimi formunda usta alanı yoktur (atamayı admin/şef yapar).
         if 'atanan_usta' in self.fields:
             self.fields['atanan_usta'].queryset = usta_qs
@@ -601,7 +612,7 @@ class KurumCimerBildirimForm(CimerSikayetEkleForm):
 
     class Meta(CimerSikayetEkleForm.Meta):
         fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay',
-                  'ada', 'blok', 'daire_mahal', 'resmi_sure_sonu']
+                  'ada', 'blok', 'daire', 'mahal', 'resmi_sure_sonu']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

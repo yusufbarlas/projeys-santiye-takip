@@ -6,6 +6,7 @@ from .models import (
     KusurOnarimGorseli, KusurKontrolGorseli,
     CimerSikayet, CimerSikayetGecmisi, Puantaj, Mola, Bildirim,
     AyrilanPersonel, AtamaSuresi,
+    Ada, Blok, Daire, Mahal,
 )
 
 admin.site.site_header = "Şantiye Takip Yönetimi"
@@ -46,9 +47,10 @@ class KusurKontrolGorseliInline(admin.TabularInline):
 
 @admin.register(Kusur)
 class KusurAdmin(admin.ModelAdmin):
-    list_display = ('title', 'santiye', 'ada', 'blok', 'daire_mahal', 'status', 'assigned_to', 'created_at')
+    list_display = ('title', 'santiye', 'ada', 'blok', 'daire', 'mahal', 'status', 'assigned_to', 'created_at')
     list_filter = ('santiye', 'status', 'assigned_to', 'ada')
-    search_fields = ('title', 'description', 'ada', 'blok', 'daire_mahal')
+    search_fields = ('title', 'description', 'ada__ad', 'blok__ad', 'daire__ad', 'mahal__ad')
+    autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'assigned_to')
     readonly_fields = ('created_at', 'updated_at')
     inlines = [KusurOnarimGorseliInline, KusurKontrolGorseliInline]
 
@@ -63,9 +65,63 @@ class SantiyeAdmin(admin.ModelAdmin):
 
 @admin.register(CimerSikayet)
 class CimerSikayetAdmin(admin.ModelAdmin):
-    list_display = ('baslik', 'santiye', 'ada', 'blok', 'durum', 'atanan_usta', 'resmi_sure_sonu', 'created_at')
+    list_display = ('baslik', 'santiye', 'ada', 'blok', 'daire', 'durum', 'atanan_usta', 'resmi_sure_sonu', 'created_at')
     list_filter = ('santiye', 'durum', 'atanan_usta')
     search_fields = ('baslik', 'sikayet_no', 'hak_sahibi', 'detay')
+    autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'atanan_usta')
+
+
+# --- KONUM MASTER DATA (yalnızca admin/superuser) ---
+class BlokInline(admin.TabularInline):
+    model = Blok
+    extra = 1
+
+
+class DaireInline(admin.TabularInline):
+    model = Daire
+    extra = 1
+
+
+@admin.register(Ada)
+class AdaAdmin(admin.ModelAdmin):
+    list_display = ('ad', 'santiye')
+    list_filter = ('santiye',)
+    search_fields = ('ad', 'santiye__name')
+    autocomplete_fields = ('santiye',)
+    inlines = [BlokInline]
+
+
+@admin.register(Blok)
+class BlokAdmin(admin.ModelAdmin):
+    list_display = ('ad', 'ada', 'get_santiye')
+    list_filter = ('ada__santiye',)
+    search_fields = ('ad', 'ada__ad', 'ada__santiye__name')
+    autocomplete_fields = ('ada',)
+    inlines = [DaireInline]
+
+    @admin.display(description='Şantiye')
+    def get_santiye(self, obj):
+        return obj.ada.santiye
+
+
+@admin.register(Daire)
+class DaireAdmin(admin.ModelAdmin):
+    list_display = ('ad', 'blok', 'get_ada')
+    list_filter = ('blok__ada__santiye',)
+    search_fields = ('ad', 'blok__ad', 'blok__ada__ad')
+    autocomplete_fields = ('blok',)
+
+    @admin.display(description='Ada')
+    def get_ada(self, obj):
+        return obj.blok.ada
+
+
+@admin.register(Mahal)
+class MahalAdmin(admin.ModelAdmin):
+    list_display = ('ad', 'santiye')
+    list_filter = ('santiye',)
+    search_fields = ('ad', 'santiye__name')
+    autocomplete_fields = ('santiye',)
 
 
 class MolaInline(admin.TabularInline):

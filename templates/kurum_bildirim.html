@@ -129,8 +129,12 @@ Usta seçimi yoktur: kayıt "Atama Bekliyor" düşer, ustayı yönetici/şantiye
                     {{ form.blok }}
                 </div>
                 <div class="form-group">
-                    <label for="id_daire_mahal"><i class="fa-solid fa-house-chimney-window"></i> Daire / Mahal <span class="required">*</span></label>
-                    {{ form.daire_mahal }}
+                    <label for="id_daire"><i class="fa-solid fa-house-chimney-window"></i> Daire <span class="required">*</span></label>
+                    {{ form.daire }}
+                </div>
+                <div class="form-group">
+                    <label for="id_mahal"><i class="fa-solid fa-door-open"></i> Mahal <span class="required">*</span></label>
+                    {{ form.mahal }}
                 </div>
             </div>
 
@@ -274,4 +278,6 @@ Usta seçimi yoktur: kayıt "Atama Bekliyor" düşer, ustayı yönetici/şantiye
         gap: 0.25rem;
     }
 </style>
+
+{% include 'parts/konum_cascading.html' %}
 {% endblock %}

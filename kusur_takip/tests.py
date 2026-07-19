@@ -24,6 +24,7 @@ from kusur_takip.gorsel import kucult
 
 from kusur_takip.models import (
     Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
+    Ada, Blok, Daire, Mahal,
 )
 from kusur_takip.forms import (
     SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm,
@@ -31,6 +32,17 @@ from kusur_takip.forms import (
 from kusur_takip.views import (
     DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope,
 )
+
+
+def _konum(santiye=None):
+    """Test için Ada/Blok/Daire/Mahal FK kwargs döndürür. Var olan bir şantiyeyi
+    yeniden kullanır (yeni şantiye YARATMAZ ki sayım testleri bozulmasın)."""
+    santiye = santiye or Santiye.objects.first() or Santiye.objects.create(name='KonumTest')
+    a = Ada.objects.get_or_create(santiye=santiye, ad='Ada1')[0]
+    b = Blok.objects.get_or_create(ada=a, ad='Blok1')[0]
+    d = Daire.objects.get_or_create(blok=b, ad='D1')[0]
+    m = Mahal.objects.get_or_create(santiye=santiye, ad='Salon')[0]
+    return {'ada': a, 'blok': b, 'daire': d, 'mahal': m}
 
 
 def _usta_rol():
@@ -72,11 +84,11 @@ class SantiyeIzolasyonTest(TestCase):
         self.santiyeB.sefler.add(self.sefB)
 
         self.kusurA = Kusur.objects.create(
-            title='KusurA', description='x', ada='Yıldız Adası', blok='1A', daire_mahal='5',
+            title='KusurA', description='x', **_konum(),
             created_by=self.sefA, assigned_to=self.sefA, santiye=self.santiyeA, status='OPEN',
         )
         self.kusurB = Kusur.objects.create(
-            title='KusurB', description='x', ada='Deniz Adası', blok='2B', daire_mahal='Kazan Dairesi',
+            title='KusurB', description='x', **_konum(),
             created_by=self.sefB, assigned_to=self.sefB, santiye=self.santiyeB, status='OPEN',
         )
 
@@ -190,11 +202,11 @@ class SerbestMetinTest(TestCase):
         sef.userprofile.role = rol
         sef.userprofile.save()
         k = Kusur.objects.create(
-            title='K', description='x', ada='Herhangi Bir Ada 42', blok='XYZ-9',
-            daire_mahal='Trafo Merkezi', created_by=sef, assigned_to=sef, status='OPEN',
+            title='K', description='x', **_konum(), created_by=sef, assigned_to=sef, status='OPEN',
         )
-        self.assertEqual(k.ada, 'Herhangi Bir Ada 42')
-        self.assertEqual(k.daire_mahal, 'Trafo Merkezi')
+        self.assertEqual(k.ada.ad, 'Ada1')
+        self.assertEqual(k.daire.ad, 'D1')
+        self.assertEqual(k.location, 'Ada1 - Blok1 Blok - Daire D1 - Salon')
 
 
 class CokluSantiyeTest(TestCase):
@@ -228,10 +240,8 @@ class CokluSantiyeTest(TestCase):
 
     def test_iki_santiyedeki_usta_ikisinin_de_islerini_gorur(self):
         self.ali.userprofile.santiyeler.add(self.b)
-        Kusur.objects.create(santiye=self.a, title='A işi', description='x', ada='1', blok='A',
-                             daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
-        Kusur.objects.create(santiye=self.b, title='B işi', description='x', ada='2', blok='B',
-                             daire_mahal='2', created_by=self.admin, assigned_to=self.ali)
+        Kusur.objects.create(santiye=self.a, title='A işi', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali)
+        Kusur.objects.create(santiye=self.b, title='B işi', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali)
 
         gorunen = apply_santiye_scope(Kusur.objects.all(), self.ali)
         self.assertEqual({k.title for k in gorunen}, {'A işi', 'B işi'})
@@ -289,8 +299,7 @@ class AyrilanPersonelTest(TestCase):
         prof.santiyeler.add(self.santiye)
 
         self.kusur = Kusur.objects.create(
-            santiye=self.santiye, title='Boya eksik', description='x', ada='1', blok='A',
-            daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='OPEN',
+            santiye=self.santiye, title='Boya eksik', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali, status='OPEN',
         )
         self.puantaj = Puantaj.objects.create(
             usta=self.ali, santiye=self.santiye, giris=timezone.now(), durum='ACTIVE',
@@ -395,8 +404,7 @@ class AyrilanRaporTest(TestCase):
         prof.save()
         prof.santiyeler.add(self.santiye)
 
-        Kusur.objects.create(santiye=self.santiye, title='Boya eksiği', description='Salon', ada='Sedir',
-                             blok='1A', daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+        Kusur.objects.create(santiye=self.santiye, title='Boya eksiği', description='Salon', **_konum(), created_by=self.admin, assigned_to=self.ali, status='CLOSED')
         giris = timezone.now() - timedelta(hours=8)
         Puantaj.objects.create(usta=self.ali, santiye=self.santiye, giris=giris,
                                cikis=giris + timedelta(hours=8), durum='APPROVED')
@@ -462,8 +470,7 @@ class SantiyeSekmeleriTest(TestCase):
         prof.santiyeler.add(self.a, self.b)
 
         for st, baslik in [(self.a, 'A isi'), (self.b, 'B isi'), (self.gizli, 'GIZLI is')]:
-            Kusur.objects.create(santiye=st, title=baslik, description='x', ada='1', blok='A',
-                                 daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
+            Kusur.objects.create(santiye=st, title=baslik, description='x', **_konum(), created_by=self.admin, assigned_to=self.ali)
 
         self.client = Client()
         self.client.login(username='ali_s', password='Sifre12345!')
@@ -625,14 +632,10 @@ class IsArsiviTest(TestCase):
         self.veli.userprofile.save()
         self.veli.userprofile.santiyeler.add(self.b)
 
-        Kusur.objects.create(santiye=self.a, title='Kapali A isi', description='x', ada='Sedir', blok='1A',
-                             daire_mahal='3', created_by=self.admin, assigned_to=self.ali, status='CLOSED')
-        Kusur.objects.create(santiye=self.b, title='Kapali B isi', description='x', ada='Söğüt', blok='2B',
-                             daire_mahal='5', created_by=self.admin, assigned_to=self.veli, status='CLOSED')
-        Kusur.objects.create(santiye=self.a, title='ACIK is', description='x', ada='Sedir', blok='1A',
-                             daire_mahal='9', created_by=self.admin, assigned_to=self.ali, status='OPEN')
-        CimerSikayet.objects.create(santiye=self.a, baslik='Cozulmus CIMER', detay='x', ada='Sedir', blok='1A',
-                                    daire_mahal='3', atanan_usta=self.ali, bildiren_sef=self.admin,
+        Kusur.objects.create(santiye=self.a, title='Kapali A isi', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+        Kusur.objects.create(santiye=self.b, title='Kapali B isi', description='x', **_konum(), created_by=self.admin, assigned_to=self.veli, status='CLOSED')
+        Kusur.objects.create(santiye=self.a, title='ACIK is', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali, status='OPEN')
+        CimerSikayet.objects.create(santiye=self.a, baslik='Cozulmus CIMER', detay='x', **_konum(), atanan_usta=self.ali, bildiren_sef=self.admin,
                                     resmi_sure_sonu=timezone.now().date(), durum='CLOSED')
 
         self.client = Client()
@@ -709,7 +712,7 @@ class ExcelBicimTest(TestCase):
         self.ali.userprofile.santiyeler.add(self.santiye)
 
         Kusur.objects.create(santiye=self.santiye, title='Salon duvarı boya kabarması',
-                             description=self.UZUN, ada='Sedir Adası', blok='1A', daire_mahal='3',
+                             description=self.UZUN, **_konum(),
                              created_by=self.admin, assigned_to=self.ali, status='CLOSED')
 
     def _sayfa(self, url, sekme):
@@ -790,12 +793,9 @@ class GorunurlukTest(TestCase):
         self.veli.userprofile.santiyeler.add(self.santiye)
 
         # Aynı şantiyede: biri Ali'nin, biri Veli'nin işi
-        Kusur.objects.create(santiye=self.santiye, title='ALI isi', description='x', ada='1', blok='A',
-                             daire_mahal='1', created_by=self.admin, assigned_to=self.ali)
-        Kusur.objects.create(santiye=self.santiye, title='VELI isi', description='x', ada='1', blok='A',
-                             daire_mahal='2', created_by=self.admin, assigned_to=self.veli)
-        CimerSikayet.objects.create(santiye=self.santiye, baslik='VELI CIMER', detay='x', ada='1', blok='A',
-                                    daire_mahal='2', atanan_usta=self.veli, bildiren_sef=self.admin,
+        Kusur.objects.create(santiye=self.santiye, title='ALI isi', description='x', **_konum(), created_by=self.admin, assigned_to=self.ali)
+        Kusur.objects.create(santiye=self.santiye, title='VELI isi', description='x', **_konum(), created_by=self.admin, assigned_to=self.veli)
+        CimerSikayet.objects.create(santiye=self.santiye, baslik='VELI CIMER', detay='x', **_konum(), atanan_usta=self.veli, bildiren_sef=self.admin,
                                     resmi_sure_sonu=timezone.now().date())
 
         self.client = Client()
@@ -1056,11 +1056,11 @@ class KurumBildirimTest(TestCase):
 
         # İki ayrı şantiyede birer iş
         self.is_a = Kusur.objects.create(
-            santiye=self.a, title='A ISI', description='x', ada='1', blok='A', daire_mahal='1',
+            santiye=self.a, title='A ISI', description='x', **_konum(),
             created_by=self.admin, assigned_to=self.usta,
         )
         self.is_b = Kusur.objects.create(
-            santiye=self.b, title='B ISI', description='x', ada='2', blok='B', daire_mahal='2',
+            santiye=self.b, title='B ISI', description='x', **_konum(),
             created_by=self.admin, assigned_to=self.usta,
         )
 
@@ -1109,9 +1109,11 @@ class KurumBildirimTest(TestCase):
 
     def test_kurum_bildirimi_atama_bekliyor_olarak_acilir(self):
         self.client.login(username='toki_kb', password='Sifre12345!')
+        kn = _konum(self.a)
         r = self.client.post(reverse('kurum_kusur_bildir'), {
             'title': 'TOKI BILDIRIMI', 'description': 'Merdiven korkuluğu eksik',
-            'santiye': self.a.id, 'ada': '5', 'blok': 'C', 'daire_mahal': '12',
+            'santiye': self.a.id, 'ada': kn['ada'].id, 'blok': kn['blok'].id,
+            'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
         })
 
         self.assertEqual(r.status_code, 302)
@@ -1122,9 +1124,11 @@ class KurumBildirimTest(TestCase):
 
     def test_bildirimde_admin_ve_sef_haberdar_edilir_usta_edilmez(self):
         self.client.login(username='toki_kb', password='Sifre12345!')
+        kn = _konum(self.a)
         self.client.post(reverse('kurum_kusur_bildir'), {
             'title': 'HABER TESTI', 'description': 'x',
-            'santiye': self.a.id, 'ada': '5', 'blok': 'C', 'daire_mahal': '12',
+            'santiye': self.a.id, 'ada': kn['ada'].id, 'blok': kn['blok'].id,
+            'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
         })
 
         self.assertEqual(self.admin.bildirimler.filter(mesaj__icontains='atama bekliyor').count(), 1)
@@ -1133,7 +1137,7 @@ class KurumBildirimTest(TestCase):
 
     def test_atama_bekleyen_is_ustanin_panelinde_gorunmez(self):
         kayit = Kusur.objects.create(
-            santiye=self.a, title='ATANMAMIS IS', description='x', ada='9', blok='Z', daire_mahal='9',
+            santiye=self.a, title='ATANMAMIS IS', description='x', **_konum(),
             created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
         )
 
@@ -1152,7 +1156,7 @@ class KurumBildirimTest(TestCase):
 
     def test_sef_atama_yapinca_usta_ve_talep_eden_bildirim_alir(self):
         kayit = Kusur.objects.create(
-            santiye=self.a, title='ATAMA ISI', description='x', ada='9', blok='Z', daire_mahal='9',
+            santiye=self.a, title='ATAMA ISI', description='x', **_konum(),
             created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
         )
 
@@ -1172,7 +1176,7 @@ class KurumBildirimTest(TestCase):
     def test_baska_santiyenin_ustasi_atanamaz(self):
         """B şantiyesindeki bir bildirime, yalnızca A'da çalışan usta atanamaz."""
         kayit = Kusur.objects.create(
-            santiye=self.b, title='B TALEBI', description='x', ada='9', blok='Z', daire_mahal='9',
+            santiye=self.b, title='B TALEBI', description='x', **_konum(),
             created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
         )
 
@@ -1190,7 +1194,7 @@ class KurumBildirimTest(TestCase):
 
     def test_is_kapaninca_talep_edene_olumlu_bildirim_gider(self):
         kayit = Kusur.objects.create(
-            santiye=self.a, title='KAPANACAK IS', description='x', ada='9', blok='Z', daire_mahal='9',
+            santiye=self.a, title='KAPANACAK IS', description='x', **_konum(),
             created_by=self.toki, talep_eden=self.toki, assigned_to=self.usta, status='MASTER_CONTROL',
         )
 
@@ -1208,7 +1212,7 @@ class KurumBildirimTest(TestCase):
 
     def test_talep_reddedilince_talep_edene_olumsuz_bildirim_gider(self):
         kayit = Kusur.objects.create(
-            santiye=self.a, title='REDDEDILECEK', description='x', ada='9', blok='Z', daire_mahal='9',
+            santiye=self.a, title='REDDEDILECEK', description='x', **_konum(),
             created_by=self.toki, talep_eden=self.toki, assigned_to=None, status='PENDING_ASSIGN',
         )
 
@@ -1228,9 +1232,11 @@ class KurumBildirimTest(TestCase):
 
     def test_cimer_bildirimi_ve_takip_ekrani(self):
         self.client.login(username='toki_kb', password='Sifre12345!')
+        kn = _konum(self.a)
         self.client.post(reverse('kurum_cimer_bildir'), {
             'baslik': 'CIMER TALEBI', 'detay': 'Su basıyor',
-            'santiye': self.a.id, 'ada': '3', 'blok': 'D', 'daire_mahal': '4',
+            'santiye': self.a.id, 'ada': kn['ada'].id, 'blok': kn['blok'].id,
+            'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
             'resmi_sure_sonu': timezone.localdate().isoformat(),
         })
 
@@ -1305,9 +1311,11 @@ class GorevAtamaTest(TestCase):
     # --- Şantiye uyumu ---
 
     def _form_veri(self, kisi, santiye):
+        kn = _konum(santiye)
         return {
-            'title': 'GOREV', 'description': 'x', 'ada': '1', 'blok': '1A',
-            'daire_mahal': '5', 'assigned_to': kisi.id, 'santiye': santiye.id,
+            'title': 'GOREV', 'description': 'x',
+            'ada': kn['ada'].id, 'blok': kn['blok'].id, 'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
+            'assigned_to': kisi.id, 'santiye': santiye.id,
         }
 
     def test_capraz_santiye_atama_reddedilir(self):
@@ -1347,11 +1355,9 @@ class SantiyeSilTest(TestCase):
         self.usta.userprofile.santiyeler.add(self.santiye, self.diger)
 
         self.kusur = Kusur.objects.create(
-            santiye=self.santiye, title='Boya kabarması', description='x', ada='Sedir',
-            blok='1A', daire_mahal='3', created_by=self.admin, assigned_to=self.usta, status='OPEN')
+            santiye=self.santiye, title='Boya kabarması', description='x', **_konum(), created_by=self.admin, assigned_to=self.usta, status='OPEN')
         self.cimer = CimerSikayet.objects.create(
-            santiye=self.santiye, baslik='CIMER-1', detay='x', ada='Sedir', blok='1A',
-            daire_mahal='3', atanan_usta=self.usta, bildiren_sef=self.admin,
+            santiye=self.santiye, baslik='CIMER-1', detay='x', **_konum(), atanan_usta=self.usta, bildiren_sef=self.admin,
             resmi_sure_sonu=timezone.now().date(), durum='OPEN')
         self.puantaj = Puantaj.objects.create(
             usta=self.usta, santiye=self.santiye, giris=timezone.now() - timedelta(hours=8),

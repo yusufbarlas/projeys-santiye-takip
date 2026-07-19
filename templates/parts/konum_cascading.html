@@ -1,0 +1,61 @@
+{% comment %}
+Konum bağımlı seçim (cascading) JavaScript'i — Ada→Blok→Daire + Mahal.
+Formda #id_santiye (varsa), #id_ada, #id_blok, #id_daire, #id_mahal select'leri olmalı.
+Seçenekler şantiye kapsamlı JSON uçlarından (konum_*) gelir; POST hatasında mevcut
+seçimler korunur. Saf vanilla JS — ekstra bağımlılık yok.
+{% endcomment %}
+<script>
+(function () {
+  const KONUM = {
+    adalar: "{% url 'konum_adalar' %}",
+    bloklar: "{% url 'konum_bloklar' %}",
+    daireler: "{% url 'konum_daireler' %}",
+    mahaller: "{% url 'konum_mahaller' %}"
+  };
+  const $ = id => document.getElementById(id);
+  const santiye = $('id_santiye'), ada = $('id_ada'), blok = $('id_blok'),
+        daire = $('id_daire'), mahal = $('id_mahal');
+  if (!ada || !blok || !daire || !mahal) return;
+
+  function doldur(sel, url, bosMetin) {
+    const secili = sel.value;  // POST hatasında mevcut değer korunsun
+    return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(r => r.json())
+      .then(d => {
+        sel.innerHTML = '<option value="">' + bosMetin + '</option>';
+        (d.sonuclar || []).forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o.id; opt.textContent = o.ad;
+          if (String(o.id) === String(secili)) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      })
+      .catch(() => {});
+  }
+  const sid = () => (santiye ? santiye.value : '');
+
+  function yenileAdaMahal() {
+    const q = sid() ? ('?santiye=' + encodeURIComponent(sid())) : '';
+    doldur(ada, KONUM.adalar + q, '— Ada seçiniz —').then(() => { if (ada.value) yenileBlok(); });
+    doldur(mahal, KONUM.mahaller + q, '— Mahal seçiniz —');
+  }
+  function yenileBlok() {
+    if (!ada.value) {
+      blok.innerHTML = '<option value="">— Önce ada seçiniz —</option>';
+      daire.innerHTML = '<option value="">— Önce blok seçiniz —</option>';
+      return;
+    }
+    doldur(blok, KONUM.bloklar + '?ada=' + encodeURIComponent(ada.value), '— Blok seçiniz —')
+      .then(() => { if (blok.value) yenileDaire(); });
+  }
+  function yenileDaire() {
+    if (!blok.value) { daire.innerHTML = '<option value="">— Önce blok seçiniz —</option>'; return; }
+    doldur(daire, KONUM.daireler + '?blok=' + encodeURIComponent(blok.value), '— Daire seçiniz —');
+  }
+
+  if (santiye) santiye.addEventListener('change', yenileAdaMahal);
+  ada.addEventListener('change', yenileBlok);
+  blok.addEventListener('change', yenileDaire);
+  yenileAdaMahal();  // ilk yükleme (mevcut seçimleri korur)
+})();
+</script>

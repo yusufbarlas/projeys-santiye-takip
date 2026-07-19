@@ -6,7 +6,7 @@ Idempotent'tir — tekrar çalıştırmak zarar vermez, var olanı atlar.
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 
-from kusur_takip.models import SantiyeRolu, UserProfile
+from kusur_takip.models import SantiyeRolu, UserProfile, Santiye, Ada, Blok, Daire, Mahal
 
 
 ROLLER = {
@@ -113,4 +113,32 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"{olusan} demo kullanıcı oluşturuldu (şifre: {VARSAYILAN_SIFRE})."))
         else:
             self.stdout.write("Kullanıcılar zaten mevcut, atlandı.")
+
+        # 4. Demo şantiye + konum master-data (Ada→Blok→Daire + Mahal) — cascading denemesi için.
+        #    Idempotent; hepsi get_or_create. Konum artık serbest metin değil, buradan seçilir.
+        demo, _ = Santiye.objects.get_or_create(name='Demo Şantiye', defaults={'address': 'Demo / Test'})
+        sef_u = User.objects.filter(username='sef').first()
+        if sef_u:
+            demo.sefler.add(sef_u)
+        # Saha kullanıcılarını demo şantiyeye bağla (birincil boşsa ata + M2M'e ekle)
+        for uname in ('usta', 'kisim', 'personel', 'toki', 'ubm'):
+            u = User.objects.filter(username=uname).first()
+            if u:
+                prof = u.userprofile
+                if prof.santiye_id is None:
+                    prof.santiye = demo
+                    prof.save()
+                prof.santiyeler.add(demo)
+        # Mahaller: şantiye düzeyinde ortak oda listesi
+        for m in ['Salon', 'Mutfak', 'Banyo', 'Yatak Odası', 'Antre', 'Balkon', 'WC']:
+            Mahal.objects.get_or_create(santiye=demo, ad=m)
+        # Ada → Blok → Daire hiyerarşisi
+        for ada_ad in ['Söğüt', 'Sedir', 'Kavak', 'Ardıç']:
+            ada = Ada.objects.get_or_create(santiye=demo, ad=ada_ad)[0]
+            for blok_ad in ['A1', 'A2', 'B1']:
+                blok = Blok.objects.get_or_create(ada=ada, ad=blok_ad)[0]
+                for no in ['1', '2', '3', '4', '5']:
+                    Daire.objects.get_or_create(blok=blok, ad=no)
+        self.stdout.write(self.style.SUCCESS("Demo şantiye + konum master-data (Ada/Blok/Daire/Mahal) hazır."))
+
         self.stdout.write(self.style.SUCCESS("Kurulum tamam."))

@@ -187,6 +187,89 @@ class UserProfile(models.Model):
         return self.has_perm('denetci_kurum')
 
 
+# ---------------------------------------------------------------------------
+# KONUM MASTER DATA — Ada / Blok / Daire / Mahal
+# ---------------------------------------------------------------------------
+# Kusur ve CİMER bildirimlerinde konum artık serbest metin DEĞİL; adminin önceden
+# tanımladığı seçeneklerden gelir. Her kayıt bir şantiyeye bağlıdır (çok-şantiyeli
+# izolasyon). Hiyerarşi: Santiye > Ada > Blok > Daire. Mahal (oda tipi: Mutfak,
+# Banyo, Salon...) şantiye düzeyinde ORTAK bir listedir — her dairede aynı çıkar,
+# bu yüzden Daire'ye değil Şantiye'ye bağlıdır (aksi halde her daireye tek tek oda
+# girmek gerekirdi). Yalnızca admin (Django admin, superuser) düzenleyebilir.
+
+class Ada(models.Model):
+    santiye = models.ForeignKey('Santiye', on_delete=models.CASCADE, related_name='adalar', verbose_name="Şantiye")
+    ad = models.CharField(max_length=100, verbose_name="Ada Adı")
+
+    def __str__(self):
+        return f"{self.ad} ({self.santiye.name})"
+
+    class Meta:
+        verbose_name = "Ada"
+        verbose_name_plural = "Adalar"
+        ordering = ['santiye', 'ad']
+        constraints = [
+            models.UniqueConstraint(fields=['santiye', 'ad'], name='benzersiz_ada_santiye'),
+        ]
+
+
+class Blok(models.Model):
+    ada = models.ForeignKey('Ada', on_delete=models.CASCADE, related_name='bloklar', verbose_name="Ada")
+    ad = models.CharField(max_length=100, verbose_name="Blok Adı")
+
+    @property
+    def santiye(self):
+        return self.ada.santiye
+
+    def __str__(self):
+        return f"{self.ada.ad} - {self.ad} Blok"
+
+    class Meta:
+        verbose_name = "Blok"
+        verbose_name_plural = "Bloklar"
+        ordering = ['ada', 'ad']
+        constraints = [
+            models.UniqueConstraint(fields=['ada', 'ad'], name='benzersiz_blok_ada'),
+        ]
+
+
+class Daire(models.Model):
+    blok = models.ForeignKey('Blok', on_delete=models.CASCADE, related_name='daireler', verbose_name="Blok")
+    ad = models.CharField(max_length=100, verbose_name="Daire No / Adı")
+
+    @property
+    def santiye(self):
+        return self.blok.ada.santiye
+
+    def __str__(self):
+        return f"{self.blok} - {self.ad}"
+
+    class Meta:
+        verbose_name = "Daire"
+        verbose_name_plural = "Daireler"
+        ordering = ['blok', 'ad']
+        constraints = [
+            models.UniqueConstraint(fields=['blok', 'ad'], name='benzersiz_daire_blok'),
+        ]
+
+
+class Mahal(models.Model):
+    """Oda tipi (Mutfak, Banyo, Salon...) — şantiye düzeyinde ORTAK liste."""
+    santiye = models.ForeignKey('Santiye', on_delete=models.CASCADE, related_name='mahaller', verbose_name="Şantiye")
+    ad = models.CharField(max_length=100, verbose_name="Mahal Adı")
+
+    def __str__(self):
+        return f"{self.ad} ({self.santiye.name})"
+
+    class Meta:
+        verbose_name = "Mahal"
+        verbose_name_plural = "Mahaller"
+        ordering = ['santiye', 'ad']
+        constraints = [
+            models.UniqueConstraint(fields=['santiye', 'ad'], name='benzersiz_mahal_santiye'),
+        ]
+
+
 class Kusur(models.Model):
     # PENDING_ASSIGN: TOKİ/UBM yetkilisinin bildirdiği, henüz ustası atanmamış kayıt.
     # TALEP_RED: bildirimi admin/şef geçersiz bulup reddetti (uç durum).
@@ -202,18 +285,14 @@ class Kusur(models.Model):
     santiye = models.ForeignKey('Santiye', on_delete=models.SET_NULL, null=True, blank=True, related_name='kusurlar', verbose_name="Şantiye")
     title = models.CharField(max_length=200, verbose_name="Başlık")
     description = models.TextField(verbose_name="Açıklama")
-    ada = models.CharField(max_length=100, verbose_name="Ada")
-    blok = models.CharField(max_length=100, verbose_name="Blok")
-    daire_mahal = models.CharField(max_length=100, verbose_name="Daire / Mahal")
+    ada = models.ForeignKey('Ada', on_delete=models.PROTECT, related_name='kusurlar', verbose_name="Ada")
+    blok = models.ForeignKey('Blok', on_delete=models.PROTECT, related_name='kusurlar', verbose_name="Blok")
+    daire = models.ForeignKey('Daire', on_delete=models.PROTECT, related_name='kusurlar', verbose_name="Daire")
+    mahal = models.ForeignKey('Mahal', on_delete=models.PROTECT, related_name='kusurlar', verbose_name="Mahal")
 
     @property
     def location(self):
-        dm = self.daire_mahal
-        if dm.isdigit():
-            dm_str = f"Daire {dm}"
-        else:
-            dm_str = dm
-        return f"{self.ada} - {self.blok} Blok - {dm_str}"
+        return f"{self.ada.ad} - {self.blok.ad} Blok - Daire {self.daire.ad} - {self.mahal.ad}"
 
     @property
     def kapak_url(self):
@@ -426,9 +505,10 @@ class CimerSikayet(models.Model):
     hak_sahibi = models.CharField(max_length=200, blank=True, null=True, verbose_name="Hak Sahibi (Adı Soyadı)")
     telefon = models.CharField(max_length=50, blank=True, null=True, verbose_name="Telefon")
     detay = models.TextField(verbose_name="Şikayet Metni")
-    ada = models.CharField(max_length=100, verbose_name="Ada")
-    blok = models.CharField(max_length=100, verbose_name="Blok")
-    daire_mahal = models.CharField(max_length=100, verbose_name="Daire / Mahal")
+    ada = models.ForeignKey('Ada', on_delete=models.PROTECT, related_name='cimer_sikayetleri', verbose_name="Ada")
+    blok = models.ForeignKey('Blok', on_delete=models.PROTECT, related_name='cimer_sikayetleri', verbose_name="Blok")
+    daire = models.ForeignKey('Daire', on_delete=models.PROTECT, related_name='cimer_sikayetleri', verbose_name="Daire")
+    mahal = models.ForeignKey('Mahal', on_delete=models.PROTECT, related_name='cimer_sikayetleri', verbose_name="Mahal")
     
     # Atama bekleyen (kurum bildirimi) kayıtta usta henüz yoktur.
     atanan_usta = models.ForeignKey(
@@ -474,12 +554,7 @@ class CimerSikayet(models.Model):
 
     @property
     def location(self):
-        dm = self.daire_mahal
-        if dm.isdigit():
-            dm_str = f"Daire {dm}"
-        else:
-            dm_str = dm
-        return f"{self.ada} - {self.blok} Blok - {dm_str}"
+        return f"{self.ada.ad} - {self.blok.ad} Blok - Daire {self.daire.ad} - {self.mahal.ad}"
 
     @property
     def kapak_url(self):

@@ -18,6 +18,12 @@ urlpatterns = [
     path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
     path('logout/', views.logout_view, name='logout'),
     
+    # Konum cascading (bağımlı dropdown) — Ada→Blok→Daire + Mahal (şantiye kapsamlı JSON)
+    path('konum/adalar/', views.adalar_json, name='konum_adalar'),
+    path('konum/bloklar/', views.bloklar_json, name='konum_bloklar'),
+    path('konum/daireler/', views.daireler_json, name='konum_daireler'),
+    path('konum/mahaller/', views.mahaller_json, name='konum_mahaller'),
+
     # Kusur Yönetim İşlemleri
     path('kusur/ekle/', views.KusurEkleView.as_view(), name='kusur_ekle'),
     path('gorev/ata/', views.GorevAtaView.as_view(), name='gorev_ata'),

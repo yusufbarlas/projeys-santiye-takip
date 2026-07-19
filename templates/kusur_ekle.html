@@ -81,12 +81,20 @@
                     {{ form.blok }}
                 </div>
 
-                <!-- Daire / Mahal -->
+                <!-- Daire -->
                 <div class="form-group">
-                    <label for="id_daire_mahal">
-                        <i class="fa-solid fa-house-chimney-window"></i> Daire / Mahal <span class="required">*</span>
+                    <label for="id_daire">
+                        <i class="fa-solid fa-house-chimney-window"></i> Daire <span class="required">*</span>
                     </label>
-                    {{ form.daire_mahal }}
+                    {{ form.daire }}
+                </div>
+
+                <!-- Mahal -->
+                <div class="form-group">
+                    <label for="id_mahal">
+                        <i class="fa-solid fa-door-open"></i> Mahal <span class="required">*</span>
+                    </label>
+                    {{ form.mahal }}
                 </div>
             </div>
 
@@ -125,7 +133,7 @@
 <style>
     .location-dropdown-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
         gap: 1rem;
     }
 
@@ -236,5 +244,7 @@
         gap: 0.25rem;
     }
 </style>
+
+{% include 'parts/konum_cascading.html' %}
 
 {% endblock %}
