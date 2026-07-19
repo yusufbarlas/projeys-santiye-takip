@@ -2963,6 +2963,10 @@ def _gorsel_kaynaklari(kalem):
     seri = []
     for g in kalem.ilk_gorseller.all():
         seri.append((g.image, 'İlk durum'))
+    # İşe başlama (1. aşama) foto kanıtları — video PDF'e gömülemez, atlanır.
+    for k in kalem.baslangic_kanitlari.all():
+        if k.image:
+            seri.append((k.image, 'İşe başlama'))
     for g in kalem.onarim_gorselleri.all():
         seri.append((g.image, 'Onarım / yapılan iş'))
     for g in kalem.kontrol_gorselleri.all():
@@ -2979,17 +2983,22 @@ def _gorsel_kaynaklari(kalem):
 
 def _arsiv_kusur_akisi(kusur, s):
     """Tek kusuru: künye + durum geçmişi + ALTINDA yan yana gömülü fotoğraflar."""
+    kunye = [
+        ('Konum', kusur.location),
+        ('Durum', kusur.get_status_display()),
+        ('İşi Yapan', _ad(kusur.assigned_to)),
+        ('Bildiren', _ad(kusur.created_by)),
+        ('Onaylayan', _ad(kusur.approved_by)),
+        ('Açılış', timezone.localtime(kusur.created_at).strftime('%d.%m.%Y %H:%M')),
+        ('Açıklama', kusur.description),
+    ]
+    if kusur.giris_notu:
+        kunye.append(('Giriş Notu', kusur.giris_notu))
+    if kusur.kapanis_notu:
+        kunye.append(('Kapanış Notu', kusur.kapanis_notu))
     akis = [
         Paragraph(f"KUSUR · {kusur.title}", s['bolum']),
-        kunye_tablosu([
-            ('Konum', kusur.location),
-            ('Durum', kusur.get_status_display()),
-            ('İşi Yapan', _ad(kusur.assigned_to)),
-            ('Bildiren', _ad(kusur.created_by)),
-            ('Onaylayan', _ad(kusur.approved_by)),
-            ('Açılış', timezone.localtime(kusur.created_at).strftime('%d.%m.%Y %H:%M')),
-            ('Açıklama', kusur.description),
-        ]),
+        kunye_tablosu(kunye),
     ]
     gecmis = list(kusur.history.all())
     if gecmis:
@@ -3010,19 +3019,24 @@ def _arsiv_kusur_akisi(kusur, s):
 
 def _arsiv_cimer_akisi(cimer, s):
     """Tek CİMER şikayeti: künye + durum geçmişi + ALTINDA yan yana gömülü fotoğraflar."""
+    kunye = [
+        ('Şikayet No', cimer.sikayet_no or '—'),
+        ('Hak Sahibi', cimer.hak_sahibi or '—'),
+        ('Telefon', cimer.telefon or '—'),
+        ('Konum', cimer.location),
+        ('Durum', cimer.get_durum_display()),
+        ('İşi Yapan', _ad(cimer.atanan_usta)),
+        ('Bildiren Şef', _ad(cimer.bildiren_sef)),
+        ('Resmi Süre', cimer.resmi_sure_sonu.strftime('%d.%m.%Y') if cimer.resmi_sure_sonu else '—'),
+        ('Şikayet Metni', cimer.detay),
+    ]
+    if cimer.giris_notu:
+        kunye.append(('Giriş Notu', cimer.giris_notu))
+    if cimer.kapanis_notu:
+        kunye.append(('Kapanış Notu', cimer.kapanis_notu))
     akis = [
         Paragraph(f"CİMER · {cimer.baslik}", s['bolum']),
-        kunye_tablosu([
-            ('Şikayet No', cimer.sikayet_no or '—'),
-            ('Hak Sahibi', cimer.hak_sahibi or '—'),
-            ('Telefon', cimer.telefon or '—'),
-            ('Konum', cimer.location),
-            ('Durum', cimer.get_durum_display()),
-            ('İşi Yapan', _ad(cimer.atanan_usta)),
-            ('Bildiren Şef', _ad(cimer.bildiren_sef)),
-            ('Resmi Süre', cimer.resmi_sure_sonu.strftime('%d.%m.%Y') if cimer.resmi_sure_sonu else '—'),
-            ('Şikayet Metni', cimer.detay),
-        ]),
+        kunye_tablosu(kunye),
     ]
     gecmis = list(cimer.history.all())
     if gecmis:
