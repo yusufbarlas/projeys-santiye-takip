@@ -1887,6 +1887,22 @@ class KonumYonetimiTest(TestCase):
         self.assertTrue(Daire.objects.filter(blok=blok, ad='1').exists())
         self.assertTrue(Daire.objects.filter(blok=blok, ad='16').exists())
 
+    def test_daire_uc_nokta_format_ile_eklenir(self):
+        # Kullanıcının doğal yazımı: "1...16" -> 1..16
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        r = self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '1...16'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['eklenen'], 16)
+        self.assertEqual(Daire.objects.filter(blok=blok).count(), 16)
+
+    def test_daire_virgullu_dizi_ile_eklenir(self):
+        # "1, 2, ..., 16" -> 1..16 (ilk..son)
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '1, 2, ..., 16'})
+        self.assertEqual(Daire.objects.filter(blok=blok).count(), 16)
+
     def test_daire_aralik_ile_eklenir(self):
         self.client.login(username='admin_ky', password='Sifre12345!')
         blok = self._blok()

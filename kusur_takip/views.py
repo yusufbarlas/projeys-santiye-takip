@@ -709,31 +709,26 @@ def daire_ekle(request):
     if not blok or not ham:
         return JsonResponse({'ok': False, 'hata': 'Blok ve daire adı/aralığı zorunlu.'}, status=400)
 
-    # Toplu ekleme: "16" -> 1..16 ; "5-12" -> 5..12 ; aksi halde düz ad (tek daire).
-    tek_sayi = re.fullmatch(r'\d+', ham)
-    aralik = re.fullmatch(r'(\d+)\s*-\s*(\d+)', ham)
-    bas = son = None
-    if tek_sayi:
-        bas, son = 1, int(ham)
-    elif aralik:
-        bas, son = int(aralik.group(1)), int(aralik.group(2))
+    # Toplu ekleme (esnek): girdi yalnızca sayı ve ayraçlardan (nokta, virgül, tire, boşluk,
+    # üç nokta) oluşuyorsa numaralı daire aralığı üretilir. İçindeki sayılar çıkarılır:
+    #   "16" -> 1..16 ; "1...16" / "1,2,..,16" -> 1..16 ; "5-12" / "5...12" -> 5..12
+    # Harf içeriyorsa (ör. "Dükkan", "A5") tek daire olarak eklenir (düz ad).
+    if re.fullmatch(r'[\d\s.,\-]+', ham):
+        sayilar = [int(x) for x in re.findall(r'\d+', ham)]
+        if sayilar:
+            bas, son = (1, sayilar[0]) if len(sayilar) == 1 else (min(sayilar), max(sayilar))
+            if bas < 1:
+                return JsonResponse({'ok': False, 'hata': 'Daire numarası 1’den küçük olamaz.'}, status=400)
+            if son - bas + 1 > DAIRE_TOPLU_AZAMI:
+                return JsonResponse({'ok': False, 'hata': f'Tek seferde en fazla {DAIRE_TOPLU_AZAMI} daire eklenebilir.'}, status=400)
+            eklenen = 0
+            for no in range(bas, son + 1):
+                _, olustu = Daire.objects.get_or_create(blok=blok, ad=str(no))
+                if olustu:
+                    eklenen += 1
+            return JsonResponse({'ok': True, 'eklenen': eklenen, 'toplam': son - bas + 1})
 
-    if bas is not None:
-        if son < bas:
-            bas, son = son, bas
-        if bas < 1:
-            return JsonResponse({'ok': False, 'hata': 'Daire numarası 1’den küçük olamaz.'}, status=400)
-        if son - bas + 1 > DAIRE_TOPLU_AZAMI:
-            return JsonResponse({'ok': False, 'hata': f'Tek seferde en fazla {DAIRE_TOPLU_AZAMI} daire eklenebilir.'}, status=400)
-        eklenen = 0
-        for no in range(bas, son + 1):
-            _, olustu = Daire.objects.get_or_create(blok=blok, ad=str(no))
-            if olustu:
-                eklenen += 1
-        toplam = son - bas + 1
-        return JsonResponse({'ok': True, 'eklenen': eklenen, 'toplam': toplam})
-
-    # Düz ad (numara/aralık değil): tek daire
+    # Harf/metin içeren ad: tek daire
     obj, olusturuldu = Daire.objects.get_or_create(blok=blok, ad=ham)
     if not olusturuldu:
         return JsonResponse({'ok': False, 'hata': 'Bu daire zaten var.'}, status=400)
