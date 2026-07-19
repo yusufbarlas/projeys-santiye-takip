@@ -33,6 +33,10 @@ class KonumAlanlariMixin(forms.Form):
         self.fields['blok'].queryset = Blok.objects.filter(ada__santiye_id__in=ids)
         self.fields['daire'].queryset = Daire.objects.filter(blok__ada__santiye_id__in=ids)
         self.fields['mahal'].queryset = Mahal.objects.filter(santiye_id__in=ids)
+        # Açılır listede yalnızca adın kendisi görünsün (şantiye/hiyerarşi parantezi değil);
+        # şantiye zaten ayrıca seçildiğinden __str__'in ekstra bağlamı burada gereksiz.
+        for alan in ('ada', 'blok', 'daire', 'mahal'):
+            self.fields[alan].label_from_instance = lambda obj: obj.ad
 
     def clean(self):
         cleaned = super().clean()

@@ -1872,6 +1872,59 @@ class KonumYonetimiTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Ada.objects.filter(pk=ada.pk).exists())
 
+    def _blok(self):
+        ada = Ada.objects.create(santiye=self.santiye, ad='DA')
+        return Blok.objects.create(ada=ada, ad='DB')
+
+    def test_daire_tek_sayi_ile_toplu_eklenir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        r = self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '16'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['eklenen'], 16)
+        self.assertEqual(Daire.objects.filter(blok=blok).count(), 16)
+        # 1'den 16'ya kadar hepsi olmalı
+        self.assertTrue(Daire.objects.filter(blok=blok, ad='1').exists())
+        self.assertTrue(Daire.objects.filter(blok=blok, ad='16').exists())
+
+    def test_daire_aralik_ile_eklenir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '5-8'})
+        self.assertEqual(sorted(Daire.objects.filter(blok=blok).values_list('ad', flat=True)),
+                         ['5', '6', '7', '8'])
+
+    def test_daire_toplu_var_olani_atlar(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        Daire.objects.create(blok=blok, ad='3')
+        r = self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '5'})
+        # 1..5 istendi, 3 zaten vardı -> 4 yeni eklendi
+        self.assertEqual(r.json()['eklenen'], 4)
+        self.assertEqual(Daire.objects.filter(blok=blok).count(), 5)
+
+    def test_daire_metin_ad_tek_eklenir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': 'Dükkan'})
+        self.assertEqual(list(Daire.objects.filter(blok=blok).values_list('ad', flat=True)), ['Dükkan'])
+
+    def test_daire_toplu_limit_asilirsa_reddedilir(self):
+        self.client.login(username='admin_ky', password='Sifre12345!')
+        blok = self._blok()
+        r = self.client.post(reverse('daire_ekle'), {'blok': blok.pk, 'ad': '9999'})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Daire.objects.filter(blok=blok).count(), 0)
+
+    def test_ada_secim_etiketinde_yalnizca_ad_gorunur(self):
+        # Kusur ekleme formunda ada açılır listesi "Söğüt (Şantiye)" değil sadece "Söğüt" göstermeli
+        from kusur_takip.forms import KusurEkleForm
+        ada = Ada.objects.create(santiye=self.santiye, ad='Söğüt')
+        form = KusurEkleForm(santiye_qs=Santiye.objects.filter(id=self.santiye.id))
+        self.assertEqual(form.fields['ada'].label_from_instance(ada), 'Söğüt')
+        # __str__ ise bağlamlı kalır (admin için)
+        self.assertIn('(', str(ada))
+
     def test_kullanilan_konum_silinemez(self):
         self.client.login(username='admin_ky', password='Sifre12345!')
         konum = _konum(self.santiye)

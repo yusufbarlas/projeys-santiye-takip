@@ -1,5 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 import csv
+import re
 from datetime import datetime, timedelta
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -695,19 +696,48 @@ def blok_sil(request, pk):
     return _konum_sil(request, Blok, pk, 'Blok')
 
 
+DAIRE_TOPLU_AZAMI = 500  # tek seferde eklenebilecek en fazla daire
+
+
 @login_required
 def daire_ekle(request):
     engel = _konum_yetki(request)
     if engel:
         return engel
-    ad = (request.POST.get('ad') or '').strip()
+    ham = (request.POST.get('ad') or '').strip()
     blok = Blok.objects.filter(pk=_post_int(request, 'blok')).first()
-    if not blok or not ad:
-        return JsonResponse({'ok': False, 'hata': 'Blok ve daire adı zorunlu.'}, status=400)
-    obj, olusturuldu = Daire.objects.get_or_create(blok=blok, ad=ad)
+    if not blok or not ham:
+        return JsonResponse({'ok': False, 'hata': 'Blok ve daire adı/aralığı zorunlu.'}, status=400)
+
+    # Toplu ekleme: "16" -> 1..16 ; "5-12" -> 5..12 ; aksi halde düz ad (tek daire).
+    tek_sayi = re.fullmatch(r'\d+', ham)
+    aralik = re.fullmatch(r'(\d+)\s*-\s*(\d+)', ham)
+    bas = son = None
+    if tek_sayi:
+        bas, son = 1, int(ham)
+    elif aralik:
+        bas, son = int(aralik.group(1)), int(aralik.group(2))
+
+    if bas is not None:
+        if son < bas:
+            bas, son = son, bas
+        if bas < 1:
+            return JsonResponse({'ok': False, 'hata': 'Daire numarası 1’den küçük olamaz.'}, status=400)
+        if son - bas + 1 > DAIRE_TOPLU_AZAMI:
+            return JsonResponse({'ok': False, 'hata': f'Tek seferde en fazla {DAIRE_TOPLU_AZAMI} daire eklenebilir.'}, status=400)
+        eklenen = 0
+        for no in range(bas, son + 1):
+            _, olustu = Daire.objects.get_or_create(blok=blok, ad=str(no))
+            if olustu:
+                eklenen += 1
+        toplam = son - bas + 1
+        return JsonResponse({'ok': True, 'eklenen': eklenen, 'toplam': toplam})
+
+    # Düz ad (numara/aralık değil): tek daire
+    obj, olusturuldu = Daire.objects.get_or_create(blok=blok, ad=ham)
     if not olusturuldu:
         return JsonResponse({'ok': False, 'hata': 'Bu daire zaten var.'}, status=400)
-    return JsonResponse({'ok': True, 'id': obj.id, 'ad': obj.ad})
+    return JsonResponse({'ok': True, 'eklenen': 1, 'id': obj.id, 'ad': obj.ad})
 
 
 @login_required

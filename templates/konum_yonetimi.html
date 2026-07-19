@@ -54,9 +54,10 @@
             <h3><i class="fa-solid fa-door-closed"></i> Daireler</h3>
             <div id="ky_daire_ipucu" class="ky-ipucu">Önce bir <strong>blok</strong> seçin.</div>
             <form class="ky-ekle-form" data-tur="daire" style="display:none;">
-                <input type="text" class="form-control" name="ad" placeholder="Yeni daire adı" autocomplete="off">
+                <input type="text" class="form-control" name="ad" placeholder="Örn: 16  •  5-12  •  ya da ad" autocomplete="off">
                 <button type="submit" class="btn-primary" title="Ekle"><i class="fa-solid fa-plus"></i></button>
             </form>
+            <p class="ky-not" id="ky_daire_not" style="display:none;"><strong>16</strong> yazarsan 1–16 daireleri otomatik oluşur. <strong>5-12</strong> aralık ekler. Metin yazarsan tek daire.</p>
             <ul id="ky_daire_liste" class="ky-liste"></ul>
         </div>
 
@@ -201,12 +202,12 @@
     });
   }
   function yenileDaire() {
-    const form = document.querySelector('.ky-ekle-form[data-tur="daire"]'), ipucu = $('ky_daire_ipucu');
+    const form = document.querySelector('.ky-ekle-form[data-tur="daire"]'), ipucu = $('ky_daire_ipucu'), not = $('ky_daire_not');
     if (!seciliBlok) {
-      form.style.display = 'none'; ipucu.style.display = '';
+      form.style.display = 'none'; ipucu.style.display = ''; if (not) not.style.display = 'none';
       $('ky_daire_liste').innerHTML = ''; return Promise.resolve();
     }
-    form.style.display = 'flex'; ipucu.style.display = 'none';
+    form.style.display = 'flex'; ipucu.style.display = 'none'; if (not) not.style.display = '';
     return istek(URLS.daireler + '?blok=' + encodeURIComponent(seciliBlok)).then(r => {
       renderListe($('ky_daire_liste'), r.data.sonuclar || [], 'daire', false, null, null);
     });
@@ -236,7 +237,12 @@
       istek(url, govde).then(r => {
         if (r.data && r.data.ok) {
           girdi.value = '';
-          goster('basari', ad + ' eklendi.');
+          if (tur === 'daire' && r.data.eklenen !== undefined) {
+            const at = r.data.toplam ? (r.data.toplam - r.data.eklenen) : 0;
+            goster('basari', r.data.eklenen + ' daire eklendi' + (at > 0 ? ' (' + at + ' zaten vardı)' : '') + '.');
+          } else {
+            goster('basari', ad + ' eklendi.');
+          }
           if (tur === 'ada') yenileAda();
           else if (tur === 'mahal') yenileMahal();
           else if (tur === 'blok') yenileBlok();
