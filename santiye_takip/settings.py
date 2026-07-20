@@ -90,24 +90,23 @@ WSGI_APPLICATION = 'santiye_takip.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 #
-# MySQL/MariaDB — çok firmalı/çok şantiyeli ölçek ve eşzamanlı yazma için SQLite'tan
-# geçildi. Bağlantı ayarları ORTAM DEĞİŞKENLERİNDEN okunur; şifre gibi gizli değerler
-# git'e GİRMEZ. Yerelde ve canlıda şifre `local_settings.py` (git dışı) ya da ortam
-# değişkeni ile verilir — bu dosyadaki varsayılanlar yalnızca güvenli iskelettir.
+# PostgreSQL — çok firmalı (her firmaya ayrı veritabanı) mimari için MariaDB'den geçildi.
+# Kısmi indeks desteği arşiv/sıcak-soğuk veri planına, çok veritabanlı kurulumdaki olgun
+# davranışı da kiracı yönlendiricisine gerekli. Bağlantı ayarları ORTAM DEĞİŞKENLERİNDEN
+# okunur; şifre gibi gizli değerler git'e GİRMEZ. Yerelde ve canlıda şifre
+# `local_settings.py` (git dışı) ya da ortam değişkeni ile verilir — buradaki
+# varsayılanlar yalnızca güvenli iskelettir.
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',
+        'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('DJANGO_DB_NAME', 'santiye_takip'),
-        'USER': os.environ.get('DJANGO_DB_USER', 'santiye'),
+        'USER': os.environ.get('DJANGO_DB_USER', 'postgres'),
         'PASSWORD': os.environ.get('DJANGO_DB_PASSWORD', ''),
         'HOST': os.environ.get('DJANGO_DB_HOST', '127.0.0.1'),
-        'PORT': os.environ.get('DJANGO_DB_PORT', '3306'),
+        'PORT': os.environ.get('DJANGO_DB_PORT', '5432'),
         'CONN_MAX_AGE': 60,  # kalıcı bağlantı: her istekte yeniden bağlanma
-        'OPTIONS': {
-            'charset': 'utf8mb4',  # Türkçe (ş/ğ/ı/İ) + emoji güvenli
-            # STRICT: sessizce veri kırpma/bozuk veri yerine açık hata ver
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-        },
+        # Not: PostgreSQL'de karakter kümesi (UTF-8) veritabanı oluşturulurken belirlenir,
+        # bağlantı seçeneği olarak verilmez — MariaDB'deki 'charset' karşılığı yoktur.
     }
 }
 
