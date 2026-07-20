@@ -53,7 +53,11 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'kusur_takip',
+    'firmalar',          # çok-kiracılı firma kaydı (yalnız projeys_master DB'sinde)
 ]
+
+# Çok-kiracılı yönlendirme: firmalar → master, uygulama modelleri → aktif firma DB'si.
+DATABASE_ROUTERS = ['kusur_takip.routers.FirmaRouter']
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
