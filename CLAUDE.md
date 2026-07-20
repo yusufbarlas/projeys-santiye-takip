@@ -17,7 +17,7 @@ Sanal ortam `venv/` içindedir; komutları onun python'u ile çalıştır:
 .\venv\Scripts\python.exe manage.py runserver          # Sunucu → http://127.0.0.1:8000/
 .\venv\Scripts\python.exe manage.py migrate            # Şema
 .\venv\Scripts\python.exe manage.py kurulum            # Rolleri + demo kullanıcıları kurar (idempotent)
-.\venv\Scripts\python.exe manage.py test kusur_takip   # 76 test (~60 sn)
+.\venv\Scripts\python.exe manage.py test kusur_takip   # 144 test (~2,5 dk, PostgreSQL)
 .\venv\Scripts\python.exe manage.py test kusur_takip.tests.SinifAdi.test_metodu   # Tek test
 ```
 
@@ -74,10 +74,11 @@ mesai paydos edilir, iş geçmişi korunur. "İşe İade" ile geri açılır.
 
 ## Tuzaklar
 
-**Python 3.14 yaması.** Django 5.0'ın `BaseContext.__copy__`'si Python 3.14'te çöküyor (admin liste
-sayfaları + test istemcisi). `kusur_takip/patches.py` bunu düzeltir, `apps.py` `ready()` içinde
-uygulanır. Bu yüzden testler Django test istemcisi yerine **RequestFactory ile doğrudan view mantığını**
-sürer — yeni testleri de o kalıpta yaz. Django, Python 3.14'ü resmen destekleyince yama kaldırılabilir.
+**Testler + eski Python 3.14 yaması.** Django 5.2, Python 3.14'ü **resmen destekliyor**; eski
+`kusur_takip/patches.py` (Django 5.0'ın `BaseContext.__copy__` çöküşü için) **kaldırıldı** — artık
+böyle bir tuzak yok. Testler standart Django test istemcisiyle (`TestCase` + `self.client`) yazılır;
+görünürlük/şantiye-izolasyonu testleri view mantığını doğrudan **`RequestFactory`** ile çağırır
+(bkz. `tests.py` başındaki açıklama). Yeni test eklerken aynı kalıbı sürdür.
 
 **collectstatic GEREKMEZ — ve bayat kopyalar tuzaktır.** `urls.py` statikleri `staticfiles.views.serve`
 + `insecure=True` ile doğrudan `static/` kaynağından sunar (canlıda da). Tek gerçek CSS
@@ -99,6 +100,11 @@ gerekirse `DJANGO_DEBUG=1/0`.
 
 ## Veritabanı
 
-SQLite (`db.sqlite3`, git'te değil). Şema değiştirmeden önce yedek al:
-`db_yedek_<tarih>.sqlite3` (bu desen de `.gitignore`'da). Sunucu çalışırken veri temizliği yapma —
-önce `runserver` süreçlerini durdur.
+**PostgreSQL 17** (aktif). Yerel: Windows servisi `postgresql-x64-17` (otomatik başlar), veri
+`C:\Users\yusuf\pgdata17`, DB `santiye_takip`. Canlı: VDS'te PostgreSQL 17, aynı DB adı. Bağlantı
+bilgileri (motor, kullanıcı, şifre) git-dışı `santiye_takip/local_settings.py` içinde. Şema
+değiştirmeden önce yedek al: `pg_dump santiye_takip > db_yedek_<tarih>.sql` (bu desen `.gitignore`'da).
+Sunucu çalışırken veri temizliği yapma — önce `runserver`/servis süreçlerini durdur.
+
+Eskiden kullanıldı, artık **aktif değil**: SQLite (`db.sqlite3`, ilk dönem) → MariaDB (19–20 Tem 2026,
+tek gün) → PostgreSQL. Depoda kalan `db*.sqlite3` dosyaları eski dönemden, hiçbir kod okumaz.
