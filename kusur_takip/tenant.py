@@ -11,6 +11,7 @@ HER ZAMAN açıkça belirler; bilinmeyen subdomain view'a ulaşmadan 404 döner.
 web isteği asla sessizce yanlış firmanın veritabanına düşemez.
 """
 import threading
+from contextlib import contextmanager
 
 VARSAYILAN_DB = "default"
 
@@ -29,6 +30,24 @@ def aktif_db_ayarla(alias):
 def aktif_db_sifirla():
     if hasattr(_yerel, "db"):
         del _yerel.db
+
+
+@contextmanager
+def firma_db(alias):
+    """Blok boyunca aktif firma DB'sini geçici olarak `alias` yap, sonra eski hâle getir.
+
+    Yönetim komutları için: `with firma_db('firma_intek'): call_command('kurulum')`
+    → kurulum'un tüm ORM yazımları router üzerinden o firmanın DB'sine gider.
+    """
+    onceki = getattr(_yerel, "db", None)
+    _yerel.db = alias
+    try:
+        yield
+    finally:
+        if onceki is None:
+            aktif_db_sifirla()
+        else:
+            _yerel.db = onceki
 
 
 # ---------------------------------------------------------------------------
@@ -61,10 +80,23 @@ def subdomain_coz(host, ana_domain):
 
 
 def firma_db_ekle(alias, veritabani_adi):
-    """Firma veritabanını çalışma anında Django bağlantılarına tanıt (idempotent)."""
+    """Firma veritabanını çalışma anında Django bağlantılarına tanıt (idempotent).
+
+    Django, veritabanı varsayılanlarını (OPTIONS, TEST, TIME_ZONE …) yalnızca başlangıçta
+    settings.DATABASES üzerinde bir kez doldurur (`configure_settings`). Çalışma anında
+    eklenen alias bu adımdan geçmez; varsayılanları kendimiz doldurmazsak backend
+    `settings_dict['OPTIONS']` gibi anahtarları ararken KeyError verir."""
     if alias not in connections.databases:
         cfg = dict(settings.FIRMA_DB_SABLON)
         cfg["NAME"] = veritabani_adi
+        cfg.setdefault("ATOMIC_REQUESTS", False)
+        cfg.setdefault("AUTOCOMMIT", True)
+        cfg.setdefault("CONN_MAX_AGE", 0)
+        cfg.setdefault("CONN_HEALTH_CHECKS", False)
+        cfg.setdefault("OPTIONS", {})
+        cfg.setdefault("TIME_ZONE", None)
+        cfg.setdefault("TEST", {"CHARSET": None, "COLLATION": None,
+                                "MIGRATE": True, "MIRROR": None, "NAME": None})
         connections.databases[alias] = cfg
 
 

@@ -34,8 +34,10 @@ from kusur_takip.views import (
 )
 
 from django.http import HttpResponse
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from firmalar.models import Firma
-from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db
+from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db, firma_db
 
 
 def _konum(santiye=None):
@@ -2072,3 +2074,42 @@ class SubdomainYonlendirmeTest(TestCase):
         mw, _ = self._mw()
         resp = mw(RequestFactory().get("/", HTTP_HOST="pasif.projeys.com"))
         self.assertEqual(resp.status_code, 404, "pasif firma 404 dönmeli")
+
+
+class YeniFirmaKomutTest(TestCase):
+    """F3: `yeni_firma` komutunun doğrulama yolu (gerçek DB oluşturmadan).
+
+    Geçerli girdide komut CREATE DATABASE çalıştırır; onu burada test etmeyiz
+    (transaction dışı, kalıcı) — mutlu yol elle/entegrasyonla doğrulanır."""
+    databases = {"default", "projeys_master"}
+
+    def tearDown(self):
+        from django.db import connections
+        for alias in list(connections.databases):
+            if alias.startswith("firma_"):
+                connections.databases.pop(alias, None)
+
+    def test_gecersiz_subdomain(self):
+        for kotu in ["İNTEK", "in tek", "-intek", "intek-", "in_tek", "a.b"]:
+            with self.assertRaises(CommandError, msg=f"{kotu!r} reddedilmeli"):
+                call_command("yeni_firma", kotu, "Firma")
+
+    def test_yasak_subdomain(self):
+        with self.assertRaises(CommandError):
+            call_command("yeni_firma", "www", "Firma")
+
+    def test_bos_ad(self):
+        with self.assertRaises(CommandError):
+            call_command("yeni_firma", "gecerli", "   ")
+
+    def test_yinelenen_subdomain(self):
+        Firma.objects.using("projeys_master").create(
+            ad="İntek", subdomain="intek", veritabani_adi="projeys_intek")
+        with self.assertRaises(CommandError):
+            call_command("yeni_firma", "intek", "İntek Tekrar")
+
+    def test_firma_db_baglam_yoneticisi(self):
+        self.assertEqual(aktif_db(), "default")
+        with firma_db("firma_deneme"):
+            self.assertEqual(aktif_db(), "firma_deneme", "blok içinde firma DB'si aktif")
+        self.assertEqual(aktif_db(), "default", "blok sonrası eski hâle dönmeli")
