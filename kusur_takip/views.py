@@ -284,15 +284,16 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         context['is_admin'] = is_admin(user)
         context['current_santiye'] = user_santiye(user)
 
-        # 1d. Dinamik ada listesi (filtre butonları için) — mevcut kapsamdaki tüm adalar
-        adalar = set(kusur_qs.values_list('ada', flat=True)) | set(cimer_qs.values_list('ada', flat=True))
+        # 1d. Dinamik ada listesi (filtre butonları için) — mevcut kapsamdaki ada ADLARI.
+        # Not: ada artık FK; adı üzerinden topla (aksi halde id/numara görünür).
+        adalar = set(kusur_qs.values_list('ada__ad', flat=True)) | set(cimer_qs.values_list('ada__ad', flat=True))
         context['ada_list'] = sorted(a for a in adalar if a)
 
-        # 2. Ada Filtresi (serbest metin — herhangi bir ada değeri olabilir)
+        # 2. Ada Filtresi (ada ADINA göre — buton/URL değeri ad taşır)
         ada_filter = self.request.GET.get('ada')
         if ada_filter and ada_filter != 'all':
-            kusur_qs = kusur_qs.filter(ada=ada_filter)
-            cimer_qs = cimer_qs.filter(ada=ada_filter)
+            kusur_qs = kusur_qs.filter(ada__ad=ada_filter)
+            cimer_qs = cimer_qs.filter(ada__ad=ada_filter)
             context['active_ada'] = ada_filter
         else:
             context['active_ada'] = 'all'
@@ -365,7 +366,7 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
             cimer_stats_qs = cimer_stats_qs.filter(santiye_id=active_santiye_id)
 
         if ada_filter and ada_filter != 'all':
-            cimer_stats_qs = cimer_stats_qs.filter(ada=ada_filter)
+            cimer_stats_qs = cimer_stats_qs.filter(ada__ad=ada_filter)
 
         context['cimer_total_count'] = cimer_stats_qs.count()
         # "Bekleyen" = sonuçlanmamış (kapatılmamış ve reddedilmemiş)
@@ -1153,18 +1154,19 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         context['is_admin'] = is_admin(user)
         context['current_santiye'] = user_santiye(user)
 
-        # Bu kapsamdaki tüm adalar (ada filtresi uygulanmadan önce) — dinamik grafikler için
+        # Bu kapsamdaki tüm ada ADLARI (ada filtresi uygulanmadan önce) — dinamik grafikler için.
+        # ada FK olduğundan adı üzerinden topla; aksi halde grafik/filtre id (numara) gösterir.
         ada_keys = sorted(
-            a for a in (set(kusur_qs.values_list('ada', flat=True)) |
-                        set(cimer_qs.values_list('ada', flat=True))) if a
+            a for a in (set(kusur_qs.values_list('ada__ad', flat=True)) |
+                        set(cimer_qs.values_list('ada__ad', flat=True))) if a
         )
-        ada_labels = ada_keys  # Serbest metin: etiket = değerin kendisi
+        ada_labels = ada_keys  # etiket = ada adı
         context['ada_list'] = ada_keys
 
-        # Ada filtreleme (serbest metin)
+        # Ada filtreleme (ada adına göre)
         if ada_filter and ada_filter != 'all':
-            kusur_qs = kusur_qs.filter(ada=ada_filter)
-            cimer_qs = cimer_qs.filter(ada=ada_filter)
+            kusur_qs = kusur_qs.filter(ada__ad=ada_filter)
+            cimer_qs = cimer_qs.filter(ada__ad=ada_filter)
             context['active_ada'] = ada_filter
         else:
             context['active_ada'] = 'all'
@@ -1187,8 +1189,8 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
 
         # 1. Ada Bazında Kusur Dağılımı (Yoğunluk) - Normal Kusur ve CİMER Ayrı Veri Setleri
         # ada_labels / ada_keys yukarıda dinamik olarak hesaplandı (bu kapsamdaki gerçek adalar)
-        ada_values_defect = [kusur_qs.filter(ada=k).count() for k in ada_keys]
-        ada_values_cimer = [cimer_qs.filter(ada=k).count() for k in ada_keys]
+        ada_values_defect = [kusur_qs.filter(ada__ad=k).count() for k in ada_keys]
+        ada_values_cimer = [cimer_qs.filter(ada__ad=k).count() for k in ada_keys]
         ada_values = [d + c for d, c in zip(ada_values_defect, ada_values_cimer)]
         
         context['ada_labels'] = json.dumps(ada_labels)
@@ -1295,8 +1297,8 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         slowest_ada_time = 0.0
 
         for key, name in zip(ada_keys, ada_labels):
-            ada_defects = kusur_qs.filter(ada=key).prefetch_related('history')
-            ada_cimers = cimer_qs.filter(ada=key).prefetch_related('history')
+            ada_defects = kusur_qs.filter(ada__ad=key).prefetch_related('history')
+            ada_cimers = cimer_qs.filter(ada__ad=key).prefetch_related('history')
             
             total_c = ada_defects.count() + ada_cimers.count()
             open_c = ada_defects.filter(status='OPEN').count() + ada_cimers.filter(durum='OPEN').count()
@@ -2308,8 +2310,9 @@ def _arsiv_filtreleri(request):
         kusur_qs = kusur_qs.filter(santiye_id=f['santiye'])
         cimer_qs = cimer_qs.filter(santiye_id=f['santiye'])
     if f['ada']:
-        kusur_qs = kusur_qs.filter(ada=f['ada'])
-        cimer_qs = cimer_qs.filter(ada=f['ada'])
+        # ada_list ada ADLARINDAN kuruluyor (bkz. _arsiv_kalemleri), filtre de ada üzerinden
+        kusur_qs = kusur_qs.filter(ada__ad=f['ada'])
+        cimer_qs = cimer_qs.filter(ada__ad=f['ada'])
     if f['usta'].isdigit():
         kusur_qs = kusur_qs.filter(assigned_to_id=f['usta'])
         cimer_qs = cimer_qs.filter(atanan_usta_id=f['usta'])
