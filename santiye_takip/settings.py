@@ -33,7 +33,10 @@ if _env_debug is not None:
 else:
     DEBUG = (os.name == 'nt')  # nt = Windows = geliştirme makinesi
 
-ALLOWED_HOSTS = ['projeys.com', 'www.projeys.com', 'localhost', '127.0.0.1']
+# Çok-kiracılı ana alan: her firma <subdomain>.projeys.com adresinden erişilir.
+ANA_DOMAIN = os.environ.get('ANA_DOMAIN', 'projeys.com')
+# '.projeys.com' hem çıplak alanı hem tüm subdomain'leri (intek.projeys.com …) kapsar.
+ALLOWED_HOSTS = ['.projeys.com', 'localhost', '127.0.0.1']
 
 # Geçici HTTPS tüneli (cloudflared) ile telefonda deneme: tünel adresleri
 # *.trycloudflare.com üzerinden gelir. Yalnızca deneme amaçlı — kalıcı yayın değildir.
@@ -61,6 +64,9 @@ DATABASE_ROUTERS = ['kusur_takip.routers.FirmaRouter']
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Kiracı DB'sini oturum/kimlik middleware'lerinden ÖNCE ayarla: django_session
+    # ve auth sorguları da firmanın kendi veritabanına gitmeli.
+    'kusur_takip.tenant.SubdomainFirmaMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

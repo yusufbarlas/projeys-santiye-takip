@@ -33,6 +33,10 @@ from kusur_takip.views import (
     DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope,
 )
 
+from django.http import HttpResponse
+from firmalar.models import Firma
+from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db
+
 
 def _konum(santiye=None):
     """Test için Ada/Blok/Daire/Mahal FK kwargs döndürür. Var olan bir şantiyeyi
@@ -2004,3 +2008,67 @@ class AdminYetkiTest(TestCase):
         self.client.login(username='admin_ay', password='Sifre12345!')
         r = self.client.get(reverse('ekip_duzenle', args=[self.admin.pk]))
         self.assertEqual(r.status_code, 200, "yönetici, yönetici hesabını düzenleyebilir")
+
+
+class SubdomainYonlendirmeTest(TestCase):
+    """F2: subdomain -> firma veritabanı yönlendirmesi (SubdomainFirmaMiddleware).
+
+    get_response yerine, çağrıldığı andaki aktif_db()'yi kaydeden bir taklit kullanılır;
+    böylece gerçek firma DB'sine bağlanmadan yönlendirme kararı doğrulanır."""
+    databases = {"default", "projeys_master"}
+
+    def tearDown(self):
+        # Middleware çalışma anında 'firma_<sub>' bağlantısını connections'a tanıtır
+        # (üretimde istenen, kalıcı davranış). Testte bu global durumu bırakırsak
+        # Django'nun TestCase teardown'ı, setUp'ta sarmalanmamış bu alias'ta patlar
+        # (method.wrapped -> AttributeError). Bu yüzden test sonunda temizliyoruz.
+        from django.db import connections
+        for alias in list(connections.databases):
+            if alias.startswith("firma_"):
+                connections.databases.pop(alias, None)
+
+    def _mw(self):
+        kayit = {}
+
+        def get_response(request):
+            kayit["db"] = aktif_db()
+            return HttpResponse("ok")
+
+        return SubdomainFirmaMiddleware(get_response), kayit
+
+    def test_cozumleme(self):
+        self.assertIsNone(subdomain_coz("projeys.com", "projeys.com"))
+        self.assertIsNone(subdomain_coz("www.projeys.com", "projeys.com"))
+        self.assertIsNone(subdomain_coz("localhost", "projeys.com"))
+        self.assertIsNone(subdomain_coz("testserver", "projeys.com"))
+        self.assertEqual(subdomain_coz("intek.projeys.com", "projeys.com"), "intek")
+        self.assertEqual(subdomain_coz("INTEK.projeys.com.", "projeys.com"), "intek")
+
+    def test_bare_domain_default(self):
+        mw, kayit = self._mw()
+        resp = mw(RequestFactory().get("/", HTTP_HOST="projeys.com"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(kayit["db"], "default")
+        self.assertEqual(aktif_db(), "default", "istek sonrası sıfırlanmalı")
+
+    def test_kayitli_firma_kendi_dbsine(self):
+        Firma.objects.using("projeys_master").create(
+            ad="İntek Yapı", subdomain="intek", veritabani_adi="projeys_intek")
+        mw, kayit = self._mw()
+        resp = mw(RequestFactory().get("/", HTTP_HOST="intek.projeys.com"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(kayit["db"], "firma_intek", "kendi DB'sine yönlenmeli")
+        self.assertEqual(aktif_db(), "default", "istek sonrası sıfırlanmalı")
+
+    def test_bilinmeyen_subdomain_404(self):
+        mw, kayit = self._mw()
+        resp = mw(RequestFactory().get("/", HTTP_HOST="yokboyle.projeys.com"))
+        self.assertEqual(resp.status_code, 404)
+        self.assertNotIn("db", kayit, "bilinmeyen subdomain view'a ulaşmamalı")
+
+    def test_pasif_firma_404(self):
+        Firma.objects.using("projeys_master").create(
+            ad="Pasif", subdomain="pasif", veritabani_adi="projeys_pasif", aktif=False)
+        mw, _ = self._mw()
+        resp = mw(RequestFactory().get("/", HTTP_HOST="pasif.projeys.com"))
+        self.assertEqual(resp.status_code, 404, "pasif firma 404 dönmeli")
