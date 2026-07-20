@@ -38,6 +38,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from firmalar.models import Firma
 from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db, firma_db
+from kusur_takip.routers import FirmaRouter
 
 
 def _konum(santiye=None):
@@ -2113,3 +2114,42 @@ class YeniFirmaKomutTest(TestCase):
         with firma_db("firma_deneme"):
             self.assertEqual(aktif_db(), "firma_deneme", "blok içinde firma DB'si aktif")
         self.assertEqual(aktif_db(), "default", "blok sonrası eski hâle dönmeli")
+
+
+class FirmaIzolasyonTest(TestCase):
+    """F5: kiracı izolasyonunun MEKANİZMASI — router hangi modeli hangi DB'ye yönlendiriyor.
+
+    Fiziksel ayrımın kendisi (her firma ayrı DB) yeni_firma entegrasyonunda kanıtlandı;
+    burada o ayrımı garanti eden yönlendirme kuralları kilitlenir."""
+
+    def setUp(self):
+        self.router = FirmaRouter()
+
+    def test_firma_kaydi_her_zaman_master(self):
+        # Aktif kiracı ne olursa olsun Firma -> projeys_master (izolasyonun temeli).
+        self.assertEqual(self.router.db_for_read(Firma), "projeys_master")
+        self.assertEqual(self.router.db_for_write(Firma), "projeys_master")
+        with firma_db("firma_intek"):
+            self.assertEqual(self.router.db_for_read(Firma), "projeys_master")
+            self.assertEqual(self.router.db_for_write(Firma), "projeys_master")
+
+    def test_uygulama_modeli_aktif_kiraciya(self):
+        self.assertEqual(self.router.db_for_write(Santiye), "default")
+        with firma_db("firma_intek"):
+            self.assertEqual(self.router.db_for_write(Santiye), "firma_intek")
+            self.assertEqual(self.router.db_for_read(Kusur), "firma_intek")
+        with firma_db("firma_aslan"):
+            self.assertEqual(self.router.db_for_write(Santiye), "firma_aslan")
+        self.assertEqual(self.router.db_for_write(Santiye), "default", "blok sonrası sıfırlanmalı")
+
+    def test_allow_migrate_izolasyonu(self):
+        # firmalar YALNIZ master'da
+        self.assertTrue(self.router.allow_migrate("projeys_master", "firmalar"))
+        self.assertFalse(self.router.allow_migrate("default", "firmalar"))
+        self.assertFalse(self.router.allow_migrate("firma_intek", "firmalar"))
+        # uygulama modelleri master'a GİRMEZ
+        self.assertFalse(self.router.allow_migrate("projeys_master", "kusur_takip"))
+        self.assertFalse(self.router.allow_migrate("projeys_master", "auth"))
+        # firma/default'ta uygulama modelleri serbest (None = Django varsayılanı)
+        self.assertIsNone(self.router.allow_migrate("firma_intek", "kusur_takip"))
+        self.assertIsNone(self.router.allow_migrate("default", "auth"))
