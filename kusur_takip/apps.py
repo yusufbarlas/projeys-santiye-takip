@@ -39,10 +39,6 @@ class KusurTakipConfig(AppConfig):
     name = 'kusur_takip'
 
     def ready(self):
-        # Python 3.14 + Django 5.0 şablon Context kopyalama uyumluluk yaması
-        from . import patches
-        patches.apply()
-
         # SQLite eşzamanlılık sertleştirmesi — YALNIZCA SQLite kullanılırken gerekli.
         # MySQL/MariaDB satır seviyesinde kilitler; WAL/IMMEDIATE yamaları ona gereksizdir.
         # (Sinyal handler'ı zaten vendor'a bakıp SQLite değilse atlar; IMMEDIATE yaması ise
