@@ -16,6 +16,9 @@
             <span class="marka-isaret"><i class="fa-solid fa-helmet-safety"></i></span>
             <span class="marka-ad">Şantiye<strong>Takip</strong></span>
         </a>
+        {# Hangi firmanın kapısındayız: giriş EKRANINDA görünmesi asıl önemli olan yer, #}
+        {# çünkü kullanıcı bilgilerini yazmadan önce doğru firmada olduğunu görür. #}
+        {% if aktif_firma %}<p class="login-firma">{{ aktif_firma.ad }}</p>{% endif %}
         <h1 class="login-slogan">Sahadaki her kusur, kayıt altında.</h1>
         <p class="login-aciklama">
             Kusur ve CİMER şikayetlerini bildirin, ustaya atayın, tamamlanma fotoğrafıyla
@@ -126,6 +129,20 @@
         letter-spacing: -0.01em;
     }
     .marka-ad strong { font-weight: 700; }
+
+    /* Çok kiracılı: hangi firmanın giriş ekranındayız. */
+    .login-firma {
+        display: inline-block;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--primary);
+        background: var(--primary-soft);
+        border: 1px solid var(--primary);
+        border-radius: var(--radius-sm);
+        padding: 0.25rem 0.7rem;
+        margin-bottom: var(--sp-4);
+    }
 
     .login-slogan {
         font-size: 2.25rem;

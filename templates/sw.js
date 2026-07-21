@@ -1,7 +1,12 @@
 {% load static %}// Şantiye Takip — Service Worker (PWA kabuğu + web push).
 // Kurulabilirlik + çevrimdışı kabuk + uygulama kapalıyken bildirim.
 // Sürüm artınca eski önbellek temizlenir.
-const SURUM = 'st-v2';
+//
+// DİKKAT — styles.css DEĞİŞTİYSE BU SÜRÜMÜ ARTIR. Statikler "önce önbellek"
+// stratejisiyle sunuluyor (aşağıda): kullanıcı daha önce siteyi açtıysa tarayıcı
+// ESKİ CSS'i vermeye devam eder ve yeni tasarım hiç görünmez. Bu bir kez yaşandı
+// (firma adı göstergesi eklendiğinde). Sürüm artınca eski kabuk silinir.
+const SURUM = 'st-v3';
 const KABUK = 'kabuk-' + SURUM;
 
 // Çevrimdışıyken de açılabilmesi için önden saklanan çekirdek varlıklar

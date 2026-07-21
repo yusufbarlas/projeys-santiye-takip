@@ -2229,6 +2229,11 @@ class VitrinKapsamTest(TestCase):
         mw(RequestFactory().get("/", HTTP_HOST="projeys.com"))
         self.assertIsNone(kayit["firma"], "çıplak alanda firma iliştirilmemeli")
 
+    def test_giris_ekraninda_firma_rozeti_yok_ise_basilmaz(self):
+        # Çıplak alan/geliştirmede firma yoktur; rozet basılmamalı.
+        r = self.client.get("/login/", HTTP_HOST="localhost")
+        self.assertNotContains(r, '<p class="login-firma">')
+
     def test_demo_talebi_eksik_alan(self):
         r = self.client.post("/demo-talebi/", {"firma_adi": "X", "eposta": ""},
                              HTTP_HOST="projeys.com")
