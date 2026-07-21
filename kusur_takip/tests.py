@@ -2241,6 +2241,89 @@ class VitrinKapsamTest(TestCase):
         self.assertFalse(DemoTalebi.objects.using("projeys_master").exists())
 
 
+@override_settings(ALLOWED_HOSTS=["*"], ANA_DOMAIN="projeys.com",
+                   PLATFORM_YONETICILERI=["patron"])
+class PlatformPaneliTest(TestCase):
+    """F8: /yonetim/ — platform sahibine özel panel.
+
+    En kritik nokta YETKİ: 'admin' hesabı hem 'default'ta hem HER firma
+    veritabanında aynı şifreyle bulunur. Yetki süper kullanıcılığa bağlansaydı
+    o şifreyi bilen herkes tüm firmaların listesine ulaşırdı."""
+    databases = {"default", "projeys_master"}
+
+    def setUp(self):
+        self.patron = User.objects.create_user("patron", password="Uzun-Sifre-123")
+        self.firma = Firma.objects.using("projeys_master").create(
+            ad="İntek Yapı", subdomain="intek", veritabani_adi="projeys_intek")
+        self.talep = DemoTalebi.objects.using("projeys_master").create(
+            firma_adi="Aslan Yapı", eposta="aslan@example.com")
+
+    def _giris(self):
+        self.assertTrue(self.client.login(username="patron", password="Uzun-Sifre-123"))
+
+    # --- yetki ---
+    def test_anonim_giris_ekranina_gider(self):
+        r = self.client.get("/yonetim/", HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/giris/", fetch_redirect_response=False)
+
+    def test_superuser_yetmez(self):
+        # 'admin' her veritabanında aynı şifreyle var; panele GİREMEMELİ.
+        User.objects.create_superuser("admin", "a@b.com", "Santiye123!")
+        self.client.login(username="admin", password="Santiye123!")
+        r = self.client.get("/yonetim/", HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/giris/", fetch_redirect_response=False)
+
+    @override_settings(PLATFORM_YONETICILERI=[])
+    def test_liste_bossa_kimse_giremez(self):
+        self.client.login(username="patron", password="Uzun-Sifre-123")
+        r = self.client.get("/yonetim/", HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/giris/", fetch_redirect_response=False)
+
+    def test_yetkili_paneli_gorur(self):
+        self._giris()
+        r = self.client.get("/yonetim/", HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+        icerik = r.content.decode()
+        self.assertIn("İntek Yapı", icerik)
+        self.assertIn("Aslan Yapı", icerik)
+
+    def test_giris_formu_calisir(self):
+        r = self.client.post("/yonetim/giris/",
+                             {"kullanici": "patron", "sifre": "Uzun-Sifre-123"},
+                             HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/", fetch_redirect_response=False)
+
+    def test_yanlis_sifre_ayrim_yapmaz(self):
+        # "kullanıcı yok" ile "yetkin yok" aynı mesajı vermeli; yoksa var olan
+        # kullanıcı adları deneme yoluyla öğrenilebilir.
+        r = self.client.post("/yonetim/giris/", {"kullanici": "patron", "sifre": "yanlis"},
+                             HTTP_HOST="projeys.com")
+        self.assertContains(r, "Kullanıcı adı veya şifre hatalı")
+        r2 = self.client.post("/yonetim/giris/", {"kullanici": "hicyok", "sifre": "yanlis"},
+                              HTTP_HOST="projeys.com")
+        self.assertContains(r2, "Kullanıcı adı veya şifre hatalı")
+
+    # --- demo talebi işleme ---
+    def test_talep_islendi_isaretlenir(self):
+        self._giris()
+        r = self.client.post(f"/yonetim/talep/{self.talep.pk}/isle/", HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/", fetch_redirect_response=False)
+        self.talep.refresh_from_db(using="projeys_master")
+        self.assertTrue(self.talep.islendi)
+
+    def test_yetkisiz_talep_isleyemez(self):
+        r = self.client.post(f"/yonetim/talep/{self.talep.pk}/isle/", HTTP_HOST="projeys.com")
+        self.assertRedirects(r, "/yonetim/giris/", fetch_redirect_response=False)
+        self.talep.refresh_from_db(using="projeys_master")
+        self.assertFalse(self.talep.islendi, "yetkisiz istek veriyi değiştirmemeli")
+
+    def test_panel_kiraci_alaninda_yok(self):
+        # Panel yalnız çıplak alanda; firma subdomain'inde açılmamalı.
+        self.addCleanup(VitrinKapsamTest._firma_baglantilarini_temizle)
+        r = self.client.get("/yonetim/", HTTP_HOST="intek.projeys.com")
+        self.assertEqual(r.status_code, 404)
+
+
 class UretimKurulumTest(TestCase):
     """F6: `kurulum --uretim` — yeni firmanın açılış hâli.
 

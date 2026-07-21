@@ -1,14 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Çıplak alanın (projeys.com) gördüğü tek ekranlar: vitrin + firma girişi + demo talebi.
+"""Çıplak alanın (projeys.com) gördüğü ekranlar: vitrin, firma girişi, demo talebi
+ve platform yönetim paneli (/yonetim/).
 
-Uygulamanın kendisi buraya ASLA girmez — çıplak alanda uygulama adresleri hiç kayıtlı
+Firma uygulaması buraya ASLA girmez — çıplak alanda uygulama adresleri hiç kayıtlı
 değildir (bkz. santiye_takip/urls_vitrin.py ve SubdomainFirmaMiddleware).
 """
+from django.contrib.auth import authenticate
+from django.contrib.auth import login as oturum_ac
+from django.contrib.auth import logout as oturum_kapat
+from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from .models import DemoTalebi, Firma
+from .yetki import platform_yoneticisi_mi
 
 
 def _ana_domain():
@@ -71,3 +77,79 @@ def demo_talebi(request):
     DemoTalebi.objects.using("projeys_master").create(firma_adi=firma_adi, eposta=eposta)
     return vitrin(request, demo_basarili=(
         "Talebiniz alındı. En kısa sürede size dönüş yapacağız."))
+
+
+# ---------------------------------------------------------------------------
+#  PLATFORM YÖNETİM PANELİ  (/yonetim/) — platform sahibine özel, firmalara değil
+# ---------------------------------------------------------------------------
+def _panel_kapisi(request):
+    """Yetkisiz erişimi giriş ekranına çevirir; yetkiliyse None döner.
+
+    Yetki kontrolü ``platform_yoneticisi_mi`` üzerinden yapılır: süper kullanıcı
+    olmak YETMEZ, çünkü 'admin' hesabı her veritabanında aynı şifreyle vardır.
+    """
+    if not platform_yoneticisi_mi(getattr(request, "user", None)):
+        return redirect("yonetim_giris")
+    return None
+
+
+def yonetim_giris(request):
+    """Platform paneli girişi. Hesap 'default' veritabanında yaşar."""
+    if platform_yoneticisi_mi(getattr(request, "user", None)):
+        return redirect("yonetim_panel")
+
+    hata = None
+    if request.method == "POST":
+        user = authenticate(request,
+                            username=(request.POST.get("kullanici") or "").strip(),
+                            password=request.POST.get("sifre") or "")
+        if user is not None and platform_yoneticisi_mi(user):
+            oturum_ac(request, user)
+            return redirect("yonetim_panel")
+        # Ayrım yapmıyoruz: "kullanıcı yok" ile "yetkin yok" aynı mesajı verir,
+        # yoksa hangi adların var olduğu denenerek öğrenilebilirdi.
+        hata = "Kullanıcı adı veya şifre hatalı."
+
+    return render(request, "yonetim_giris.html", {"hata": hata})
+
+
+@require_POST
+def yonetim_cikis(request):
+    oturum_kapat(request)
+    return redirect("yonetim_giris")
+
+
+def yonetim_panel(request):
+    """Firma listesi + demo talepleri + toplamlar. Veriler 'projeys_master'dan."""
+    engel = _panel_kapisi(request)
+    if engel:
+        return engel
+
+    firmalar = list(Firma.objects.using("projeys_master").order_by("-olusturma"))
+    talepler = list(DemoTalebi.objects.using("projeys_master").all()[:100])
+    ozet = DemoTalebi.objects.using("projeys_master").aggregate(
+        toplam=Count("id"), bekleyen=Count("id", filter=Q(islendi=False)))
+
+    return render(request, "yonetim_panel.html", {
+        "firmalar": firmalar,
+        "talepler": talepler,
+        "ana_domain": _ana_domain(),
+        "firma_sayisi": len(firmalar),
+        "aktif_firma_sayisi": sum(1 for f in firmalar if f.aktif),
+        "talep_toplam": ozet["toplam"] or 0,
+        "talep_bekleyen": ozet["bekleyen"] or 0,
+    })
+
+
+@require_POST
+def demo_talep_isle(request, pk):
+    """Demo talebini 'işlendi' <-> 'bekliyor' arasında çevirir."""
+    engel = _panel_kapisi(request)
+    if engel:
+        return engel
+
+    talep = DemoTalebi.objects.using("projeys_master").filter(pk=pk).first()
+    if talep is not None:
+        talep.islendi = not talep.islendi
+        talep.save(using="projeys_master", update_fields=["islendi"])
+    return redirect("yonetim_panel")

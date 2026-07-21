@@ -1,0 +1,34 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Yönetimi — ProjeYS</title>
+{# Arama motorları bu sayfayı listelemesin. #}
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
+<link rel="stylesheet" href="{% static 'css/yonetim.css' %}">
+</head>
+<body class="yonetim-govde">
+
+<div class="giris-kutu">
+  <a class="marka" href="/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 4.5 3.6 8.7 9 11 5.4-2.3 9-6.5 9-11V6l-9-4z"/></svg>
+    Proje<span>YS</span>
+  </a>
+  <h1>Platform Yönetimi</h1>
+  <p class="giris-not">Bu ekran platform sahibine özeldir; firma panelleri kendi alt alan adlarındadır.</p>
+
+  <form method="post" action="{% url 'yonetim_giris' %}">
+    {% csrf_token %}
+    <label for="kullanici">Kullanıcı adı</label>
+    <input id="kullanici" name="kullanici" type="text" required autocomplete="username" autofocus>
+    <label for="sifre">Şifre</label>
+    <input id="sifre" name="sifre" type="password" required autocomplete="current-password">
+    <button class="btn btn-amber" type="submit">Giriş Yap</button>
+    {% if hata %}<p class="uyari" role="alert">{{ hata }}</p>{% endif %}
+  </form>
+</div>
+
+</body>
+</html>

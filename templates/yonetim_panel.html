@@ -1,0 +1,98 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Yönetimi — ProjeYS</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
+<link rel="stylesheet" href="{% static 'css/yonetim.css' %}">
+</head>
+<body class="yonetim-govde">
+
+<header class="y-ust">
+  <div class="kap y-ust-ic">
+    <a class="marka" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 4.5 3.6 8.7 9 11 5.4-2.3 9-6.5 9-11V6l-9-4z"/></svg>
+      Proje<span>YS</span>
+    </a>
+    <div class="y-ust-sag">
+      <span class="y-kullanici">{{ request.user.username }}</span>
+      <form method="post" action="{% url 'yonetim_cikis' %}">
+        {% csrf_token %}
+        <button class="btn btn-cizgi y-cikis" type="submit">Çıkış</button>
+      </form>
+    </div>
+  </div>
+</header>
+
+<main class="kap y-govde">
+
+  <div class="y-sayilar">
+    <div class="y-sayi"><strong>{{ firma_sayisi }}</strong><span>Firma</span></div>
+    <div class="y-sayi"><strong>{{ aktif_firma_sayisi }}</strong><span>Aktif firma</span></div>
+    <div class="y-sayi {% if talep_bekleyen %}y-vurgu{% endif %}"><strong>{{ talep_bekleyen }}</strong><span>Bekleyen talep</span></div>
+    <div class="y-sayi"><strong>{{ talep_toplam }}</strong><span>Toplam talep</span></div>
+  </div>
+
+  <section>
+    <h2>Firmalar</h2>
+    {% if firmalar %}
+    <div class="y-kaydir">
+      <table class="y-tablo">
+        <thead>
+          <tr><th>Firma</th><th>Adres</th><th>Veritabanı</th><th>Durum</th><th>Oluşturma</th></tr>
+        </thead>
+        <tbody>
+        {% for f in firmalar %}
+          <tr>
+            <td>{{ f.ad }}</td>
+            <td><a href="https://{{ f.subdomain }}.{{ ana_domain }}/" target="_blank" rel="noopener">{{ f.subdomain }}.{{ ana_domain }}</a></td>
+            <td><code>{{ f.veritabani_adi }}</code></td>
+            <td>{% if f.aktif %}<span class="y-etiket y-yesil">Aktif</span>{% else %}<span class="y-etiket y-gri">Pasif</span>{% endif %}</td>
+            <td>{{ f.olusturma|date:"d.m.Y H:i" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="y-bos">Henüz firma yok. Yeni firma sunucuda <code>manage.py yeni_firma</code> ile açılır.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Demo Talepleri</h2>
+    {% if talepler %}
+    <div class="y-kaydir">
+      <table class="y-tablo">
+        <thead>
+          <tr><th>Firma adı</th><th>E-posta</th><th>Tarih</th><th>Durum</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for t in talepler %}
+          <tr class="{% if t.islendi %}y-solgun{% endif %}">
+            <td>{{ t.firma_adi }}</td>
+            <td><a href="mailto:{{ t.eposta }}">{{ t.eposta }}</a></td>
+            <td>{{ t.olusturma|date:"d.m.Y H:i" }}</td>
+            <td>{% if t.islendi %}<span class="y-etiket y-gri">İşlendi</span>{% else %}<span class="y-etiket y-sari">Bekliyor</span>{% endif %}</td>
+            <td>
+              <form method="post" action="{% url 'demo_talep_isle' t.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-cizgi y-kucuk" type="submit">{% if t.islendi %}Geri al{% else %}İşlendi{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="y-bos">Henüz demo talebi gelmemiş.</p>
+    {% endif %}
+  </section>
+
+</main>
+
+</body>
+</html>
