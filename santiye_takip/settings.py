@@ -174,6 +174,16 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 
 
+# --- OTURUM ÇEREZİ — SESSION_COOKIE_DOMAIN ASLA AYARLANMAZ ---
+# Django varsayılanı (None) çerezi isteğin geldiği ALAN ADINA BİREBİR bağlar:
+# intek.projeys.com'da açılan oturum aslanyapi.projeys.com'a GÖNDERİLMEZ. Çok-kiracılı
+# yapıda kiracı izolasyonunun tarayıcı tarafındaki ayağı budur.
+# Buraya '.projeys.com' yazılırsa çerez TÜM subdomain'lerde geçerli olur ve bir firmada
+# açılan oturum diğer firmalara taşınır — yani izolasyonu kendi elimizle deleriz.
+# Subdomain'ler arasında tek oturum (SSO) istenirse bu ayarla DEĞİL, ayrı bir tasarımla
+# çözülür. Kural: SESSION_COOKIE_DOMAIN ve CSRF_COOKIE_DOMAIN ayarlanmaz.
+
+
 # --- WEB PUSH BİLDİRİMİ (VAPID) ---
 # Uygulama kapalıyken de bildirim gönderebilmek için Web Push protokolü kullanılır.
 # GİZLİLİK: VAPID private anahtarı GİT'E KONMAZ (SECRET_KEY gibi). Canlıda üretim

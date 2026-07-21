@@ -6,7 +6,7 @@ Adımlar:
   1) subdomain doğrula (küçük harf, DNS-güvenli, yasak/benzersiz)
   2) `projeys_<subdomain>` veritabanını oluştur
   3) şemayı o veritabanına migrate et (router: firmalar hariç tüm uygulama tabloları)
-  4) roller + demo hesaplar + konum master-data'yı o veritabanına kur
+  4) rolleri + ortak hesapları (admin/toki/ubm) kur (`kurulum --uretim`) — demo veri yok
   5) Firma kaydını master'a (`projeys_master`) yaz
 
 Sonuç: <subdomain>.projeys.com kullanıma hazır (SSL sertifikası ayrı adımda alınır).
@@ -63,10 +63,13 @@ class Command(BaseCommand):
         self.stdout.write(f"  şema kuruluyor ({db_adi}) …")
         call_command("migrate", database=alias, verbosity=0, interactive=False)
 
-        # 3) Roller + hesaplar + master-data (router thread-local ile firma DB'sine yönlenir)
-        self.stdout.write("  roller + hesaplar + master-data kuruluyor …")
+        # 3) Roller + ortak hesaplar (router thread-local ile firma DB'sine yönlenir).
+        #    --uretim: DEMO VERİ KURULMAZ. Gerçek firmaya demo şantiye/usta/personel
+        #    açılmaz; hepsi aynı ad ve şifreyle olurdu ve bir firmanın ustası diğerinin
+        #    paneline girebilirdi. Firma bomboş açılır, admin kendi verisini girer.
+        self.stdout.write("  roller + ortak hesaplar (admin/toki/ubm) kuruluyor …")
         with firma_db(alias):
-            call_command("kurulum", verbosity=0)
+            call_command("kurulum", "--uretim", verbosity=0)
 
         # 4) Master'a kaydet
         Firma.objects.using("projeys_master").create(

@@ -1,8 +1,24 @@
-"""Tek komutla ilk kurulum: rolleri ve demo kullanıcıları (yoksa) oluşturur.
+"""Tek komutla ilk kurulum: rolleri ve (kipe göre) kullanıcıları oluşturur.
 
 Idempotent'tir — tekrar çalıştırmak zarar vermez, var olanı atlar.
-    python manage.py kurulum
+
+İKİ KİP VARDIR:
+
+    python manage.py kurulum              # GELİŞTİRME: 6 rol + 7 demo kullanıcı +
+                                          # demo şantiye + Ada/Blok/Daire/Mahal ağacı
+    python manage.py kurulum --uretim     # ÜRETİM: 6 rol + admin/toki/ubm
+
+Üretim kipi ``yeni_firma`` tarafından kullanılır. Gerçek bir firmaya demo kullanıcı
+kurulmaz: her firmanın şefi/ustası/personeli o firmanın veritabanında YALNIZ bir kez,
+firmanın kendi admin'i tarafından açılır. Aksi hâlde her firmada aynı adla ve aynı
+şifreyle hesaplar olurdu ve bir firmanın ustası diğer firmanın paneline girebilirdi.
+
+'admin', 'toki', 'ubm' bilinçli olarak her firmada AYNI ad/şifreyle kullanılır
+(admin platform sahibi, toki/ubm devlet denetçisi — 30 firma için 30 ayrı şifre
+ezberlenmesin diye). Bunların şifresi değişince ``sifre_guncelle`` komutuyla tüm
+firma veritabanlarında birden değiştirilir.
 """
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 
@@ -72,11 +88,42 @@ KULLANICILAR = [
 ]
 VARSAYILAN_SIFRE = 'Santiye123!'
 
+# Her firmada AYNI ad/şifreyle bulunan ortak hesaplar; üretim kipinde ÜÇÜ DE kurulur.
+# NEDEN ÜÇÜ BİRDEN: 'toki'/'ubm' sonradan firmanın admin'ine elle açtırılırsa, denetim
+# günü hesabın var olduğu ve şifresinin doğru yazıldığı garanti edilemez — ayrıca elle
+# açılan hesabı ``sifre_guncelle`` bulamayınca o firmada şifre eski kalır. Firma açılır
+# açılmaz denetime hazır olsun diye üçü de kurulumda oluşturulur.
+# (username, email, rol_adı, superuser?) — ``sifre_guncelle`` izinli isimleri buradan alır.
+ORTAK_HESAP_TANIMLARI = [
+    ('admin', 'admin@example.com', None, True),
+    ('toki', 'toki@example.com', 'TOKİ Yetkilisi', False),
+    ('ubm', 'ubm@example.com', 'UBM Yetkilisi', False),
+]
+ORTAK_HESAPLAR = tuple(ad for ad, _, _, _ in ORTAK_HESAP_TANIMLARI)
+
+
+def admin_sifresi():
+    """Üretimde 'admin' şifresi git dışı ayardan gelir; yoksa demo şifresine düşer.
+
+    Şifre KODA GÖMÜLMEZ: sunucuda santiye_takip/local_settings.py içindeki
+    FIRMA_ADMIN_SIFRESI değerinden okunur. Böylece tüm firmalarda aynı olduğu
+    garanti edilir (elle yazılmadığı için yazım hatası riski de yoktur)."""
+    return getattr(settings, 'FIRMA_ADMIN_SIFRESI', '') or VARSAYILAN_SIFRE
+
 
 class Command(BaseCommand):
-    help = 'Rolleri ve demo kullanıcılarını (yoksa) oluşturur. Idempotent.'
+    help = ('Rolleri ve kullanıcıları (yoksa) oluşturur. Idempotent. '
+            '--uretim: roller + ortak hesaplar (admin/toki/ubm), gerçek firma için.')
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--uretim', action='store_true',
+            help="Gerçek firma kurulumu: demo kullanıcı/şantiye/konum verisi OLUŞTURULMAZ, "
+                 "yalnız roller ve ortak hesaplar (admin/toki/ubm) kurulur.")
 
     def handle(self, *args, **options):
+        if options.get('uretim'):
+            return self._uretim_kurulumu()
         # 1. Roller
         roller = {}
         for ad, yetkiler in ROLLER.items():
@@ -142,3 +189,33 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo şantiye + konum master-data (Ada/Blok/Daire/Mahal) hazır."))
 
         self.stdout.write(self.style.SUCCESS("Kurulum tamam."))
+
+    # ------------------------------------------------------------------
+    def _uretim_kurulumu(self):
+        """Gerçek firma: 6 rol + ortak hesaplar (admin/toki/ubm). Başka hiçbir şey yok.
+
+        Firma bomboş açılır — şantiyeyi, konumları (Ada/Blok/Daire/Mahal) ve tüm
+        personeli (şef/usta/personel) firmanın kendi admin'i panelden girer."""
+        roller = {}
+        for ad, yetkiler in ROLLER.items():
+            roller[ad], _ = SantiyeRolu.objects.update_or_create(name=ad, defaults=yetkiler)
+        self.stdout.write(self.style.SUCCESS(f"{len(roller)} rol hazır."))
+
+        sifre = admin_sifresi()
+        for username, email, rol_adi, is_super in ORTAK_HESAP_TANIMLARI:
+            if User.objects.filter(username=username).exists():
+                self.stdout.write(f"{username} zaten var, atlandı.")
+                continue
+            if is_super:
+                u = User.objects.create_superuser(username=username, email=email, password=sifre)
+            else:
+                u = User.objects.create_user(username=username, email=email, password=sifre)
+            profil, _ = UserProfile.objects.get_or_create(user=u)
+            if rol_adi:
+                profil.role = roller.get(rol_adi)
+                profil.save()
+            self.stdout.write(self.style.SUCCESS(f"{username} hesabi olusturuldu."))
+
+        self.stdout.write(self.style.SUCCESS(
+            "Uretim kurulumu tamam (demo veri YOK). Santiye, konumlar ve personel "
+            "panelden admin tarafindan girilir."))

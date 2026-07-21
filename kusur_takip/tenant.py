@@ -91,7 +91,14 @@ def firma_db_ekle(alias, veritabani_adi):
         cfg["NAME"] = veritabani_adi
         cfg.setdefault("ATOMIC_REQUESTS", False)
         cfg.setdefault("AUTOCOMMIT", True)
-        cfg.setdefault("CONN_MAX_AGE", 0)
+        # ÖLÇEK KURALI — setdefault DEĞİL, doğrudan atama:
+        # Kalıcı bağlantı (CONN_MAX_AGE > 0) her worker'ın DOKUNDUĞU HER FİRMA için bir
+        # PostgreSQL bağlantısını açık tutması demektir; bağlantı sayısı firma sayısıyla
+        # büyür. 3 worker x 100 firma = 300 bağlantı, PostgreSQL varsayılan sınırı 100 →
+        # sistem onlarca firmada "too many connections" ile çöker. Sıfırlanınca bağlantı
+        # sayısı firma sayısına değil, EŞ ZAMANLI İSTEK sayısına bağlı olur (worker başına
+        # bir tane) ve firma sayısı denklemden çıkar. Şablon ne derse desin burada ezilir.
+        cfg["CONN_MAX_AGE"] = 0
         cfg.setdefault("CONN_HEALTH_CHECKS", False)
         cfg.setdefault("OPTIONS", {})
         cfg.setdefault("TIME_ZONE", None)

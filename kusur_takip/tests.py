@@ -37,6 +37,7 @@ from django.http import HttpResponse
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from firmalar.models import Firma
+from kusur_takip.management.commands.kurulum import ORTAK_HESAPLAR, ROLLER, admin_sifresi
 from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db, firma_db
 from kusur_takip.routers import FirmaRouter
 
@@ -2114,6 +2115,58 @@ class YeniFirmaKomutTest(TestCase):
         with firma_db("firma_deneme"):
             self.assertEqual(aktif_db(), "firma_deneme", "blok içinde firma DB'si aktif")
         self.assertEqual(aktif_db(), "default", "blok sonrası eski hâle dönmeli")
+
+
+class UretimKurulumTest(TestCase):
+    """F6: `kurulum --uretim` — yeni firmanın açılış hâli.
+
+    Bu kip her yeni firmanın ilk anını belirler (`yeni_firma` bunu çağırır), o yüzden
+    hem NE KURULDUĞU hem de NE KURULMADIĞI kilitlenir. Demo veri sızarsa her firmada
+    aynı ad/şifreli usta-personel hesapları olurdu; ortak hesaplar eksik kalırsa
+    denetim günü TOKİ/UBM giremez ve `sifre_guncelle` o firmayı atlar."""
+
+    def setUp(self):
+        # stdout yönlendirilir: komut kendi ilerleme satırlarını yazar, test çıktısı kirlenmesin.
+        call_command("kurulum", "--uretim", verbosity=0, stdout=io.StringIO())
+
+    def test_ortak_hesaplar_kurulur(self):
+        for ad in ORTAK_HESAPLAR:
+            self.assertTrue(User.objects.filter(username=ad).exists(),
+                            f"ortak hesap '{ad}' her firmada bulunmalı")
+
+    def test_ortak_hesaplarin_rolleri(self):
+        self.assertTrue(User.objects.get(username="admin").is_superuser)
+        self.assertEqual(User.objects.get(username="toki").userprofile.role.name,
+                         "TOKİ Yetkilisi")
+        self.assertEqual(User.objects.get(username="ubm").userprofile.role.name,
+                         "UBM Yetkilisi")
+
+    def test_ortak_hesaplar_ayni_sifreyle(self):
+        # Aynı şifre olduğu garanti edilmezse `sifre_guncelle` sonrası firmalar ayrışır.
+        for ad in ORTAK_HESAPLAR:
+            self.assertTrue(User.objects.get(username=ad).check_password(admin_sifresi()),
+                            f"'{ad}' ortak şifreyle kurulmalı")
+
+    def test_demo_kullanicilar_kurulmaz(self):
+        # Firmaya özel roller: iki firmadaki 'usta' iki AYRI insandır, önceden açılamaz.
+        for ad in ("sef", "kisim", "usta", "personel"):
+            self.assertFalse(User.objects.filter(username=ad).exists(),
+                             f"'{ad}' üretim kipinde kurulmamalı (firmanın admin'i açar)")
+
+    def test_demo_veri_kurulmaz(self):
+        self.assertFalse(Santiye.objects.exists(), "firma bomboş açılmalı")
+        self.assertFalse(Ada.objects.exists())
+        self.assertFalse(Mahal.objects.exists())
+
+    def test_roller_kurulur(self):
+        self.assertEqual(SantiyeRolu.objects.count(), len(ROLLER))
+
+    def test_idempotent(self):
+        # `yeni_firma` yeniden çalıştırılabilsin diye: ikinci çağrı kopya hesap açmamalı.
+        # stdout yönlendirilir: komut kendi ilerleme satırlarını yazar, test çıktısı kirlenmesin.
+        call_command("kurulum", "--uretim", verbosity=0, stdout=io.StringIO())
+        self.assertEqual(User.objects.filter(username="admin").count(), 1)
+        self.assertEqual(User.objects.count(), len(ORTAK_HESAPLAR))
 
 
 class FirmaIzolasyonTest(TestCase):

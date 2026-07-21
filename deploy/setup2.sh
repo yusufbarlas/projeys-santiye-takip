@@ -93,6 +93,12 @@ DATABASES = {
 # yeni_firma + middleware, firma DB'sini calisma aninda bu sablonla tanitir.
 FIRMA_DB_SABLON = dict(_PG_ORTAK)
 
+# --- Ortak 'admin' hesabinin sifresi ---
+# 'admin' HER firmada ayni ad/sifreyle bulunur (30 firma icin 30 sifre ezberlenmesin
+# diye bilincli karar). yeni_firma bu degeri okur -> tum firmalarda ayni oldugu garanti.
+# Degistirirken: once burayi guncelle, sonra `manage.py sifre_guncelle admin` calistir.
+FIRMA_ADMIN_SIFRESI = 'Santiye123!'
+
 # --- Web push (VAPID) ---
 # DIKKAT: bu cift DEGISIRSE tarayicilardaki tum abonelikler gecersizlesir.
 VAPID_PUBLIC_KEY = '$VAPID_PUB'
