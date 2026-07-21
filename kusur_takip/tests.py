@@ -36,9 +36,12 @@ from kusur_takip.views import (
 from django.http import HttpResponse
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from firmalar.models import Firma
+from firmalar.models import DemoTalebi, Firma
 from kusur_takip.management.commands.kurulum import ORTAK_HESAPLAR, ROLLER, admin_sifresi
-from kusur_takip.tenant import SubdomainFirmaMiddleware, subdomain_coz, aktif_db, firma_db
+from kusur_takip.tenant import (
+    KAPSAM_GELISTIRME, KAPSAM_KIRACI, KAPSAM_VITRIN, SubdomainFirmaMiddleware,
+    aktif_db, firma_db, istek_kapsami, subdomain_coz,
+)
 from kusur_takip.routers import FirmaRouter
 
 
@@ -2115,6 +2118,92 @@ class YeniFirmaKomutTest(TestCase):
         with firma_db("firma_deneme"):
             self.assertEqual(aktif_db(), "firma_deneme", "blok içinde firma DB'si aktif")
         self.assertEqual(aktif_db(), "default", "blok sonrası eski hâle dönmeli")
+
+
+@override_settings(ALLOWED_HOSTS=["*"], ANA_DOMAIN="projeys.com")
+class VitrinKapsamTest(TestCase):
+    """F7: çıplak alan uygulamayı SUNMAZ, yalnız vitrini sunar.
+
+    Neden testle korunuyor: 'admin' her firma veritabanında aynı ad ve şifreyle
+    bulunur. Çıplak alan uygulamayı sunarsa bir firmanın yöneticisi oraya girip
+    BOŞ panele düşer ve verisini kaybettiğini sanar. Bu kapı bir daha açılmamalı."""
+    databases = {"default", "projeys_master"}
+
+    def test_kapsam_ayrimi(self):
+        # Üç kapsam ayrı kalmalı: localhost vitrine düşerse yerel geliştirme durur.
+        self.assertEqual(istek_kapsami("projeys.com", "projeys.com")[0], KAPSAM_VITRIN)
+        self.assertEqual(istek_kapsami("www.projeys.com", "projeys.com")[0], KAPSAM_VITRIN)
+        self.assertEqual(istek_kapsami("localhost:8000", "projeys.com")[0], KAPSAM_GELISTIRME)
+        self.assertEqual(istek_kapsami("127.0.0.1", "projeys.com")[0], KAPSAM_GELISTIRME)
+        self.assertEqual(istek_kapsami("intek.projeys.com", "projeys.com"),
+                         (KAPSAM_KIRACI, "intek"))
+        # Tanınmayan alan adı en güvenli kapsama düşer: uygulama açılmaz.
+        self.assertEqual(istek_kapsami("baska-alan.com", "projeys.com")[0], KAPSAM_VITRIN)
+
+    def test_ciplak_alanda_vitrin_acilir(self):
+        r = self.client.get("/", HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Firma Girişi", r.content.decode())
+
+    def test_ciplak_alanda_uygulama_kapali(self):
+        # Panel, giriş ve Django admin — üçü de çıplak alanda KAYITLI DEĞİL.
+        for yol in ("/panel/", "/login/", "/admin/", "/kusurlar/"):
+            r = self.client.get(yol, HTTP_HOST="projeys.com")
+            self.assertEqual(r.status_code, 404,
+                             f"{yol} çıplak alanda açılmamalı (bulundu: {r.status_code})")
+
+    def test_www_de_kapali(self):
+        r = self.client.get("/login/", HTTP_HOST="www.projeys.com")
+        self.assertEqual(r.status_code, 404)
+
+    def test_vitrin_statigi_sunulur(self):
+        # Statik yol kapatılırsa vitrin stilsiz açılır.
+        r = self.client.get("/static/css/vitrin.css", HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+
+    def test_gelistirmede_uygulama_acik(self):
+        # localhost uygulamayı görmeye devam etmeli, yoksa runserver ile çalışılamaz.
+        r = self.client.get("/login/", HTTP_HOST="localhost")
+        self.assertNotEqual(r.status_code, 404)
+
+    def test_firma_girisi_kendi_alanina_yonlendirir(self):
+        Firma.objects.using("projeys_master").create(
+            ad="İntek Yapı", subdomain="intek", veritabani_adi="projeys_intek")
+        for deger in ("intek", "INTEK", "İntek Yapı", "intek yapı", "intek.projeys.com"):
+            r = self.client.post("/firma-giris/", {"firma": deger}, HTTP_HOST="projeys.com")
+            self.assertEqual(r.status_code, 302, f"{deger!r} yönlendirmeli")
+            self.assertEqual(r["Location"], "https://intek.projeys.com/")
+
+    def test_bilinmeyen_firma_sizdirmaz(self):
+        Firma.objects.using("projeys_master").create(
+            ad="Gizli Firma", subdomain="gizli", veritabani_adi="projeys_gizli")
+        r = self.client.post("/firma-giris/", {"firma": "yokboyle"}, HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+        # Müşteri listesi rakiplere açılmasın: hiçbir firma adı sayfaya düşmemeli.
+        self.assertNotIn("Gizli Firma", r.content.decode())
+
+    def test_pasif_firma_girisi_reddedilir(self):
+        Firma.objects.using("projeys_master").create(
+            ad="Pasif", subdomain="pasif", veritabani_adi="projeys_pasif", aktif=False)
+        r = self.client.post("/firma-giris/", {"firma": "pasif"}, HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200, "pasif firmaya yönlendirilmemeli")
+
+    def test_demo_talebi_kaydedilir(self):
+        r = self.client.post("/demo-talebi/",
+                             {"firma_adi": "Deneme Yapı", "eposta": "a@b.com"},
+                             HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+        talep = DemoTalebi.objects.using("projeys_master").get(eposta="a@b.com")
+        self.assertEqual(talep.firma_adi, "Deneme Yapı")
+        self.assertFalse(talep.islendi)
+        # Başvuru KENDİLİĞİNDEN firma açmamalı — açma elle yapılır.
+        self.assertFalse(Firma.objects.using("projeys_master").exists())
+
+    def test_demo_talebi_eksik_alan(self):
+        r = self.client.post("/demo-talebi/", {"firma_adi": "X", "eposta": ""},
+                             HTTP_HOST="projeys.com")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(DemoTalebi.objects.using("projeys_master").exists())
 
 
 class UretimKurulumTest(TestCase):

@@ -65,6 +65,9 @@ KAPSAM_KIRACI = "kiraci"          # intek.projeys.com  -> firmanın uygulaması
 KAPSAM_VITRIN = "vitrin"          # projeys.com / www  -> yalnız tanıtım sayfası
 KAPSAM_GELISTIRME = "gelistirme"  # localhost / IP     -> uygulama (yerel geliştirme)
 
+#: Çıplak alanda devreye giren URL haritası (yalnız vitrin).
+VITRIN_URLCONF = "santiye_takip.urls_vitrin"
+
 
 def istek_kapsami(host, ana_domain):
     """host -> (kapsam, subdomain|None).
@@ -127,9 +130,10 @@ def firma_db_ekle(alias, veritabani_adi):
 
 
 class SubdomainFirmaMiddleware:
-    """Her istekte subdomain'den firmayı çözer ve o firmanın DB'sini aktif eder.
+    """Her istekte adresten kapsamı çözer: hangi veritabanı ve hangi URL haritası.
 
-    - çıplak alan / www / dev / IP -> ``default`` (geçiş dönemi: mevcut uygulama)
+    - çıplak alan / www -> ``default`` + YALNIZ vitrin haritası (uygulama kapalı)
+    - localhost / IP / tünel -> ``default`` + uygulama (yerel geliştirme, sağlık kontrolü)
     - kayıtlı & aktif firma -> ``firma_<subdomain>`` (DB çalışma anında tanıtılır)
     - bilinmeyen/pasif subdomain -> 404 (view'a hiç ulaşmadan)
 
@@ -142,8 +146,13 @@ class SubdomainFirmaMiddleware:
         self.ana_domain = getattr(settings, "ANA_DOMAIN", "projeys.com")
 
     def __call__(self, request):
-        sub = subdomain_coz(request.get_host(), self.ana_domain)
-        if sub is None:
+        kapsam, sub = istek_kapsami(request.get_host(), self.ana_domain)
+        if kapsam == KAPSAM_VITRIN:
+            # Uygulama adresleri bu haritada HİÇ kayıtlı değil (Django admin dahil):
+            # firma yöneticisi çıplak alandan girip boş panele düşemez.
+            request.urlconf = VITRIN_URLCONF
+            alias = VARSAYILAN_DB
+        elif kapsam == KAPSAM_GELISTIRME:
             alias = VARSAYILAN_DB
         else:
             from firmalar.models import Firma
