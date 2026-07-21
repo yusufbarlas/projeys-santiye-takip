@@ -163,6 +163,9 @@ class SubdomainFirmaMiddleware:
                     "Bu adrese bağlı aktif bir firma bulunamadı.")
             alias = "firma_" + sub
             firma_db_ekle(alias, firma.veritabani_adi)
+            # Panelde "hangi firmadayım" göstergesi için (bkz. context_processors.aktif_firma).
+            # Firma kaydı master'da yaşadığından şablon onu kendi başına sorgulayamaz.
+            request.firma = firma
         aktif_db_ayarla(alias)
         try:
             return self.get_response(request)

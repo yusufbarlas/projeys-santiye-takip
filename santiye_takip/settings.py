@@ -89,6 +89,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'kusur_takip.context_processors.bildirimler',
+                'kusur_takip.context_processors.aktif_firma',
             ],
         },
     },

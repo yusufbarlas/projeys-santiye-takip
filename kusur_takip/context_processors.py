@@ -5,6 +5,19 @@ from django.utils import timezone
 from .models import AtamaSuresi, Bildirim
 
 
+def aktif_firma(request):
+    """Panelde hangi firmada olunduğunu gösterir (kenar menüde logo altında).
+
+    Kaynak: SubdomainFirmaMiddleware'in isteğe iliştirdiği Firma kaydı. Şablon bunu
+    kendi başına sorgulayamaz — Firma yalnız 'projeys_master'da yaşar, panelin
+    çalıştığı firma veritabanında böyle bir tablo yoktur.
+
+    Çıplak alan ve yerel geliştirmede boştur; şablon o durumda hiçbir şey basmaz.
+    """
+    firma = getattr(request, "firma", None)
+    return {"aktif_firma": firma}
+
+
 def bildirimler(request):
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:

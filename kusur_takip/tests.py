@@ -2129,6 +2129,15 @@ class VitrinKapsamTest(TestCase):
     BOŞ panele düşer ve verisini kaybettiğini sanar. Bu kapı bir daha açılmamalı."""
     databases = {"default", "projeys_master"}
 
+    @staticmethod
+    def _firma_baglantilarini_temizle():
+        """Middleware çalışma anında 'firma_*' alias'ı ekler; test sonunda kaldırılmazsa
+        Django sınıf kapanışında onu gerçek bir veritabanı sanıp çöker."""
+        from django.db import connections
+        for alias in list(connections.databases):
+            if alias.startswith("firma_"):
+                connections.databases.pop(alias, None)
+
     def test_kapsam_ayrimi(self):
         # Üç kapsam ayrı kalmalı: localhost vitrine düşerse yerel geliştirme durur.
         self.assertEqual(istek_kapsami("projeys.com", "projeys.com")[0], KAPSAM_VITRIN)
@@ -2198,6 +2207,27 @@ class VitrinKapsamTest(TestCase):
         self.assertFalse(talep.islendi)
         # Başvuru KENDİLİĞİNDEN firma açmamalı — açma elle yapılır.
         self.assertFalse(Firma.objects.using("projeys_master").exists())
+
+    def test_kiraci_isteginde_firma_iliştirilir(self):
+        # Panelde "hangi firmadayım" göstergesinin kaynağı; Firma master'da yaşadığı
+        # için şablon onu kendi başına sorgulayamaz.
+        Firma.objects.using("projeys_master").create(
+            ad="İntek Yapı", subdomain="intek", veritabani_adi="projeys_intek")
+        self.addCleanup(self._firma_baglantilarini_temizle)
+        kayit = {}
+
+        def görünüm(request):
+            kayit["firma"] = getattr(request, "firma", None)
+            return HttpResponse("ok")
+
+        mw = SubdomainFirmaMiddleware(görünüm)
+        mw(RequestFactory().get("/", HTTP_HOST="intek.projeys.com"))
+        self.assertIsNotNone(kayit["firma"], "kiracı isteğine firma iliştirilmeli")
+        self.assertEqual(kayit["firma"].ad, "İntek Yapı")
+
+        # Çıplak alanda firma yok: şablon hiçbir şey basmamalı.
+        mw(RequestFactory().get("/", HTTP_HOST="projeys.com"))
+        self.assertIsNone(kayit["firma"], "çıplak alanda firma iliştirilmemeli")
 
     def test_demo_talebi_eksik_alan(self):
         r = self.client.post("/demo-talebi/", {"firma_adi": "X", "eposta": ""},
