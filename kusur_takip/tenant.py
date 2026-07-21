@@ -60,23 +60,42 @@ from django.http import HttpResponseNotFound  # noqa: E402
 _DEV_HOSTLAR = {"localhost", "127.0.0.1", "::1", "testserver"}
 
 
-def subdomain_coz(host, ana_domain):
-    """host -> firma subdomain'i (str) | None.
+#: İstek kapsamları — hangi adresin ne gördüğünü belirler.
+KAPSAM_KIRACI = "kiraci"          # intek.projeys.com  -> firmanın uygulaması
+KAPSAM_VITRIN = "vitrin"          # projeys.com / www  -> yalnız tanıtım sayfası
+KAPSAM_GELISTIRME = "gelistirme"  # localhost / IP     -> uygulama (yerel geliştirme)
 
-    None => kiracı yok (çıplak alan / www / dev / tünel / IP) => VARSAYILAN_DB.
-    ``intek.projeys.com`` -> ``"intek"``.
+
+def istek_kapsami(host, ana_domain):
+    """host -> (kapsam, subdomain|None).
+
+    ÜÇ kapsam AYRI tutulur, çünkü ikisi karıştırılırsa iş görülemez hâle gelir:
+
+    - ``KAPSAM_VITRIN`` (çıplak alan/www): uygulama adresleri HİÇ kayıtlı olmaz,
+      Django admin dahil. Firma çalışanı buraya girip boş bir panele düşemez.
+    - ``KAPSAM_GELISTIRME`` (localhost, IP, tünel): uygulamayı sunar. Bu ayrım
+      olmazsa ``runserver`` da vitrini gösterirdi ve yerelde geliştirme yapılamazdı;
+      sunucunun kendi sağlık kontrolü (127.0.0.1) de vitrine düşerdi.
+    - ``KAPSAM_KIRACI``: firmanın kendi veritabanıyla uygulama.
     """
     host = host.split(":")[0].lower().rstrip(".")
     if host in _DEV_HOSTLAR or host.endswith(".trycloudflare.com") or host[:1].isdigit():
-        return None
+        return KAPSAM_GELISTIRME, None
     if host == ana_domain or host == "www." + ana_domain:
-        return None
+        return KAPSAM_VITRIN, None
     sonek = "." + ana_domain
     if host.endswith(sonek):
         sub = host[: -len(sonek)]
         if sub and sub != "www" and "." not in sub:
-            return sub
-    return None
+            return KAPSAM_KIRACI, sub
+    # Tanınmayan alan adı (yanlış DNS, doğrudan IP'ye vekil vb.): vitrin en güvenlisi —
+    # uygulama adresleri açılmaz.
+    return KAPSAM_VITRIN, None
+
+
+def subdomain_coz(host, ana_domain):
+    """host -> firma subdomain'i (str) | None. (``istek_kapsami``nın ince kabuğu.)"""
+    return istek_kapsami(host, ana_domain)[1]
 
 
 def firma_db_ekle(alias, veritabani_adi):

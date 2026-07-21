@@ -1,0 +1,168 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProjeYS — Yeni Nesil Şantiye Yönetim Sistemi</title>
+<meta name="description" content="Her inşaat firmasına özel izole veritabanı ve alt alan adı. GPS doğrulamalı puantaj, iki aşamalı kanıtlı usta iş akışı, CİMER ve kusur takibi.">
+{# Dış CDN YOK: tüm stil kendi static/ klasörümüzden gelir (bkz. CLAUDE.md). #}
+<link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="kap nav-ic">
+    <a class="marka" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 4.5 3.6 8.7 9 11 5.4-2.3 9-6.5 9-11V6l-9-4z"/></svg>
+      Proje<span>YS</span>
+    </a>
+    <div class="nav-bag">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#altyapi">Kurumsal Altyapı</a>
+      <a href="#iletisim">Demo Talebi</a>
+    </div>
+    <a class="btn btn-koyu" href="#giris">Firma Girişi</a>
+  </div>
+</nav>
+
+<header class="kap hero">
+  <span class="rozet">Bulut Tabanlı Çoklu Şantiye ERP</span>
+  <h1>Şantiyenizde Kontrolü Ele Alın,<br><em>Veriyi İzole Edin.</em></h1>
+  <p class="hero-metin">
+    ProjeYS ile her inşaat firmasına özel izole veritabanı ve alt alan adı sağlanır.
+    GPS doğrulamalı puantajdan iki aşamalı usta iş akışlarına kadar tüm sahanız tek ekranda.
+  </p>
+  <div class="hero-btn">
+    <a class="btn btn-amber btn-buyuk" href="#iletisim">Hemen Başlayın</a>
+    <a class="btn btn-cizgi btn-buyuk" href="#ozellikler">Özellikleri İncele</a>
+  </div>
+</header>
+
+{# --- FİRMA GİRİŞİ: çıplak alanda uygulama açılmadığı için tek kapı burasıdır. --- #}
+<section id="giris" class="giris-blok">
+  <div class="kap giris-ic">
+    <div class="giris-yazi">
+      <h2>Firma Girişi</h2>
+      <p>Firmanızın adını veya kodunu yazın, sizi kendi panelinize yönlendirelim.</p>
+    </div>
+    <form class="giris-form" method="post" action="{% url 'firma_giris' %}">
+      {% csrf_token %}
+      <label class="gizli" for="firma">Firma adı veya kodu</label>
+      <input id="firma" name="firma" type="text" required autocomplete="organization"
+             placeholder="ör. intek" value="{{ giris_aranan|default:'' }}">
+      <button class="btn btn-amber" type="submit">Panele Git</button>
+    </form>
+    {% if giris_hatasi %}<p class="uyari" role="alert">{{ giris_hatasi }}</p>{% endif %}
+    <p class="ipucu">Adresinizi biliyorsanız doğrudan <code>firmaadi.{{ ana_domain }}</code> yazabilirsiniz.</p>
+  </div>
+</section>
+
+<section id="ozellikler" class="ozellikler">
+  <div class="kap">
+    <div class="bolum-bas">
+      <span class="rozet rozet-kucuk">Modüler Çözümler</span>
+      <h2>Şantiyenizde Tam Denetim</h2>
+      <p>Müteahhitler, şantiye şefleri ve ustalar arasındaki bağı koparmayan, veri tutarlılığı yüksek uçtan uca özellikler.</p>
+    </div>
+
+    <div class="izgara">
+      <div class="sutun">
+        <h3>Saha &amp; Usta Yönetimi</h3>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm0-6v3m0 14v3M2 12h3m14 0h3"/></svg>
+          </div>
+          <h4>GPS Doğrulamalı Puantaj</h4>
+          <p>Ustaların günlük giriş çıkışları şantiyenin koordinatlarına göre anlık denetlenir. Sahada fiziksel olarak bulunmayan personel puantaj yapamaz, hak ediş kayıpları sıfıra iner.</p>
+        </article>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </div>
+          <h4>İki Aşamalı Kanıtlı İş Akışı</h4>
+          <p>Ustalar işe başlarken mevcut durumun fotoğrafını ve giriş notunu yükler. İş bittiğinde tamamlanmış hâlini görsel kanıtıyla şefe onaya gönderir.</p>
+        </article>
+      </div>
+
+      <div class="sutun">
+        <h3>Veri Mimarisi &amp; Hiyerarşi</h3>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+          </div>
+          <h4>Merkezi Master Data Kontrolü</h4>
+          <p>Ada, Blok, Daire ve Mahal gibi kritik mimari veriler yalnızca merkez yöneticiler tarafından tanımlanır. Sahadaki personelin hatalı veya mükerrer kayıt açması engellenir.</p>
+        </article>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/></svg>
+          </div>
+          <h4>Kademeli Formlar</h4>
+          <p>Ustalar ve şefler form doldururken yalnızca ilgili adaya ait blokları ve o bloğa ait daireleri görür. Yanlış daireye iş girme riski ortadan kalkar.</p>
+        </article>
+      </div>
+
+      <div class="sutun">
+        <h3>Risk &amp; Raporlama</h3>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.4-3.4 8.2-8 9-4.6-.8-8-4.6-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <h4>CİMER &amp; Resmi Kurum Takibi</h4>
+          <p>Dış kurumlardan gelen şikâyet, ceza ve tutanakları doğrudan ilgili lokasyon kırılımına bağlayın. Resmi süreleri kaçırmadan idari risklerinizi yönetin.</p>
+        </article>
+        <article class="kart">
+          <div class="kart-ikon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a4 4 0 00-5.5 5.2L4 13.7 6.3 16l4.5-4.5A4 4 0 0016 6l-2.4 2.4-1.9-1.9L14 4z"/></svg>
+          </div>
+          <h4>Canlı Kusur Yönetimi</h4>
+          <p>Şantiyede tespit edilen ince işçilik hataları ve eksik imalatlar anında fotoğraflanarak ilgili usta grubuna atanır. Çözüm süreci anlık izlenir.</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="altyapi" class="kap altyapi">
+  <span class="rozet rozet-kucuk">Kurumsal Güvenlik</span>
+  <h2>Her Şirkete Tamamen İzole Veri Altyapısı</h2>
+  <p>
+    ProjeYS'te paylaşımlı veri havuzu kullanılmaz. Firmanıza özel tanımlanan alt alan adı ile
+    verileriniz tamamen bağımsız veritabanlarında saklanır.
+  </p>
+  <div class="adresler">
+    <span>intek.{{ ana_domain }}</span>
+    <span>aslanyapi.{{ ana_domain }}</span>
+    <span>dagmimarlik.{{ ana_domain }}</span>
+  </div>
+</section>
+
+<section id="iletisim" class="iletisim">
+  <div class="kap iletisim-ic">
+    <h2>Projenizi Dijitalleştirmeye Hazır mısınız?</h2>
+    <p>Başvurun; firmanıza özel alt alan adınızı ve izole veritabanınızı biz kuralım.</p>
+    {% if demo_basarili %}
+      <p class="basari" role="status">{{ demo_basarili }}</p>
+    {% else %}
+      <form class="demo-form" method="post" action="{% url 'demo_talebi' %}">
+        {% csrf_token %}
+        <label class="gizli" for="firma_adi">Firma adı</label>
+        <input id="firma_adi" name="firma_adi" type="text" required placeholder="Firma Adı (ör. İntek Yapı)">
+        <label class="gizli" for="eposta">E-posta</label>
+        <input id="eposta" name="eposta" type="email" required placeholder="E-posta Adresiniz">
+        <button class="btn btn-amber" type="submit">Demo Talebi Gönder</button>
+        {% if demo_hatasi %}<p class="uyari" role="alert">{{ demo_hatasi }}</p>{% endif %}
+      </form>
+    {% endif %}
+  </div>
+</section>
+
+<footer class="alt">
+  <div class="kap alt-ic">
+    <div>&copy; {% now "Y" %} ProjeYS. Tüm hakları saklıdır.</div>
+    <div class="alt-bag"><a href="#altyapi">Kurumsal Altyapı</a><a href="#iletisim">İletişim</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

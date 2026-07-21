@@ -5,6 +5,10 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # Vitrin, geliştirmede /vitrin/ altından önizlenir. Canlıda çıplak alan (projeys.com)
+    # bu haritayı DEĞİL, urls_vitrin'i kullanır — orada vitrin KÖKe bağlıdır ve
+    # uygulama adresleri hiç kayıtlı değildir (bkz. SubdomainFirmaMiddleware).
+    path('vitrin/', include('firmalar.urls')),
     path('', include('kusur_takip.urls')),
 ]
 
