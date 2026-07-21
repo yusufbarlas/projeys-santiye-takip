@@ -1,0 +1,7 @@
+# Sunucuda (Linux) calisan dosyalar DAIMA LF satir sonu ile checkout edilir.
+# Windows'ta core.autocrlf=true oldugu icin bu satirlar olmazsa dosyalar CRLF olur ve
+# kabuk betikleri sunucuda "bad interpreter: /bin/bash^M" hatasiyla hic calismaz.
+deploy/*.sh        text eol=lf
+deploy/*.conf      text eol=lf
+deploy/*.service   text eol=lf
+*.service          text eol=lf
