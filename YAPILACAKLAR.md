@@ -27,33 +27,18 @@ listeden düşürülmeleri anlamına gelmez.
 
 # ŞİMDİ — canlı testten önce
 
-## 1. Yedeğin geri yüklendiğini KANITLA — ~30 dk
-Yedekler alınıyor (`/opt/backups/`: `db_*`, `media_*`, `roller_*`) ama **geri yükleme
-hiç denenmedi**. Denenmemiş yedek, yedek sayılmaz.
-
-Bu iş **canlı testten önce** olmalı: şu ana kadarki veri demo, ama testle birlikte
-gerçek kusur kayıtları, fotoğraflar ve puantajlar girmeye başlayacak. Onlar geri alınamaz.
-
-Prova: boş bir veritabanına `db_projeys_intek_*.sql.gz` yükle, kayıt sayılarını karşılaştır.
-
-## 2. Yedek nereden tetikleniyor? — ~15 dk
-`crontab -l` root için **boş** çıktı, ama dosya tarihleri gece 03:30'da yedek alındığını
-gösteriyor. Demek başka bir kullanıcının cron'unda ya da systemd timer'da.
-**Nerede olduğunu bilmiyoruz** — yani bir gün durursa fark etmeyiz.
-Bul, belgele, çalıştığını doğrulayan bir kontrol ekle.
-
-## 3. Uzak depo (private GitHub) — ~15 dk
+## 1. Uzak depo (private GitHub) — ~15 dk
 Kod **yalnızca kullanıcının diskinde**. Disk giderse 7 aylık iş gider. Sunucudaki kopya
 bir yedek değildir: git geçmişi yok, sadece son hâli var.
 
-## 4. Sentry (hata izleme) — ~1 saat
+## 2. Sentry (hata izleme) — ~1 saat
 Canlı test **tam olarak** bunun için var. Sahada bir sayfa patlarsa, Sentry olmadan
 elde yalnız "bir şey oldu" kalır; Sentry ile hangi satır, hangi kullanıcı, hangi veriyle
 patladığı e-postaya düşer. Test döneminde değeri normalden yüksek.
 Kurulumda dikkat: DSN `local_settings.py`'ye yazılır, git'e girmez.
 *Hesap açmak için kullanıcı gerekli.*
 
-## 5. Arama sunucuya taşınsın — (C1)
+## 3. Arama sunucuya taşınsın — (C1)
 Listelerin üstündeki arama kutusu **tarayıcıda** çalışıyor, satırları gizleyip gösteriyor.
 Sayfalama geldiği için artık **yalnız açık sayfada** arıyor — kullanıcı "kayıt yok" sanır.
 Sessiz bir yanlışlık, canlı testte ilk çarpılacak şeylerden.
@@ -61,10 +46,10 @@ Sessiz bir yanlışlık, canlı testte ilk çarpılacak şeylerden.
 Türkçe karakter tuzağı: PostgreSQL Türkçe yerelinde `UPPER('intek')='İNTEK'` —
 karşılaştırmayı DB'ye bırak, Python'da `lower()` yapma.
 
-## 6. Excel'de hücreler şişiyor — (B1)
+## 4. Excel'de hücreler şişiyor — (B1)
 Satır yükseklikleri düz olmalı. `export.py` · `xlsx_response`.
 
-## 7. PDF ve Excel'de fotoğraf yok — (B2)
+## 5. PDF ve Excel'de fotoğraf yok — (B2)
 Kayıtların fotoğrafları çıktılara hiç basılmıyor. `export.py`.
 Not: `pdf_gorsel_izgarasi` yardımcısı var ama iş arşivi çıktısında kullanılmıyor —
 önce oradan bak.
@@ -132,6 +117,10 @@ Yanlarında geri gelme koşulları yazılı.
   iOS'ta ana ekrana eklemeden push zaten hiç çalışmaz — Apple kuralı.)
 - **VS Code**: Reload Window (Django + Ruff eklentileri devreye girsin),
   PostgreSQL eklentisine şifre gir.
+- **Yedeği kendi bilgisayarına indir** — yedekler yalnızca sunucunun diskinde duruyor;
+  disk giderse yedek de gider (bu bir kez yaşandı, eski sunucu iptal edilmişti).
+  `scp root@185.22.184.182:/opt/backups/db_*_$(date +%F)*.sql.gz .`
+  Canlı test başlamadan önce bir kez, sonra ayda bir.
 - **Yönetim paneli**: `projeys.com/yonetim/` adresini yer imine / ana ekrana ekle
   (adres gizli kalsın; adres çubuğuna yazınca `intek.` otomatik tamamlaması karıştırıyor).
 
@@ -172,6 +161,8 @@ Silme — neyin neden yapıldığının kaydı.
 | `a2f5aa3` | Aynı adlı adalar farklı şantiyelerde birleşiyordu |
 | `a2663fb` | `views.py` (3283) ve `tests.py` (2979) modüllere bölündü |
 | `bca845a` | Yapılacaklar kalıcı belgeye alındı |
+| `d101346` | Yapılacaklar canlı teste göre yeniden sıralandı |
+| `b1f2b9a` | Yedek: geri yükleme kanıtlandı · sessiz başarısızlık kapatıldı · tetikleyici bulunup belgelendi |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
