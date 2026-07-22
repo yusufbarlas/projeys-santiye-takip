@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 22 Temmuz 2026 (akşam)
+**Son güncelleme:** 22 Temmuz 2026 (gece, G8 deploy sonrası)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -16,10 +16,10 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `cb989fc` (G10a) — 22 Tem gecesi deploy edildi |
-| **Yerel `main`** | `bc2e9e0` (G7) + G6 — **deploy bekliyor**, migration VAR (`0026`) |
+| **Canlıdaki uygulama** | `164ec04` (G8) — 22 Tem gecesi deploy edildi, **G7 + G6 + G8 birlikte gitti** |
+| **Yerel `main`** | `164ec04` — **fark yok, deploy bekleyen iş yok** |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **294 test**, iki turda da yeşil |
+| **Testler** | **303 test**, iki turda da yeşil |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
@@ -37,7 +37,10 @@ G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
-### 🔵 SIRADAKİ İŞ: G8 — aynı konuma tekrar giriş uyarısı
+### 🔵 SIRADAKİ İŞ: G9 — bir göreve çoklu usta (2,5–3 saat)
+
+**G8 bitti ve canlıda** (`164ec04`). Canlıda **gözle denenmedi** — G7, G6, G8
+üçü de deploy edildi ama kullanıcı henüz bakmadı (liste aşağıda).
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -110,6 +113,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | G10a | **Kanamayı durdur** — red artık kanıt silmiyor, turlar korunuyor | aşağıda |
 | G7 | Usta ekranı sadeleşti + dışa aktarım saha çalışanına kapandı | aşağıda |
 | G6 | Kayıt silme (onaylı, gerçek silme, dosyalar da gider) | aşağıda |
+| G8 | Aynı konuma tekrar giriş uyarısı (uyarır, engellemez) | `164ec04` |
 
 ### G6 nasıl çözüldü (deploy bekliyor)
 
@@ -183,8 +187,7 @@ Sıra 22 Tem gecesi kullanıcıyla kararlaştırıldı ve **onaylandı**:
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | ⬅️ **sıradaki** |
-| **G9** | Bir göreve çoklu usta | 2,5–3 saat | sahada **ÇİFT usta gidiyor** — zorunlu |
+| **G9** | Bir göreve çoklu usta | 2,5–3 saat | ⬅️ **sıradaki** · sahada **ÇİFT usta gidiyor** |
 | **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | **G9'dan SONRA** — formda usta seçimi var |
 | **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | en son, additive |
 
@@ -211,6 +214,27 @@ Aynı ada-blok-daire-mahal'e yeni kayıt açılırken **uyarır, engellemez**:
 "daha önce bu iş için şu ustalar gitti" der, eski kayıtları bağlantıyla listeler,
 "Yine de kaydet" sunar. Hem kusur bildirmede hem görev atamada çalışır.
 **Kapsam: aynı konumdaki TÜM kayıtlar, kapananlar dahil** (kullanıcı seçti).
+
+### G8 nasıl çözüldü ✅ (`164ec04`, canlıda)
+
+- `views/ortak.py`: `ayni_konum_kayitlari()` + `tekrar_uyarisi_gerek()` +
+  `TekrarUyarisiMixin` — mantık tek yerde, kusur ekleme ve görev atama ortak kullanır
+- **Görünürlükten geçer** (`gorunur_kusurlar` / `gorunur_cimerler`): kullanıcı
+  panelde göremediği bir kaydın varlığını uyarıdan öğrenemez — test korur
+- `templates/_tekrar_uyarisi.html` ikizler için tek parça. Uyarı varken asıl
+  kaydet düğmesi gizlenir; ikisi birden dururken hangisinin ne yaptığı belirsiz olurdu
+- **Bilinen sınır:** tarayıcı dosya alanını yeniden dolduramaz — uyarıdan sonraki
+  gönderimde seçili fotoğraf boş gider. Sessiz kayıp olmasın diye uyarı bunu yazıyor
+  (kullanıcı bu çözümü seçti; dosyayı saklayıp geri bağlamak ~45 dk'lık ayrı iş)
+- 9 test: `tests/test_tekrar_uyarisi.py`
+
+**Yol boyunca çıkan hata:** fotoğraf notu ilk yazılışında **çok satırlı `{# #}`**
+yorumuydu — Django'da öyle bir yorum yoktur, metin sayfaya basılır. `test_yapi.py`
+yakaladı (aynı hata `6d6a0dc`'de de yaşanmıştı). `{% comment %}`'e çevrildi.
+
+**Süreç dersi:** ikinci tur "kırmızı" çıktı ve bir an kırılganlık sanıldı — değildi.
+Koşu sürerken şablon düzenlenmişti, test diskteki yeni hali okudu. **Tam tur koşarken
+dosyaya dokunma**, yoksa sonuç yorumlanamaz hale gelir.
 
 ### G10b — Tam zaman tüneli (kullanıcının en büyük isteği)
 
@@ -276,7 +300,12 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 
 # Kullanıcının yapacakları
 
-- **Deploy** (yukarıdaki üç komut)
+- **CANLIDA GÖZLE BAK** — G7 + G6 + G8 deploy edildi, hiçbiri canlıda denenmedi:
+  - **G8:** aynı ada-blok-daire-mahal'e ikinci kayıt aç → uyarı çıkmalı, eski
+    kayıtlar bağlantılı listelenmeli, fotoğraf notu görünmeli, "Yine de kaydet" geçmeli
+  - **G7:** usta hesabıyla gir → metrik kartları, CİMER şeridi, filtreler,
+    Excel/PDF butonları **olmamalı**; kendi işleri listede durmalı. Şefte hepsi yerinde
+  - **G6:** şef hesabıyla kayıt sil → onay ekranında başlık + konum yazmalı
 - **Telefon**: `intek.projeys.com` → ana ekrana ekle → bildirim iznini yeniden ver
 - **VS Code**: Reload Window, PostgreSQL eklentisine şifre gir
 - **Yedeği kendi bilgisayarına indir** — yedekler yalnızca sunucunun diskinde.
@@ -334,6 +363,9 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 | `49ed78f` | G1 + G2a + G2b (şantiye zorunlu, foto serbest, ustaya video) |
 | `097436a` | G4 — panel ve CİMER'de ilk giren en üstte |
 | `fab886c` | T1 + T2 + T3 (ölü importlar, kopya CSS, ikiz koruması) |
+| `bc2e9e0` | G7 — usta ekranı sadeleşti, dışa aktarım saha çalışanına kapandı |
+| `4b935a2` | G6 — kayıt silme (onaylı, gerçek silme, dosyalar da gider) |
+| `164ec04` | G8 — aynı konuma tekrar giriş uyarısı |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
