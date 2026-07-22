@@ -38,7 +38,8 @@ Scriptler **sağlayıcıdan bağımsızdır** — root'lu herhangi bir Ubuntu 22
 `SubdomainFirmaMiddleware` her istekte `Host` başlığından subdomain'i çözer ve o firmanın
 veritabanını aktif eder. Çıplak alan/www → `default`. Bilinmeyen subdomain → 404.
 Statikler Django tarafından doğrudan sunulur (bkz. CLAUDE.md — collectstatic gerekmez).
-Günlük yedek `03:30` → `/opt/backups` (`pg_dump` her DB için + roller + media, 14 gün saklanır).
+Günlük yedek `03:30 UTC` → `/opt/backups` (`pg_dump` her DB için + roller + media, 14 gün
+saklanır). Tetikleyici, doğrulama ve geri yükleme provası için aşağıdaki "Yedek" bölümüne bak.
 
 ## Kurulum sırası
 
@@ -86,12 +87,52 @@ DNS şu an Natro'da ve API'si certbot eklentisiyle desteklenmiyor → iki seçen
   `local_settings.py` varsa dokunmaz, şifreyi oradan okur.
 - `harden.sh` — SSH anahtarı, ufw (22/80/443), günlük yedek cron'u, admin şifresi
   (`ADMIN_SIFRE='...' ./harden.sh`).
-- `yedek.sh` — `pg_dump` ile tüm DB'ler + roller + media (sunucuda `/opt/santiye/yedek.sh`).
+- `yedek.sh` — `pg_dump` ile tüm DB'ler + roller + media. Ayrıntı aşağıda.
 - `nginx-santiye.conf` — nginx **şablonu** (`__DOMAIN__`, `__IP__` yer tutucuları; setup2 doldurur).
 - `santiye.service` — gunicorn systemd unit.
 
 > **Yedeği kendi bilgisayarına indir** (sağlayıcı sunucuyu iptal ederse tek güvence — bu bir kez yaşandı):
 > `scp root@185.22.184.182:/opt/backups/db_*_$(date +%F)*.sql.gz .`
+
+## Yedek — nereden tetikleniyor, nasıl doğrulanır
+
+**Tetikleyici:** `/etc/cron.d/santiye-yedek` → `30 3 * * * root /bin/bash /opt/santiye/deploy/yedek.sh`
+Saat **UTC**'dir (sunucu `Etc/UTC`), yani Türkiye saatiyle **06:30**.
+`crontab -l` root için boş çıkar — cron girdisi `/etc/cron.d` altındadır, orada arama.
+
+**Tek kopya kuralı.** Cron eskiden `/opt/santiye/yedek.sh`'i çağırıyordu; bu, depodaki
+`deploy/yedek.sh`'in elle alınmış bir kopyasıydı. Deploy biri güncelliyor, cron diğerini
+çalıştırıyordu — bayat kopya tuzağı. İkinci kopya **silindi**, cron doğrudan depodaki
+dosyayı çalıştırıyor. Exec bitine bağımlı olmamak için `/bin/bash ...` ile çağrılır.
+
+**Durum dosyası:** her çalışma `/opt/backups/SON_DURUM.txt` yazar. İlk satırı tek kelimedir:
+`BASARILI` ya da `HATALI`. Dışarıdan izlemek için bu satır yeterli:
+```bash
+head -1 /opt/backups/SON_DURUM.txt     # BASARILI degilse sorun var
+```
+Betik hata durumunda **sıfır olmayan çıkış kodu** döndürür (cron root'a e-posta atar).
+
+**Doğrulama:** üretilen her dosya için dört kontrol — dosya var ve makul boyutta, `gzip -t`
+açılabiliyor, ve dump `PostgreSQL database dump complete` satırıyla bitiyor. Sonuncusu
+**yarıda kesilmiş** dump'ı yakalar; geçerli bir gzip olduğu için diğer kontrollerden geçerdi.
+
+**Temizlik koşulludur.** 14 günlük silme YALNIZCA hatasız çalışmada yapılır. Eskiden koşulsuzdu:
+sessiz bir arıza 14 gün sürseydi geriye hiç yedek kalmazdı.
+
+### Geri yükleme provası (22 Tem 2026'da yapıldı, sonuç: geçti)
+Denenmemiş yedek, yedek sayılmaz. Prova — **canlı DB'ye dokunmaz**:
+```bash
+runuser -u postgres -- psql -c 'CREATE DATABASE yedek_provasi'
+zcat /opt/backups/db_projeys_intek_<TARIH>.sql.gz | runuser -u postgres -- psql -d yedek_provasi
+# Kesin satir sayilarini karsilastir (n_live_tup TAHMINDIR, kanit icin kullanma):
+runuser -u postgres -- psql -d <DB> -tAF'|' -c "SELECT table_name, (xpath('/row/cnt/text()', query_to_xml(format('select count(*) as cnt from %I.%I', table_schema, table_name), false, true, '')))[1]::text::bigint FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name;"
+runuser -u postgres -- psql -c 'DROP DATABASE yedek_provasi'
+```
+İlk provanın sonucu: 37 tablonun satır sayıları birebir aynı, 136 indeks, 62 yabancı anahtar,
+36 sequence geri yüklendi, 0 hata.
+
+> **Kalan zayıflık:** yedekler yalnızca sunucunun kendi diskinde. Disk giderse yedek de gider.
+> Düzenli olarak kendi bilgisayarına indir (yukarıdaki `scp`).
 
 ## Geçmiş
 | Tarih | Olay |
