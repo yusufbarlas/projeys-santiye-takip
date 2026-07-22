@@ -101,8 +101,10 @@
         <span class="filter-title">Ada</span>
         <div class="filter-buttons">
             <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="filter-btn {% if active_ada == 'all' or not active_ada %}active{% endif %}">Tümü</a>
+            {# ada.0 = KİMLİK (bağlantı/karşılaştırma), ada.1 = ETİKET (ekranda görünen). #}
+            {# İkisi karıştırılırsa butonda ada adı yerine numara basılır. #}
             {% for ada in ada_list %}
-            <a href="?ada={{ ada|urlencode }}{% if active_filter and active_filter != 'all' %}&status={{ active_filter }}{% endif %}{% if active_santiye_id and active_santiye_id != 'all' %}&santiye={{ active_santiye_id }}{% endif %}" class="filter-btn {% if active_ada == ada %}active{% endif %}">{{ ada }}</a>
+            <a href="?ada={{ ada.0 }}{% if active_filter and active_filter != 'all' %}&status={{ active_filter }}{% endif %}{% if active_santiye_id and active_santiye_id != 'all' %}&santiye={{ active_santiye_id }}{% endif %}" class="filter-btn {% if active_ada == ada.0|stringformat:'s' %}active{% endif %}">{{ ada.1 }}</a>
             {% endfor %}
         </div>
     </div>
@@ -128,7 +130,8 @@
     {% if active_ada and active_ada != 'all' %}
     <div class="ada-context-banner glass-card">
         <div class="ada-context-text">
-            <h2 class="ada-context-title">{{ active_ada }} — Sorunlu Daireler</h2>
+            {# active_ada KİMLİKTİR; başlıkta adı basılır (active_ada_adi). #}
+            <h2 class="ada-context-title">{{ active_ada_adi }} — Sorunlu Daireler</h2>
             {# toplam_kayit, sayfadaki değil FİLTREYE UYAN tüm kayıt sayısıdır. #}
             <p class="ada-context-sub">Bu adada {{ toplam_kayit }} kayıt listeleniyor.</p>
         </div>

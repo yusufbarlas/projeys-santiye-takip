@@ -478,8 +478,9 @@
             <!-- Ada Filtresi (dinamik) -->
             <select name="ada" class="filter-select" onchange="this.form.submit()">
                 <option value="all" {% if active_ada == 'all' %}selected{% endif %}>--- Tüm Adalar ---</option>
+                {# ada.0 = kimlik (değer), ada.1 = etiket (görünen ad) #}
                 {% for ada in ada_list %}
-                <option value="{{ ada }}" {% if active_ada == ada %}selected{% endif %}>{{ ada }}</option>
+                <option value="{{ ada.0 }}" {% if active_ada == ada.0|stringformat:'s' %}selected{% endif %}>{{ ada.1 }}</option>
                 {% endfor %}
             </select>
 

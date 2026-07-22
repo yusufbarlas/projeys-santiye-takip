@@ -297,6 +297,60 @@ def _sayfa_baglantisi(request):
     return parametreler.urlencode()
 
 
+def _ada_secenekleri(kusur_qs, cimer_qs):
+    """Kapsamdaki adalar: ([(id, etiket), ...], {id: ada_adi}).
+
+    ADI DEĞİL KİMLİĞİ taşır ve sebebi şu: `Ada` benzersizliği (santiye, ad)
+    olduğundan iki şantiyede aynı adlı ada olabilir — "1. Ada" pratikte her
+    şantiyede vardır. Filtre ada ADINA göre kurulursa, şantiye sekmesi 'tümü'
+    iken (çok şantiyeli şef ve TÜM TOKİ/UBM kullanıcıları için varsayılan) bu
+    iki ayrı ada tek adaymış gibi birleşir ve sayılar şişer. Kimlik benzersizdir.
+
+    Aynı ad birden fazla şantiyede geçiyorsa etikete şantiye adı eklenir; yoksa
+    kullanıcı listede iki özdeş "1. Ada" görür ve hangisini seçtiğini bilemez.
+    """
+    ciftler = set(kusur_qs.order_by()
+                  .values_list('ada_id', 'ada__ad', 'ada__santiye__name').distinct())
+    ciftler |= set(cimer_qs.order_by()
+                   .values_list('ada_id', 'ada__ad', 'ada__santiye__name').distinct())
+    ciftler = {(i, ad, st) for i, ad, st in ciftler if i and ad}
+
+    kac_kez = defaultdict(int)
+    for _i, ad, _st in ciftler:
+        kac_kez[ad] += 1
+
+    secenekler = []
+    adlar = {}
+    for ada_id, ad, santiye_adi in ciftler:
+        adlar[str(ada_id)] = ad
+        etiket = f"{ad} ({santiye_adi})" if kac_kez[ad] > 1 and santiye_adi else ad
+        secenekler.append((ada_id, etiket))
+    return sorted(secenekler, key=lambda x: x[1]), adlar
+
+
+def _ada_filtresi(request, kusur_qs, cimer_qs, adlar, parametre='ada'):
+    """?ada=<id> ile süzer. Döner: (kusur_qs, cimer_qs, aktif_deger, aktif_ad).
+
+    Kimlik KAPSAM İÇİNDEKİ adalardan doğrulanır (`adlar` sözlüğü): başka bir
+    şantiyenin ada kimliği yazılırsa filtre yok sayılır ve o adanın adı da
+    sızmaz.
+    """
+    ham = (request.GET.get(parametre) or '').strip()
+    if not ham or ham == 'all':
+        return kusur_qs, cimer_qs, 'all', ''
+
+    if ham.isdigit():
+        if ham not in adlar:
+            return kusur_qs, cimer_qs, 'all', ''
+        return (kusur_qs.filter(ada_id=ham), cimer_qs.filter(ada_id=ham),
+                ham, adlar[ham])
+
+    # ESKİ BAĞLANTILAR: değer ada adıysa ada adına göre süzülür. Bu yol
+    # şantiyeler arası birleştirme hatasını hâlâ taşır ve YALNIZCA kaydedilmiş
+    # eski linkler çalışsın diye duruyor; ekranlar artık her zaman kimlik üretir.
+    return (kusur_qs.filter(ada__ad=ham), cimer_qs.filter(ada__ad=ham), ham, ham)
+
+
 class TekModelSayfalamaMixin:
     """Tek modelli ListView'lar için sayfalama.
 
@@ -360,19 +414,19 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         context['is_admin'] = is_admin(user)
         context['current_santiye'] = user_santiye(user)
 
-        # 1d. Dinamik ada listesi (filtre butonları için) — mevcut kapsamdaki ada ADLARI.
-        # Not: ada artık FK; adı üzerinden topla (aksi halde id/numara görünür).
-        adalar = set(kusur_qs.values_list('ada__ad', flat=True)) | set(cimer_qs.values_list('ada__ad', flat=True))
-        context['ada_list'] = sorted(a for a in adalar if a)
+        # 1d. Dinamik ada listesi (filtre butonları için) — kapsamdaki adalar.
+        # Değer ada KİMLİĞİDİR, adı değil (bkz. _ada_secenekleri: aynı adlı
+        # adalar farklı şantiyelerde birleşmesin diye).
+        context['ada_list'], ada_adlari = _ada_secenekleri(kusur_qs, cimer_qs)
 
-        # 2. Ada Filtresi (ada ADINA göre — buton/URL değeri ad taşır)
-        ada_filter = self.request.GET.get('ada')
-        if ada_filter and ada_filter != 'all':
-            kusur_qs = kusur_qs.filter(ada__ad=ada_filter)
-            cimer_qs = cimer_qs.filter(ada__ad=ada_filter)
-            context['active_ada'] = ada_filter
-        else:
-            context['active_ada'] = 'all'
+        # 2. Ada Filtresi
+        kusur_qs, cimer_qs, ada_filter, ada_adi = _ada_filtresi(
+            self.request, kusur_qs, cimer_qs, ada_adlari)
+        context['active_ada'] = ada_filter
+        # Bağlantı/karşılaştırma değeri kimlik, EKRANDA GÖRÜNEN ise addır.
+        # İkisi karıştırılırsa başlıkta ada adı yerine numara basılır — bu hata
+        # bu projede bir kez yaşandı (ada serbest metinden FK'ye dönerken).
+        context['active_ada_adi'] = ada_adi
 
         # İstatistik Sayıları normal Kusurlar için (seçilen adaya göre süzülmüş)
         context['total_count'] = kusur_qs.count()
@@ -450,8 +504,14 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         if active_santiye_id != 'all':
             cimer_stats_qs = cimer_stats_qs.filter(santiye_id=active_santiye_id)
 
+        # Ada filtresi burada da KİMLİKLE uygulanır; ada adına düşülürse bu
+        # sayaç yukarıdaki listeyle çelişir (liste bir şantiyeyi gösterir,
+        # sayaç iki şantiyeyi sayar).
         if ada_filter and ada_filter != 'all':
-            cimer_stats_qs = cimer_stats_qs.filter(ada__ad=ada_filter)
+            if ada_filter.isdigit():
+                cimer_stats_qs = cimer_stats_qs.filter(ada_id=ada_filter)
+            else:
+                cimer_stats_qs = cimer_stats_qs.filter(ada__ad=ada_filter)
 
         context['cimer_total_count'] = cimer_stats_qs.count()
         # "Bekleyen" = sonuçlanmamış (kapatılmamış ve reddedilmemiş)
@@ -1302,27 +1362,19 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         context['is_admin'] = is_admin(user)
         context['current_santiye'] = user_santiye(user)
 
-        # Bu kapsamdaki tüm ada ADLARI (ada filtresi uygulanmadan önce) — dinamik grafikler için.
-        # ada FK olduğundan adı üzerinden topla; aksi halde grafik/filtre id (numara) gösterir.
-        # order_by() ZORUNLU, sadece süs değil: iki model de Meta.ordering =
-        # ['-created_at'] taşıyor ve Django, order_by alanlarını DISTINCT'li
-        # sorguda SELECT listesine ekler. Sıralama temizlenmezse tekilleme
-        # created_at'e göre yapılır, yani hiç tekillenmez ve 10 bin kayıt için
-        # 10 bin satır taşınır (sonuçta 20 ada olsa bile).
-        ada_keys = sorted(
-            a for a in (set(kusur_qs.order_by().values_list('ada__ad', flat=True).distinct()) |
-                        set(cimer_qs.order_by().values_list('ada__ad', flat=True).distinct())) if a
-        )
-        ada_labels = ada_keys  # etiket = ada adı
-        context['ada_list'] = ada_keys
+        # Bu kapsamdaki adalar (ada filtresi uygulanmadan önce) — dinamik grafikler için.
+        # GRUPLAMA ANAHTARI ADA KİMLİĞİDİR, adı değil: aynı adlı adalar farklı
+        # şantiyelerde bulunabilir ve ada adına göre gruplanırsa iki ayrı adanın
+        # sayıları tek çubukta toplanır (bkz. _ada_secenekleri).
+        secenekler, ada_adlari = _ada_secenekleri(kusur_qs, cimer_qs)
+        ada_keys = [ada_id for ada_id, _etiket in secenekler]
+        ada_labels = [etiket for _id, etiket in secenekler]
+        context['ada_list'] = secenekler
 
-        # Ada filtreleme (ada adına göre)
-        if ada_filter and ada_filter != 'all':
-            kusur_qs = kusur_qs.filter(ada__ad=ada_filter)
-            cimer_qs = cimer_qs.filter(ada__ad=ada_filter)
-            context['active_ada'] = ada_filter
-        else:
-            context['active_ada'] = 'all'
+        kusur_qs, cimer_qs, ada_filter, ada_adi = _ada_filtresi(
+            self.request, kusur_qs, cimer_qs, ada_adlari)
+        context['active_ada'] = ada_filter
+        context['active_ada_adi'] = ada_adi
             
         # Zaman aralığı filtreleme
         from django.utils import timezone
@@ -1357,10 +1409,10 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         # order_by(): sıralama burada işe yaramaz (hepsi gruplanacak), ama model
         # Meta'sından gelen '-created_at' DB'ye gereksiz bir sıralama yaptırır.
         kusur_kayitlari = list(kusur_qs.order_by().values_list(
-            'id', 'assigned_to_id', 'ada__ad', 'status',
+            'id', 'assigned_to_id', 'ada_id', 'status',
             'created_at', 'updated_at', 'completed_image'))
         cimer_kayitlari = list(cimer_qs.order_by().values_list(
-            'id', 'atanan_usta_id', 'ada__ad', 'durum', 'created_at'))
+            'id', 'atanan_usta_id', 'ada_id', 'durum', 'created_at'))
 
         kusur_mc_zamani = _ilk_gecis_zamanlari(KusurGecmisi, kusur_qs, 'MASTER_CONTROL')
         kusur_kapanis_zamani = _ilk_gecis_zamanlari(KusurGecmisi, kusur_qs, 'CLOSED')
@@ -1376,12 +1428,12 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         usta_kusur_durum = defaultdict(lambda: defaultdict(int))
         usta_cimer_durum = defaultdict(lambda: defaultdict(int))
         usta_sure = defaultdict(lambda: [0.0, 0])   # usta_id -> [toplam saat, adet]
-        ada_sure = defaultdict(lambda: [0.0, 0])    # ada adı -> [toplam saat, adet]
+        ada_sure = defaultdict(lambda: [0.0, 0])    # ada KİMLİĞİ -> [toplam saat, adet]
 
-        for kid, usta_id, ada_ad, durum, olusma, guncelleme, tamamlama_foto in kusur_kayitlari:
-            kusur_ada_sayisi[ada_ad] += 1
+        for kid, usta_id, ada_id, durum, olusma, guncelleme, tamamlama_foto in kusur_kayitlari:
+            kusur_ada_sayisi[ada_id] += 1
             kusur_durum_sayisi[durum] += 1
-            ada_kusur_durum[ada_ad][durum] += 1
+            ada_kusur_durum[ada_id][durum] += 1
             usta_kusur_durum[usta_id][durum] += 1
 
             # Usta hızı: işin ustadan çıktığı an = usta kontrolüne ilk geçiş.
@@ -1395,14 +1447,14 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
 
             # Ada hızı: yalnızca kapanmış işler.
             if durum == 'CLOSED':
-                ada_sure[ada_ad][0] += _gecen_saat(
+                ada_sure[ada_id][0] += _gecen_saat(
                     olusma, kusur_kapanis_zamani.get(kid, guncelleme))
-                ada_sure[ada_ad][1] += 1
+                ada_sure[ada_id][1] += 1
 
-        for cid, usta_id, ada_ad, durum, olusma in cimer_kayitlari:
-            cimer_ada_sayisi[ada_ad] += 1
+        for cid, usta_id, ada_id, durum, olusma in cimer_kayitlari:
+            cimer_ada_sayisi[ada_id] += 1
             cimer_durum_sayisi[durum] += 1
-            ada_cimer_durum[ada_ad][durum] += 1
+            ada_cimer_durum[ada_id][durum] += 1
             usta_cimer_durum[usta_id][durum] += 1
 
         # 1. Ada Bazında Kusur Dağılımı (Yoğunluk) - Normal Kusur ve CİMER Ayrı Veri Setleri
@@ -2487,9 +2539,14 @@ class PuantajRaporView(LoginRequiredMixin, ListView):
 
 # --- GENEL İŞ ARŞİVİ (TAMAMLANMIŞ İŞLER) ---
 
-def _arsiv_filtreleri(request):
+def _arsiv_filtreleri(request, ada_haric=False):
     """Arşiv ekranının ortak kapsamı ve filtreleri.
-    Kapsam: admin tümünü, şef kendi şantiyelerini, usta kendi işlerini görür."""
+    Kapsam: admin tümünü, şef kendi şantiyelerini, usta kendi işlerini görür.
+
+    `ada_haric=True` ada filtresini ATLAR — ada açılır listesini kurarken
+    kullanılır. Liste ada filtresi uygulanmış kümeden türetilseydi, kullanıcı
+    bir ada seçtiği anda listede yalnız o ada kalır ve başka adaya geçemezdi.
+    """
     user = request.user
 
     # Rol + şantiye kapsamı tek merkezden; arşiv yalnızca tamamlanmış işleri gösterir
@@ -2509,10 +2566,17 @@ def _arsiv_filtreleri(request):
     if f['santiye'].isdigit() and secilebilir.filter(id=f['santiye']).exists():
         kusur_qs = kusur_qs.filter(santiye_id=f['santiye'])
         cimer_qs = cimer_qs.filter(santiye_id=f['santiye'])
-    if f['ada']:
-        # ada_list ada ADLARINDAN kuruluyor (bkz. _arsiv_kalemleri), filtre de ada üzerinden
-        kusur_qs = kusur_qs.filter(ada__ad=f['ada'])
-        cimer_qs = cimer_qs.filter(ada__ad=f['ada'])
+    if f['ada'] and not ada_haric:
+        # Ada KİMLİĞİ ile süzülür: aynı adlı adalar farklı şantiyelerde
+        # bulunabilir ve ada adına göre süzmek onları birleştirir
+        # (bkz. _ada_secenekleri). Sayısal olmayan değer eski kaydedilmiş
+        # bağlantılardan gelir; o yol çalışmaya devam eder.
+        if f['ada'].isdigit():
+            kusur_qs = kusur_qs.filter(ada_id=f['ada'])
+            cimer_qs = cimer_qs.filter(ada_id=f['ada'])
+        else:
+            kusur_qs = kusur_qs.filter(ada__ad=f['ada'])
+            cimer_qs = cimer_qs.filter(ada__ad=f['ada'])
     if f['usta'].isdigit():
         kusur_qs = kusur_qs.filter(assigned_to_id=f['usta'])
         cimer_qs = cimer_qs.filter(atanan_usta_id=f['usta'])
@@ -2616,10 +2680,11 @@ class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
         ctx['cimer_sayisi'] = cimer_qs.count()
         ctx['filtre'] = f
         ctx['santiye_list'] = secilebilir
-        ctx['ada_list'] = sorted(
-            a for a in (set(kusur_qs.order_by().values_list('ada__ad', flat=True).distinct()) |
-                        set(cimer_qs.order_by().values_list('ada__ad', flat=True).distinct())) if a
-        )
+        # (id, etiket) çiftleri — filtre ada kimliğiyle çalışır (bkz. _ada_secenekleri).
+        # Kapsam: filtre UYGULANMIŞ queryset'ten değil, ada filtresiz kümeden
+        # türetilmeli ki kullanıcı bir ada seçtikten sonra diğerlerine geçebilsin.
+        ada_kusur_qs, ada_cimer_qs, _f2, _s2 = _arsiv_filtreleri(self.request, ada_haric=True)
+        ctx['ada_list'] = _ada_secenekleri(ada_kusur_qs, ada_cimer_qs)[0]
         # Filtre listesi: arşivde işi görünen kişiler
         ctx['usta_list'] = sorted(
             User.objects.filter(

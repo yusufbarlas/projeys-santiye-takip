@@ -60,8 +60,10 @@
             <label>Ada</label>
             <select name="ada" class="ar-input">
                 <option value="">Tümü</option>
+                {# a.0 = kimlik (değer), a.1 = etiket (görünen ad). Ada adına göre
+                   süzmek aynı adlı adaları farklı şantiyelerden birleştirirdi. #}
                 {% for a in ada_list %}
-                <option value="{{ a }}" {% if filtre.ada == a %}selected{% endif %}>{{ a }}</option>
+                <option value="{{ a.0 }}" {% if filtre.ada == a.0|stringformat:'s' %}selected{% endif %}>{{ a.1 }}</option>
                 {% endfor %}
             </select>
         </div>
