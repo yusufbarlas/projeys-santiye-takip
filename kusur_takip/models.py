@@ -390,6 +390,21 @@ class Kusur(models.Model):
         verbose_name = "Kusur"
         verbose_name_plural = "Kusurlar"
         ordering = ['-created_at']
+        # İndeksler sorgu desenlerinden çıkarıldı, gelişigüzel eklenmedi — her
+        # indeks okumayı hızlandırırken yazmayı yavaşlatır ve yer kaplar.
+        # FK'ler (santiye, ada, assigned_to) Django tarafından zaten indekslidir;
+        # buradakiler onların KAPSAMADIĞI birleşimler:
+        indexes = [
+            # Panel/liste: şantiye sekmesi + durum filtresi birlikte kullanılır.
+            models.Index(fields=['santiye', 'status'], name='kusur_santiye_durum_idx'),
+            # Durum filtresi + tarih sıralaması (sayfalamanın taradığı yol).
+            models.Index(fields=['status', 'created_at'], name='kusur_durum_tarih_idx'),
+            # Filtresiz sayfalama: ORDER BY created_at DESC LIMIT/OFFSET.
+            # Tek sütunlu B-tree iki yönde de taranabilir, ayrıca DESC gerekmez.
+            models.Index(fields=['created_at'], name='kusur_tarih_idx'),
+            # İş Arşivi bu alana göre sıralar ve tarih aralığı süzer.
+            models.Index(fields=['updated_at'], name='kusur_guncelleme_idx'),
+        ]
 
 
 class KusurOnarimGorseli(models.Model):
@@ -514,6 +529,12 @@ class KusurGecmisi(models.Model):
         verbose_name = "Kusur Geçmişi"
         verbose_name_plural = "Kusur Geçmişleri"
         ordering = ['-created_at']
+        indexes = [
+            # İş Analizi'nin süre hesabı: WHERE defect IN (...) AND new_status = ?
+            # GROUP BY defect_id. Tek başına defect FK indeksi bu sorguda
+            # new_status için tabloya inmek zorunda bırakır.
+            models.Index(fields=['defect', 'new_status'], name='kusurgec_kayit_durum_idx'),
+        ]
 
 
 # UserProfile oluşturulmasını otomatikleştiren sinyaller
@@ -614,6 +635,12 @@ class CimerSikayet(models.Model):
         verbose_name = "CİMER Şikayeti"
         verbose_name_plural = "CİMER Şikayetleri"
         ordering = ['-created_at']
+        # Kusur ile ikiz akış, ikiz sorgu desenleri (bkz. Kusur.Meta.indexes).
+        indexes = [
+            models.Index(fields=['santiye', 'durum'], name='cimer_santiye_durum_idx'),
+            models.Index(fields=['durum', 'created_at'], name='cimer_durum_tarih_idx'),
+            models.Index(fields=['created_at'], name='cimer_tarih_idx'),
+        ]
 
 
 class CimerSikayetIlkGorseli(models.Model):
@@ -706,6 +733,9 @@ class CimerSikayetGecmisi(models.Model):
         verbose_name = "CİMER Şikayet Geçmişi"
         verbose_name_plural = "CİMER Şikayet Geçmişleri"
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['defect', 'new_status'], name='cimergec_kayit_durum_idx'),
+        ]
 
 
 # ===================== PUANTAJ (MESAİ / MOLA TAKİBİ) =====================
@@ -763,6 +793,13 @@ class Puantaj(models.Model):
         verbose_name = "Puantaj Kaydı"
         verbose_name_plural = "Puantaj Kayıtları"
         ordering = ['-giris']
+        # Puantaj her gün her personel için satır üretir; kusurdan hızlı büyür.
+        indexes = [
+            models.Index(fields=['usta', 'giris'], name='puantaj_usta_giris_idx'),
+            models.Index(fields=['santiye', 'giris'], name='puantaj_santiye_giris_idx'),
+            # Onay ekranı yalnızca PENDING kayıtları çeker.
+            models.Index(fields=['durum', 'giris'], name='puantaj_durum_giris_idx'),
+        ]
 
 
 class Mola(models.Model):
@@ -819,6 +856,11 @@ class Bildirim(models.Model):
         verbose_name = "Bildirim"
         verbose_name_plural = "Bildirimler"
         ordering = ['-created_at']
+        indexes = [
+            # Her sayfa yüklenişinde zil sayacı bu yolu kullanır:
+            # WHERE alici = ? [AND okundu = false] ORDER BY created_at DESC.
+            models.Index(fields=['alici', 'created_at'], name='bildirim_alici_tarih_idx'),
+        ]
 
 
 class PushAbonelik(models.Model):

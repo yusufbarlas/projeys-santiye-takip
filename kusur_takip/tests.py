@@ -29,7 +29,7 @@ from kusur_takip.gorsel import kucult
 
 from kusur_takip.models import (
     Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
-    Ada, Blok, Daire, Mahal, KusurGecmisi,
+    Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim,
 )
 from kusur_takip.forms import (
     SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm,
@@ -2840,3 +2840,63 @@ class SayfalamaTest(TestCase):
         c = self.client.get(reverse('cimer_listesi') + '?sayfa=2').context
         self.assertEqual(c['sayfa_no'], 2)
         self.assertEqual(len(c['sikayetler']), 4)
+
+
+class IndeksTest(TestCase):
+    """A4: sorgu desenlerine karşılık gelen indeksler yerinde mi.
+
+    Modelde hiç indeks yoktu. Bu test indekslerin VARLIĞINI kilitler — birisi
+    Meta'yı sadeleştirirken sessizce silerse yakalanır. İndeksin gerçekten
+    KULLANILDIĞINI doğrulamak sorgu planlayıcısına bağlıdır ve veri boyutuna
+    göre değişir (küçük tabloda PostgreSQL zaten tam tarama seçer), o yüzden
+    burada plan değil tanım denetlenir.
+    """
+    # test_migrasyon_eksigi_yok makemigrations çalıştırır; o da her bağlantının
+    # migrasyon geçmişine bakar.
+    databases = {"default", "projeys_master"}
+
+    def _indeks_adlari(self, model):
+        return {i.name for i in model._meta.indexes}
+
+    def test_kusur_indeksleri(self):
+        adlar = self._indeks_adlari(Kusur)
+        # Panel: şantiye sekmesi + durum filtresi birlikte
+        self.assertIn('kusur_santiye_durum_idx', adlar)
+        # Durum filtresi + tarih sıralaması (sayfalama bu yolu tarar)
+        self.assertIn('kusur_durum_tarih_idx', adlar)
+        # Filtresiz sayfalama
+        self.assertIn('kusur_tarih_idx', adlar)
+        # İş Arşivi bu alana göre sıralar
+        self.assertIn('kusur_guncelleme_idx', adlar)
+
+    def test_cimer_indeksleri_kusurun_ikizi(self):
+        # Kusur ve CİMER ikiz akışlardır; birine indeks eklenip diğerine
+        # eklenmemesi bu projede tekrar eden bir hata türü.
+        adlar = self._indeks_adlari(CimerSikayet)
+        self.assertIn('cimer_santiye_durum_idx', adlar)
+        self.assertIn('cimer_durum_tarih_idx', adlar)
+        self.assertIn('cimer_tarih_idx', adlar)
+
+    def test_gecmis_indeksleri(self):
+        # İş Analizi'nin süre hesabı: WHERE defect IN (...) AND new_status = ?
+        self.assertIn('kusurgec_kayit_durum_idx', self._indeks_adlari(KusurGecmisi))
+        self.assertIn('cimergec_kayit_durum_idx', self._indeks_adlari(CimerSikayetGecmisi))
+
+    def test_puantaj_ve_bildirim_indeksleri(self):
+        puantaj = self._indeks_adlari(Puantaj)
+        self.assertIn('puantaj_usta_giris_idx', puantaj)
+        self.assertIn('puantaj_durum_giris_idx', puantaj)
+        self.assertIn('bildirim_alici_tarih_idx', self._indeks_adlari(Bildirim))
+
+    def test_migrasyon_eksigi_yok(self):
+        """Model ile migrasyonlar arasında fark kalmamalı — indeks eklerken
+        makemigrations unutulursa canlıda indeks HİÇ oluşmaz ama kod çalışmaya
+        devam eder, yani hata sessizdir."""
+        from io import StringIO
+        from django.core.management import call_command
+        cikti = StringIO()
+        try:
+            call_command('makemigrations', 'kusur_takip', '--check', '--dry-run',
+                         stdout=cikti, verbosity=0)
+        except SystemExit as e:
+            self.fail(f"bekleyen migrasyon var: {cikti.getvalue()} ({e})")
