@@ -87,6 +87,10 @@ class SantiyeRolu(models.Model):
     can_close_defect = models.BooleanField(default=False, verbose_name="Kusuru Onaylayıp Kapatabilir")
     can_reject_defect = models.BooleanField(default=False, verbose_name="Kusuru Reddedebilir/Revizyon İsteyebilir")
     can_manage_team = models.BooleanField(default=False, verbose_name="Ekip ve Rol Yönetimi Yapabilir")
+    # G6: kaydı KALICI olarak siler (yumuşak silme değil). Kullanıcı kararı gereği
+    # yalnız şantiye şefi + yöneticide açıktır, ama karar koda sabit yazılmadı —
+    # rol ekranından açılıp kapanabilsin diye yetki alanı.
+    can_delete_defect = models.BooleanField(default=False, verbose_name="Kusur/CİMER Kaydını Silebilir")
     # Denetçi rolleri (TOKİ / UBM): şantiyeye atanmadan tüm şantiyeleri görürler.
     can_view_all_santiyeler = models.BooleanField(default=False, verbose_name="Tüm Şantiyeleri Görebilir (Denetçi)")
     # Personel gibi yalnızca puantaj girenlerde False olur: kusur/CİMER ekranlarını göremez,
@@ -186,6 +190,10 @@ class UserProfile(models.Model):
     @property
     def can_manage_team(self):
         return self.has_perm('can_manage_team')
+
+    @property
+    def can_delete_defect(self):
+        return self.has_perm('can_delete_defect')
 
     @property
     def can_view_all_santiyeler(self):

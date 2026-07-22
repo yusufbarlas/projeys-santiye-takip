@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Kaydı Sil{% endblock %}
+
+{% comment %}
+G6 — kalıcı silme onay ekranı. Kusur ve CİMER ORTAK kullanır (bkz.
+views/ortak.py:kayit_sil_akisi); ikizlerin ayrışmaması için tek kopya.
+Yumuşak silme yoktur: onaylanırsa kayıt ve dosyaları gerçekten gider.
+{% endcomment %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-triangle-exclamation"></i> Kaydı Kalıcı Olarak Sil</h1>
+</div>
+
+<div class="glass-card sil-onay">
+    <p class="sil-onay-uyari">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <strong>Bu işlem geri alınamaz.</strong>
+    </p>
+
+    <p>Aşağıdaki kayıt, tüm fotoğrafları, videoları ve süreç geçmişiyle birlikte
+       kalıcı olarak silinecek:</p>
+
+    <div class="sil-onay-kayit">
+        <span class="sil-onay-tur">{% if cimer %}CİMER Şikayeti{% else %}Kusur{% endif %}</span>
+        <span class="sil-onay-baslik">{{ baslik }}</span>
+        <span class="sil-onay-konum">{{ kayit.location }}</span>
+    </div>
+
+    <form method="post" class="sil-onay-aksiyon">
+        {% csrf_token %}
+        <a href="{{ geri_url }}" class="btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Vazgeç
+        </a>
+        <button type="submit" class="btn-danger">
+            <i class="fa-solid fa-trash"></i> Evet, kalıcı olarak sil
+        </button>
+    </form>
+</div>
+{% endblock %}

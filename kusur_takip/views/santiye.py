@@ -19,7 +19,7 @@ from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kun
 from ..forms import SantiyeForm
 
 from .kapsam import AdminRequiredMixin, is_admin, santiye_calisanlari
-from .ortak import _admin_kullanicilar, _gorsel_kaynaklari, _tarih_ayikla
+from .ortak import _admin_kullanicilar, _dosyayi_sil, _gorsel_kaynaklari, _medyalari_sil, _tarih_ayikla
 from .personel import _dosya_adi
 
 
@@ -552,29 +552,6 @@ def santiye_arsiv_pdf(request, pk):
     return pdf_response(_dosya_adi(f"{santiye.name}_arsiv", 'pdf'), akis,
                         baslik=f"Şantiye Arşivi · {santiye.name}",
                         altbilgi=f"Şantiye Takip · {santiye.name} Arşivi")
-
-
-def _dosyayi_sil(alan):
-    """ImageField dosyasını depolamadan (diskten) siler. Boşsa ya da dosya yoksa sessizce geçer."""
-    if alan and alan.name:
-        try:
-            alan.delete(save=False)
-        except Exception:
-            pass
-
-
-def _medyalari_sil(kalem):
-    """Bir kusur/CİMER kaydının TÜM medya dosyalarını diskten siler.
-
-    İlişki adları iki modelde de aynı olduğu için tek yardımcı ikisine yeter
-    (bkz. ortak.GORSEL_ILISKILERI). Başlangıç ve onarım kanıtlarında satır başına
-    foto VEYA video bulunabilir; ikisi de denenir, boş olan sessizce geçilir.
-    Eskiden `baslangic_kanitlari` bu temizlikte hiç yoktu — satır CASCADE ile
-    gidiyor ama dosya diskte kalıyordu."""
-    for ad in ('ilk_gorseller', 'baslangic_kanitlari', 'onarim_gorselleri', 'kontrol_gorselleri'):
-        for g in getattr(kalem, ad).all():
-            _dosyayi_sil(getattr(g, 'image', None))
-            _dosyayi_sil(getattr(g, 'video', None))
 
 
 @login_required

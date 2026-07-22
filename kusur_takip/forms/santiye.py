@@ -70,7 +70,7 @@ class SantiyeRoluForm(forms.ModelForm):
             'name', 'description', 'can_view_all_defects', 'can_create_defect',
             'can_upload_initial_image', 'can_upload_completed_image',
             'can_approve_defect_to_waiting', 'can_close_defect',
-            'can_reject_defect', 'can_manage_team'
+            'can_reject_defect', 'can_manage_team', 'can_delete_defect'
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Rol adı giriniz (Örn: Şantiye Şefi)'}),
@@ -83,4 +83,5 @@ class SantiyeRoluForm(forms.ModelForm):
             'can_close_defect': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'can_reject_defect': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'can_manage_team': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'can_delete_defect': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }

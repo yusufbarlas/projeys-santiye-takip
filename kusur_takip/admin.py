@@ -154,7 +154,7 @@ class KusurGecmisiAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at',)
 @admin.register(SantiyeRolu)
 class SantiyeRoluAdmin(admin.ModelAdmin):
-    list_display = ('name', 'can_view_all_defects', 'can_create_defect', 'can_upload_completed_image', 'can_close_defect', 'can_manage_team')
+    list_display = ('name', 'can_view_all_defects', 'can_create_defect', 'can_upload_completed_image', 'can_close_defect', 'can_manage_team', 'can_delete_defect')
     search_fields = ('name', 'description')
 
 

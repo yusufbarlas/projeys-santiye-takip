@@ -14,7 +14,7 @@ from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorsel
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
-from .ortak import _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami
+from .ortak import _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi
 
 
 class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
@@ -144,6 +144,8 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['kontrol_form'] = KusurKontrolForm()
         # Güncel tur / önceki turlar ayrımı (red artık medya silmiyor)
         context.update(_revizyon_baglami(self.object))
+        # G6: silme butonu — silen görünümle AYNI koşul
+        context['silebilir'] = silebilir_mi(self.request.user, self.object)
         return context
 
 
@@ -347,3 +349,10 @@ def kusur_durum_guncelle(request, pk):
             _bildir_sonuc(kusur, olumlu=True)
 
     return redirect('kusur_detay', pk=pk)
+
+
+@login_required
+def kusur_sil(request, pk):
+    """G6 — kusur kaydını kalıcı olarak siler (ikizi: cimer_sil).
+    Yetki, izolasyon ve dosya temizliği ortak akışta (bkz. ortak.kayit_sil_akisi)."""
+    return kayit_sil_akisi(request, get_object_or_404(Kusur, pk=pk), 'dashboard')

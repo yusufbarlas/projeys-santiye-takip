@@ -1,0 +1,17 @@
+{% comment %}
+G6 — kalıcı silme butonu. Kusur ve CİMER detayları ORTAK kullanır; ikizlerin
+ayrışmaması için tek kopya. Çağıran şablon `sil_url_adi` verir
+('kusur_sil' / 'cimer_sil').
+
+`silebilir` bayrağı, kaydı silen görünümle AYNI koşuldan gelir
+(views/ortak.py:silebilir_mi ↔ kayit_sil_akisi). Buton doğrudan silmez,
+onay ekranına götürür.
+{% endcomment %}
+{% if silebilir %}
+<div class="sil-butonu-alani">
+    {# `object` iki DetailView'da da var (kusur/sikayet takma adlarının yanında). #}
+    <a href="{% url sil_url_adi object.pk %}" class="btn-danger w-100 sil-butonu">
+        <i class="fa-solid fa-trash"></i> Kaydı Kalıcı Olarak Sil
+    </a>
+</div>
+{% endif %}

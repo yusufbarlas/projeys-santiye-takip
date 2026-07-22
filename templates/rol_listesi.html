@@ -64,8 +64,11 @@
                                 {% if rol.can_manage_team %}
                                     <span class="perm-badge perm-admin"><i class="fa-solid fa-user-shield"></i> Ekip/Rol Yönetebilir</span>
                                 {% endif %}
-                                
-                                {% if not rol.can_view_all_defects and not rol.can_create_defect and not rol.can_upload_initial_image and not rol.can_upload_completed_image and not rol.can_approve_defect_to_waiting and not rol.can_close_defect and not rol.can_reject_defect and not rol.can_manage_team %}
+                                {% if rol.can_delete_defect %}
+                                    <span class="perm-badge perm-admin"><i class="fa-solid fa-trash"></i> Kayıt Silebilir</span>
+                                {% endif %}
+
+                                {% if not rol.can_view_all_defects and not rol.can_create_defect and not rol.can_upload_initial_image and not rol.can_upload_completed_image and not rol.can_approve_defect_to_waiting and not rol.can_close_defect and not rol.can_reject_defect and not rol.can_manage_team and not rol.can_delete_defect %}
                                     <span class="perm-badge perm-none">Hiçbir yetkisi yok</span>
                                 {% endif %}
                             </div>

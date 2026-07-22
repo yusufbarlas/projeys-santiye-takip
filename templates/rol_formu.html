@@ -144,6 +144,18 @@
                             <span>Kullanıcı ekleme/silme, rolleri atama ve yetkilendirmeleri yapma tam yetkisi sağlar.</span>
                         </div>
                     </div>
+
+                    <!-- Kayıt Silebilir (G6) -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_delete_defect }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_delete_defect.id_for_label }}">Kusur/CİMER Kaydını Silebilir</label>
+                            <span>Kaydı fotoğraf, video ve geçmişiyle birlikte <strong>kalıcı olarak</strong> siler.
+                                  Geri alınamaz — yalnızca gerçekten gerekiyorsa açın.</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 

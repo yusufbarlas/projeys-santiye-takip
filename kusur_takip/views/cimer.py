@@ -11,7 +11,7 @@ from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGor
 from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
-from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami
+from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi
 
 
 class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
@@ -118,6 +118,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['kontrol_form'] = CimerSikayetKontrolForm()
         # Güncel tur / önceki turlar ayrımı (red artık medya silmiyor)
         context.update(_revizyon_baglami(self.object))
+        # G6: silme butonu — silen görünümle AYNI koşul
+        context['silebilir'] = silebilir_mi(self.request.user, self.object)
         return context
 
 
@@ -323,3 +325,10 @@ class CimerSikayetTutanakView(LoginRequiredMixin, DetailView):
         if not is_authorized:
             return HttpResponseForbidden("Bu şikayetin tutanağını görmeye yetkiniz yok.")
         return super().dispatch(request, *args, **kwargs)
+
+
+@login_required
+def cimer_sil(request, pk):
+    """G6 — CİMER şikayetini kalıcı olarak siler (ikizi: kusur_sil).
+    Yetki, izolasyon ve dosya temizliği ortak akışta (bkz. ortak.kayit_sil_akisi)."""
+    return kayit_sil_akisi(request, get_object_or_404(CimerSikayet, pk=pk), 'cimer_listesi')

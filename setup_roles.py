@@ -19,6 +19,7 @@ roles_data = {
         'can_close_defect': True, # Kusuru kapatma (final onay) yetkisi sadece şefte vardır.
         'can_reject_defect': True, # Kusur kapatma aşamasındayken işi en başa (Açık'a) reddedebilir.
         'can_manage_team': True,
+        'can_delete_defect': True,
     },
     'Kısım Şefi': {
         'description': 'Kendisine bağlı ustaları denetler; sadece kendi ustalarının kusurlarını görebilir ve yönetebilir.',
@@ -30,6 +31,7 @@ roles_data = {
         'can_close_defect': False, # Kusuru kapatamaz, sadece üst amire gönderebilir.
         'can_reject_defect': True, # Ustanın işini reddedip tekrar Açık durumuna çekebilir.
         'can_manage_team': False,
+        'can_delete_defect': False,
     },
     'Taşeron Usta': {
         'description': 'Kendisine atanan imalat eksikliklerini düzeltir ve tamamlanma resmi yükler.',
@@ -41,6 +43,7 @@ roles_data = {
         'can_close_defect': False,
         'can_reject_defect': False,
         'can_manage_team': False,
+        'can_delete_defect': False,
     },
     'TOKİ Yetkilisi': {
         'description': 'Onay bekleyen kusurları inceleyip nihai kapatma onayı veya red verir.',
@@ -52,6 +55,7 @@ roles_data = {
         'can_close_defect': True,
         'can_reject_defect': True,
         'can_manage_team': False,
+        'can_delete_defect': False,
     },
     'UBM Yetkilisi': {
         'description': 'Onay bekleyen kusurları inceleyip nihai kapatma onayı veya red verir.',
@@ -63,6 +67,7 @@ roles_data = {
         'can_close_defect': True,
         'can_reject_defect': True,
         'can_manage_team': False,
+        'can_delete_defect': False,
     }
 }
 
@@ -81,6 +86,7 @@ for name, perms in roles_data.items():
             'can_close_defect': perms['can_close_defect'],
             'can_reject_defect': perms['can_reject_defect'],
             'can_manage_team': perms['can_manage_team'],
+            'can_delete_defect': perms['can_delete_defect'],
         }
     )
     created_roles[name] = rol

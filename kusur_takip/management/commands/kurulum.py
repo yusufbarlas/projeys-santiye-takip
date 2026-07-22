@@ -32,6 +32,7 @@ ROLLER = {
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=True,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
+        can_delete_defect=True,
     ),
     'Kısım Şefi': dict(
         description='Kendisine bağlı ustaları denetler; sadece kendi ustalarını yönetir.',
@@ -39,6 +40,7 @@ ROLLER = {
         can_upload_completed_image=False, can_approve_defect_to_waiting=True,
         can_close_defect=False, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
+        can_delete_defect=False,
     ),
     'Taşeron Usta': dict(
         description='Atanan imalat eksikliklerini düzeltir ve tamamlanma resmi yükler.',
@@ -46,6 +48,7 @@ ROLLER = {
         can_upload_completed_image=True, can_approve_defect_to_waiting=False,
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
+        can_delete_defect=False,
     ),
     'Personel': dict(
         description='Saha personeli; YALNIZCA puantaj girer. Kusur/CİMER ekranlarını görmez '
@@ -54,6 +57,7 @@ ROLLER = {
         can_upload_completed_image=True, can_approve_defect_to_waiting=False,
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=False, denetci_kurum=False,
+        can_delete_defect=False,
     ),
     # Denetçi kurumlar: YALNIZCA atandıkları şantiyeleri görürler; sorun bildirirler
     # (bildirdikleri iş "Atama Bekliyor" düşer, ustayı admin/şef atar) ve
@@ -65,6 +69,7 @@ ROLLER = {
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
+        can_delete_defect=False,
     ),
     'UBM Yetkilisi': dict(
         description='Denetçi kurum yetkilisi: atandığı şantiyeleri görür, sorun bildirir, '
@@ -73,6 +78,7 @@ ROLLER = {
         can_upload_completed_image=False, can_approve_defect_to_waiting=False,
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
+        can_delete_defect=False,
     ),
 }
 

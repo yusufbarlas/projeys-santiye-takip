@@ -17,9 +17,9 @@ bozuk olduğu fark edilmez.
 | | Durum |
 |---|---|
 | **Canlıdaki uygulama** | `cb989fc` (G10a) — 22 Tem gecesi deploy edildi |
-| **Yerel `main`** | `bc2e9e0` (G7) — **deploy bekliyor**, migration YOK |
+| **Yerel `main`** | `bc2e9e0` (G7) + G6 — **deploy bekliyor**, migration VAR (`0026`) |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **285 test**, iki turda da yeşil |
+| **Testler** | **294 test**, iki turda da yeşil |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
@@ -37,7 +37,7 @@ G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
-### 🔵 SIRADAKİ İŞ: G6 — silme
+### 🔵 SIRADAKİ İŞ: G8 — aynı konuma tekrar giriş uyarısı
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -109,6 +109,28 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | T3 | İkiz ayrışma koruması (test) | `fab886c` |
 | G10a | **Kanamayı durdur** — red artık kanıt silmiyor, turlar korunuyor | aşağıda |
 | G7 | Usta ekranı sadeleşti + dışa aktarım saha çalışanına kapandı | aşağıda |
+| G6 | Kayıt silme (onaylı, gerçek silme, dosyalar da gider) | aşağıda |
+
+### G6 nasıl çözüldü (deploy bekliyor)
+
+Yetki **koda sabit yazılmadı**: `SantiyeRolu.can_delete_defect` alanı eklendi,
+rol ekranından açılıp kapanıyor. Tohumlarda yalnız **Şantiye Şefi**'nde açık
+(+ yönetici her zaman) — kullanıcı kararı.
+
+- `views/ortak.py:kayit_sil_akisi()` — yetki + şantiye izolasyonu + dosya
+  temizliği tek yerde; `kusur_sil` ve `cimer_sil` ince sarmalayıcı.
+- **GET onay ekranı gösterir, POST siler.** Onay ekranı kaydın başlığını ve
+  konumunu yazdırır, "bu işlem geri alınamaz" der.
+- **Dosyalar diskten de gider.** `_medyalari_sil()` satırlardan ÖNCE çağrılır —
+  sonra çağrılsaydı CASCADE ilişkileri boşaltmış olurdu ve dosyalar öksüz
+  kalırdı (G10a'da düzeltilen sorunun aynısı silme tarafından geri gelirdi).
+- Ortak şablonlar: `kayit_sil_onay.html`, `_sil_butonu.html` (ikizler tek kopya).
+- `silebilir_mi()` butonu, `kayit_sil_akisi()` silmeyi AYNI koşuldan karar verir;
+  ayrışsalardı kullanıcı görünen bir butona basıp yetkisizlik hatası alırdı.
+- 9 yeni test: `tests/test_silme.py` (GET'in silmemesi ve dosya temizliği dahil).
+
+`_dosyayi_sil` / `_medyalari_sil` `views/santiye.py`'den `views/ortak.py`'ye
+taşındı — artık iki silme yolu (şantiye silme, kayıt silme) aynı kopyayı kullanıyor.
 
 ### G7 nasıl çözüldü (deploy bekliyor)
 
@@ -161,8 +183,7 @@ Sıra 22 Tem gecesi kullanıcıyla kararlaştırıldı ve **onaylandı**:
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G6** | Silme (onaylı, gerçek silme) | 45 dk | ⬅️ **sıradaki** |
-| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
+| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | ⬅️ **sıradaki** |
 | **G9** | Bir göreve çoklu usta | 2,5–3 saat | sahada **ÇİFT usta gidiyor** — zorunlu |
 | **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | **G9'dan SONRA** — formda usta seçimi var |
 | **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | en son, additive |

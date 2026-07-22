@@ -266,6 +266,76 @@ def _gorsel_kaynaklari(kalem):
     return kaynaklar
 
 
+def _dosyayi_sil(alan):
+    """ImageField/FileField dosyasını depolamadan (diskten) siler.
+    Boşsa ya da dosya yoksa sessizce geçer."""
+    if alan and alan.name:
+        try:
+            alan.delete(save=False)
+        except Exception:
+            pass
+
+
+def _medyalari_sil(kalem):
+    """Bir kusur/CİMER kaydının TÜM medya dosyalarını diskten siler.
+
+    İlişki adları iki modelde de aynı olduğu için tek yardımcı ikisine yeter
+    (bkz. GORSEL_ILISKILERI). Başlangıç ve onarım kanıtlarında satır başına foto
+    VEYA video bulunabilir; ikisi de denenir, boş olan sessizce geçilir.
+
+    ÖNEMLİ: satırlar CASCADE ile gider ama DOSYALAR diskte kalır. Kayıt silen
+    her yol (şantiye silme, G6 kayıt silme) bunu ÖNCE çağırmalı — sonra çağırırsa
+    ilişkiler zaten boşalmış olur ve dosyalar öksüz kalır.
+    """
+    for ad in GORSEL_ILISKILERI:
+        for g in getattr(kalem, ad).all():
+            _dosyayi_sil(getattr(g, 'image', None))
+            _dosyayi_sil(getattr(g, 'video', None))
+
+
+def kayit_sil_akisi(request, kayit, liste_url):
+    """G6 — kusur/CİMER kaydını KALICI olarak siler. İkizler ortak kullanır.
+
+    Akış: GET onay ekranını gösterir, POST siler. Yumuşak silme YOKTUR
+    (kullanıcı kararı) — kayıt gerçekten gider.
+
+    İki koruma birlikte çalışır:
+      1. `can_delete_defect` yetkisi (rol ekranından açılır/kapanır)
+      2. şantiye izolasyonu — başka şantiyenin kaydı silinemez
+
+    Medya dosyaları satırlardan ÖNCE silinir; sonra silinseydi CASCADE
+    ilişkileri boşaltmış olur ve dosyalar diskte öksüz kalırdı.
+    """
+    from django.shortcuts import get_object_or_404, redirect, render
+    from django.contrib import messages
+    from .kapsam import can_access_record, is_admin
+
+    user = request.user
+    profile = getattr(user, 'userprofile', None)
+    yetkili = is_admin(user) or bool(profile and profile.can_delete_defect)
+    if not yetkili:
+        messages.error(request, "Kayıt silme yetkiniz bulunmuyor.")
+        return redirect(liste_url)
+    if not can_access_record(user, kayit):
+        messages.error(request, "Bu kaydı silme yetkiniz bulunmuyor.")
+        return redirect(liste_url)
+
+    cimer, _url, baslik, _usta = _kayit_bilgi(kayit)
+
+    if request.method == 'POST':
+        _medyalari_sil(kayit)   # ÖNCE dosyalar, sonra satırlar
+        kayit.delete()
+        messages.success(request, f"\"{baslik}\" kalıcı olarak silindi.")
+        return redirect(liste_url)
+
+    return render(request, 'kayit_sil_onay.html', {
+        'kayit': kayit,
+        'baslik': baslik,
+        'cimer': cimer,
+        'geri_url': _url,
+    })
+
+
 def _revizyon_baglami(kayit):
     """Detay ekranı için tur ayrımı: {güncel tur, önceki turlar}.
 
@@ -308,6 +378,16 @@ def _revizyon_baglami(kayit):
         'kontrol_guncel': kontrol.get(guncel, []),
         'onceki_turlar': onceki,
     }
+
+
+def silebilir_mi(user, kayit):
+    """G6 — bu kullanıcı bu kaydı silebilir mi? Detay ekranı butonu buna bakar.
+    Kayıt SİLEN görünümle aynı koşul (bkz. kayit_sil_akisi); ikisi ayrışırsa
+    kullanıcı görünen bir butona basıp yetkisizlik hatası alır."""
+    from .kapsam import can_access_record, is_admin
+    profile = getattr(user, 'userprofile', None)
+    yetkili = is_admin(user) or bool(profile and profile.can_delete_defect)
+    return yetkili and can_access_record(user, kayit)
 
 
 def _admin_kullanicilar():
