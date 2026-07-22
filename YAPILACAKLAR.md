@@ -38,18 +38,10 @@ patladığı e-postaya düşer. Test döneminde değeri normalden yüksek.
 Kurulumda dikkat: DSN `local_settings.py`'ye yazılır, git'e girmez.
 *Hesap açmak için kullanıcı gerekli.*
 
-## 3. Arama sunucuya taşınsın — (C1)
-Listelerin üstündeki arama kutusu **tarayıcıda** çalışıyor, satırları gizleyip gösteriyor.
-Sayfalama geldiği için artık **yalnız açık sayfada** arıyor — kullanıcı "kayıt yok" sanır.
-Sessiz bir yanlışlık, canlı testte ilk çarpılacak şeylerden.
-Çözüm: filtreyi DB'ye taşımak (`?ara=` parametresi + `icontains`).
-Türkçe karakter tuzağı: PostgreSQL Türkçe yerelinde `UPPER('intek')='İNTEK'` —
-karşılaştırmayı DB'ye bırak, Python'da `lower()` yapma.
-
-## 4. Excel'de hücreler şişiyor — (B1)
+## 3. Excel'de hücreler şişiyor — (B1)
 Satır yükseklikleri düz olmalı. `export.py` · `xlsx_response`.
 
-## 5. PDF ve Excel'de fotoğraf yok — (B2)
+## 4. PDF ve Excel'de fotoğraf yok — (B2)
 Kayıtların fotoğrafları çıktılara hiç basılmıyor. `export.py`.
 Not: `pdf_gorsel_izgarasi` yardımcısı var ama iş arşivi çıktısında kullanılmıyor —
 önce oradan bak.
@@ -163,6 +155,7 @@ Silme — neyin neden yapıldığının kaydı.
 | `bca845a` | Yapılacaklar kalıcı belgeye alındı |
 | `d101346` | Yapılacaklar canlı teste göre yeniden sıralandı |
 | `b1f2b9a` | Yedek: geri yükleme kanıtlandı · sessiz başarısızlık kapatıldı · tetikleyici bulunup belgelendi |
+| `6d6a0dc` | Arama sunucuya taşındı (C1) + çok satırlı `{# #}` yorumu hatası (2 şablon) |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
