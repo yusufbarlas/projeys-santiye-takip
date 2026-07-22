@@ -16,10 +16,11 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `cb989fc` (G10a) — 22 Tem gecesi deploy edildi, yerel `main` ile **aynı** |
+| **Canlıdaki uygulama** | `cb989fc` (G10a) — 22 Tem gecesi deploy edildi |
+| **Yerel `main`** | `bc2e9e0` (G7) — **deploy bekliyor**, migration YOK |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **277 test**, iki turda da yeşil |
-| **Uzak depo** | **YOK** — kod yalnızca bu diskte (madde 3) |
+| **Testler** | **285 test**, iki turda da yeşil |
+| **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
 
@@ -27,13 +28,16 @@ Kullanıcının 22 Tem'deki sözü: canlıdaki veri şu an **sunum amaçlı**. G
 veriye geçildiğinde **kendisi haber verecek** ("artık veriler gerçek ve güvenlik
 hat safhada olmalı"). O cümle duyulunca aşağıdaki kapı açılır.
 
-**Gerçek veri kapısı — o an ZORUNLU olanlar:** Sentry (madde 4) · G7'nin
-güvenlik yarısı (Excel/PDF sunucuda kapansın) · `/security-review` bir kez ·
-yedeğin kullanıcı diskine indirilmesi · Gizlilik Politikası (D3).
+**Gerçek veri kapısı — o an ZORUNLU olanlar:** Sentry (madde 4) ·
+`/security-review` bir kez · yedeğin kullanıcı diskine indirilmesi ·
+`SECRET_KEY` döndürülüp `local_settings.py`'ye taşınsın (şu an
+`settings.py:24`'te gömülü, `django-insecure-` varsayılanı) ·
+Gizlilik Politikası (D3).
+G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
-### 🔵 SIRADAKİ İŞ: madde 3 — uzak depo (15 dk, canlıya dokunmaz)
+### 🔵 SIRADAKİ İŞ: G6 — silme
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -55,15 +59,10 @@ curl -s -o /dev/null -w "%{http_code}\n" https://intek.projeys.com/
 
 Beklenen: `active` ve `302`.
 
-**Bu deploy'a özel uyarı:** CSS büyük ölçüde değişti (425 satır şablondan
-`styles.css`'e taşındı). Detay sayfaları **stilsiz görünürse** sebebi
-`public_html/static/` altındaki bayat `collectstatic` kopyasıdır — o tuzağın
-tetiklenme ihtimali bu deploy'da her zamankinden yüksek.
-
-**Deploy sonrası gözle bakılacak:** kusur detay + CİMER detay ekranları (CSS
-taşındı) · panelde ilk girilen kaydın en üstte olması · yeni kusurda şantiye
-seçmeden kaydetmeyi denemek (hata vermeli) · ustanın "İşi Bitir" ekranında video
-alanının görünmesi.
+**Deploy sonrası gözle bakılacak (bekleyen G7 için):** usta hesabıyla gir —
+panelde metrik kartları, CİMER şeridi ve filtreler görünmemeli, kendi işleri
+listede durmalı, Excel/PDF butonları olmamalı. Şef hesabında hepsi yerinde
+olmalı.
 
 ---
 
@@ -85,7 +84,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 |---|---|---|
 | 1 | Yedeğin geri yüklendiğini kanıtla | ✅ Bitti — canlıda |
 | 2 | Yedeği kim tetikliyor, bul | ✅ Bitti — canlıda |
-| 3 | Uzak depo (private GitHub) | ⬜ **~15 dk** — kod hâlâ tek diskte |
+| 3 | Uzak depo (private GitHub) | ❌ **KULLANICI İSTEMEDİ** — o istemeden açma |
 | 4 | Sentry (hata izleme) | ⏸️ ERTELENDİ — kullanıcı erteledi |
 | 5 | Arama sunucuya | ✅ Kodda — deploy bekliyor |
 | 6 | Excel'de şişen hücreler | ✅ Kodda — deploy bekliyor |
@@ -160,14 +159,17 @@ artık yalnız hiç red almamış kayıtlarda yedek olarak gösteriliyor.
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G6** | Silme (onaylı, gerçek silme) | 45 dk | ⬅️ sıradaki |
-| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
-| **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | |
-| **G9** | Bir göreve çoklu usta | 2,5–3 saat | sahada ÇİFT usta gidiyor — zorunlu |
-| **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | |
-| **G6** | Silme (onaylı, gerçek silme) | 45 dk | |
+Sıra 22 Tem gecesi kullanıcıyla kararlaştırıldı ve **onaylandı**:
 
-Toplam ~10 saat. Sıra tesadüfi değil, gerekçeleri aşağıda.
+| # | İş | Süre | Not |
+|---|---|---|---|
+| **G6** | Silme (onaylı, gerçek silme) | 45 dk | ⬅️ **sıradaki** |
+| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
+| **G9** | Bir göreve çoklu usta | 2,5–3 saat | sahada **ÇİFT usta gidiyor** — zorunlu |
+| **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | **G9'dan SONRA** — formda usta seçimi var |
+| **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | en son, additive |
+
+Toplam ~9 saat. **Tek gerçek kısıt G9 → G5 sırası**; gerekçeler aşağıda.
 
 ---
 
