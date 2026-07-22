@@ -11,6 +11,8 @@ import tempfile
 from unittest import mock
 
 from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.db import connection
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from . import giris_sinirlama
@@ -27,7 +29,7 @@ from kusur_takip.gorsel import kucult
 
 from kusur_takip.models import (
     Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi,
-    Ada, Blok, Daire, Mahal,
+    Ada, Blok, Daire, Mahal, KusurGecmisi,
 )
 from kusur_takip.forms import (
     SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm,
@@ -2535,3 +2537,131 @@ class GirisSinirlamaTest(TestCase):
         r = self.client.post("/login/", {"username": "usta1", "password": "yanlis"},
                              HTTP_X_REAL_IP="5.6.7.8")
         self.assertNotContains(r, "Çok fazla başarısız")
+
+
+class IsAnaliziTest(TestCase):
+    """A1: İş Analizi — sorgu sayısı ve hesap doğruluğu.
+
+    Bu ekranın hiç testi yoktu ve içinde sistemin en pahalı N+1'i vardı:
+    süre hesapları döngü içinde `kayit.history.filter(...)` çağırıyordu, yani
+    sorgu sayısı kayıt sayısıyla birlikte büyüyordu (10 bin kayıtta ~12.000
+    sorgu, gunicorn zaman aşımı).
+
+    SORGU SAYISINI SABİTLEMEK İŞE YARAMAZ (fixture değişince kırılır); doğru
+    iddia "veri büyüyünce sorgu sayısı DEĞİŞMİYOR"dur. Bu test düzeltmeden
+    önce kırmızıydı.
+    """
+
+    def setUp(self):
+        self.sef = User.objects.create_user('analiz_sef', password='Sifre12345!')
+        self.sef.userprofile.role = _sef_rol()
+        self.sef.userprofile.save()
+
+        self.usta = User.objects.create_user('analiz_usta', password='Sifre12345!')
+        self.usta.userprofile.role = _usta_rol()
+        self.usta.userprofile.save()
+
+        self.santiye = Santiye.objects.create(name='Analiz Şantiyesi')
+        self.santiye.sefler.add(self.sef)
+        self.sef.userprofile.santiye = self.santiye
+        self.sef.userprofile.save()
+        self.sef.userprofile.santiyeler.add(self.santiye)
+
+        self.konum = _konum(self.santiye)
+        self.client.login(username='analiz_sef', password='Sifre12345!')
+
+    def _kusur(self, durum='CLOSED', saat_sonra=5):
+        """Kusur + kapanış geçmişi. created_at auto_now_add olduğu için
+        geçmiş kaydının zamanı elle geriye/ileriye çekilir."""
+        k = Kusur.objects.create(
+            title='Analiz kusuru', description='x', **self.konum,
+            created_by=self.sef, assigned_to=self.usta,
+            santiye=self.santiye, status=durum)
+        if durum == 'CLOSED':
+            g = KusurGecmisi.objects.create(
+                defect=k, old_status='OPEN', new_status='CLOSED', changed_by=self.sef)
+            KusurGecmisi.objects.filter(pk=g.pk).update(
+                created_at=k.created_at + timedelta(hours=saat_sonra))
+        return k
+
+    def _sorgu_sayisi(self):
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(reverse('is_analizi'))
+            self.assertEqual(r.status_code, 200)
+        return len(ctx.captured_queries)
+
+    # --- asıl iddia ---
+    def test_sorgu_sayisi_veri_buyuyunce_degismez(self):
+        for _ in range(3):
+            self._kusur()
+        az_veri = self._sorgu_sayisi()
+
+        for _ in range(9):
+            self._kusur()
+        cok_veri = self._sorgu_sayisi()
+
+        self.assertEqual(az_veri, cok_veri,
+                         f"kayıt sayısı 4 katına çıkınca sorgu {az_veri} -> {cok_veri} "
+                         f"oldu; sorgu sayısı veriden bağımsız olmalı")
+        # Gevşek tavan: kesin sayıyı sabitlemek fixture değişince kırılır, ama
+        # N+1 geri sızarsa bu sınır onu yakalar (düzeltme öncesi 12.000'e çıkıyordu).
+        self.assertLess(cok_veri, 45, f"sayfa {cok_veri} sorgu atıyor, fazla")
+
+    # --- hesap doğruluğu (refactor davranışı bozmasın) ---
+    def test_sayimlar_dogru(self):
+        self._kusur(durum='CLOSED')
+        self._kusur(durum='OPEN')
+        self._kusur(durum='OPEN')
+        self._kusur(durum='MASTER_CONTROL')
+
+        c = self.client.get(reverse('is_analizi')).context
+        self.assertEqual(c['total_defects'], 4)
+        self.assertEqual(c['closed_defects'], 1)
+        self.assertEqual(c['open_defects'], 2)
+        self.assertEqual(c['master_control_defects'], 1)
+
+    def test_ada_analizi_sayimlari(self):
+        self._kusur(durum='CLOSED')
+        self._kusur(durum='OPEN')
+
+        c = self.client.get(reverse('is_analizi')).context
+        satir = next(a for a in c['ada_analytics'] if a['name'] == 'Ada1')
+        self.assertEqual(satir['total'], 2)
+        self.assertEqual(satir['closed'], 1)
+        self.assertEqual(satir['open'], 1)
+
+    def test_ada_ortalama_suresi(self):
+        # 4 ve 6 saatte kapanan iki iş -> ortalama 5 saat
+        self._kusur(saat_sonra=4)
+        self._kusur(saat_sonra=6)
+
+        c = self.client.get(reverse('is_analizi')).context
+        satir = next(a for a in c['ada_analytics'] if a['name'] == 'Ada1')
+        self.assertAlmostEqual(satir['avg_hours'], 5.0, places=1)
+
+    def test_kapanis_zamani_ILK_gecis(self):
+        """Kapanış zamanı sayfanın iki yerinde iki farklı şekilde bulunuyordu
+        (biri ilk, biri son CLOSED kaydı). Artık her yerde İLK geçiş."""
+        k = self._kusur(saat_sonra=2)
+        # Aynı kayıt için ikinci (daha geç) bir CLOSED girdisi
+        g2 = KusurGecmisi.objects.create(
+            defect=k, old_status='OPEN', new_status='CLOSED', changed_by=self.sef)
+        KusurGecmisi.objects.filter(pk=g2.pk).update(
+            created_at=k.created_at + timedelta(hours=100))
+
+        c = self.client.get(reverse('is_analizi')).context
+        satir = next(a for a in c['ada_analytics'] if a['name'] == 'Ada1')
+        self.assertAlmostEqual(satir['avg_hours'], 2.0, places=1)
+        # Genel ortalama da aynı tanımı kullanmalı (2 saat ~ 0.1 gün)
+        self.assertAlmostEqual(c['avg_days'], round(2 / 24, 1), places=1)
+
+    def test_usta_liderlik_tablosu(self):
+        self._kusur(durum='CLOSED')
+        self._kusur(durum='OPEN')
+
+        c = self.client.get(reverse('is_analizi')).context
+        satir = next(u for u in c['leaderboard'] if u['name'] == 'analiz_usta')
+        self.assertEqual(satir['total'], 2)
+        self.assertEqual(satir['closed'], 1)
+        self.assertEqual(satir['open'], 1)
+        self.assertAlmostEqual(satir['rate'], 50.0, places=1)

@@ -17,7 +17,7 @@ from django.db.models.deletion import ProtectedError
 
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Min
 from django.utils import timezone
 from django.http import JsonResponse
 from reportlab.lib.units import mm
@@ -1159,6 +1159,36 @@ class RolDuzenleView(LoginRequiredMixin, RoleRequiredMixin, UpdateView):
 
 # --- İŞ ANALİZİ VE İSTATİSTİK MODÜLÜ ---
 
+def _ilk_gecis_zamanlari(gecmis_modeli, kayit_qs, durum):
+    """kayıt id -> o duruma İLK geçişin zamanı. TEK sorgu.
+
+    Süre hesapları bunu döngü içinde `kayit.history.filter(...)` ile arıyordu;
+    `prefetch_related('history')` bunu KURTARMAZ, çünkü önceden çekilmiş bir
+    ilişkide `.filter()` çağırmak önbelleği atlayıp yeni sorgu açar. Geçmiş bir
+    kez boşuna toplu çekilip sonra kayıt kayıt yeniden sorgulanıyordu.
+
+    DAVRANIŞ BİRLEŞTİRİLDİ: kapanış zamanı sayfanın iki yerinde iki farklı
+    şekilde bulunuyordu. Ada bazlı ortalama `order_by('created_at').first()` ile
+    İLK 'CLOSED' kaydını alıyordu; trend grafiği ve genel ortalama ise düz
+    `.first()` ile — model `ordering = ['-created_at']` olduğu için — SON
+    kaydını. Aynı sayfa aynı soruya iki cevap veriyordu. Artık her yerde İLK
+    geçiş kullanılır: "iş ne zaman çözüldü"nün cevabı ilk çözümdür. Tek
+    kapanışlı normal akışta iki tanım da aynı sonucu verir.
+    """
+    return dict(
+        gecmis_modeli.objects
+        .filter(defect__in=kayit_qs, new_status=durum)
+        .values('defect_id')
+        .annotate(ilk=Min('created_at'))
+        .values_list('defect_id', 'ilk')
+    )
+
+
+def _gecen_saat(baslangic, bitis):
+    """İki zaman arası saat; geriye giden (bozuk) kayıtlarda 0."""
+    return max((bitis - baslangic).total_seconds(), 0) / 3600.0
+
+
 class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
     template_name = 'is_analizi.html'
     required_permission = 'can_manage_team'
@@ -1191,9 +1221,14 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
 
         # Bu kapsamdaki tüm ada ADLARI (ada filtresi uygulanmadan önce) — dinamik grafikler için.
         # ada FK olduğundan adı üzerinden topla; aksi halde grafik/filtre id (numara) gösterir.
+        # order_by() ZORUNLU, sadece süs değil: iki model de Meta.ordering =
+        # ['-created_at'] taşıyor ve Django, order_by alanlarını DISTINCT'li
+        # sorguda SELECT listesine ekler. Sıralama temizlenmezse tekilleme
+        # created_at'e göre yapılır, yani hiç tekillenmez ve 10 bin kayıt için
+        # 10 bin satır taşınır (sonuçta 20 ada olsa bile).
         ada_keys = sorted(
-            a for a in (set(kusur_qs.values_list('ada__ad', flat=True)) |
-                        set(cimer_qs.values_list('ada__ad', flat=True))) if a
+            a for a in (set(kusur_qs.order_by().values_list('ada__ad', flat=True).distinct()) |
+                        set(cimer_qs.order_by().values_list('ada__ad', flat=True).distinct())) if a
         )
         ada_labels = ada_keys  # etiket = ada adı
         context['ada_list'] = ada_keys
@@ -1222,12 +1257,77 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         else:
             context['active_timeframe'] = 'all'
 
+        # ------------------------------------------------------------------
+        # VERİ TOPLAMA — sayfanın bütün sayımları ve süre hesapları buradan çıkar.
+        #
+        # Eskiden her bölüm kendi sorgularını atıyordu: ada başına 12, usta
+        # başına 6 `count()` ve üstüne her kayıt için ayrı bir geçmiş sorgusu.
+        # Sorgu sayısı ≈ 10 × ada + kapalı kayıt sayısı; 10 bin kayıtlık bir
+        # şantiyede ~12.000 sorgu, yani gunicorn zaman aşımı demekti.
+        #
+        # Şimdi kayıtlar TEK sorguda çekilip gruplama Python'da yapılıyor.
+        # Toplam sorgu sabit (~10) ve veri büyüdükçe DEĞİŞMİYOR. Kayıtlar model
+        # nesnesi olarak değil `values_list` demetleri olarak geldiği için
+        # bellek yükü küçük — bu sayfa zaten tüm kümenin ortalamasını almak
+        # zorunda, sayfalanabilir bir liste değil.
+        # ------------------------------------------------------------------
+        # order_by(): sıralama burada işe yaramaz (hepsi gruplanacak), ama model
+        # Meta'sından gelen '-created_at' DB'ye gereksiz bir sıralama yaptırır.
+        kusur_kayitlari = list(kusur_qs.order_by().values_list(
+            'id', 'assigned_to_id', 'ada__ad', 'status',
+            'created_at', 'updated_at', 'completed_image'))
+        cimer_kayitlari = list(cimer_qs.order_by().values_list(
+            'id', 'atanan_usta_id', 'ada__ad', 'durum', 'created_at'))
+
+        kusur_mc_zamani = _ilk_gecis_zamanlari(KusurGecmisi, kusur_qs, 'MASTER_CONTROL')
+        kusur_kapanis_zamani = _ilk_gecis_zamanlari(KusurGecmisi, kusur_qs, 'CLOSED')
+        cimer_kapanis_zamani = _ilk_gecis_zamanlari(CimerSikayetGecmisi, cimer_qs, 'CLOSED')
+
+        # Ada / usta / durum kırılımları ve süre birikimleri — hepsi tek geçişte.
+        kusur_ada_sayisi = defaultdict(int)
+        cimer_ada_sayisi = defaultdict(int)
+        kusur_durum_sayisi = defaultdict(int)
+        cimer_durum_sayisi = defaultdict(int)
+        ada_kusur_durum = defaultdict(lambda: defaultdict(int))
+        ada_cimer_durum = defaultdict(lambda: defaultdict(int))
+        usta_kusur_durum = defaultdict(lambda: defaultdict(int))
+        usta_cimer_durum = defaultdict(lambda: defaultdict(int))
+        usta_sure = defaultdict(lambda: [0.0, 0])   # usta_id -> [toplam saat, adet]
+        ada_sure = defaultdict(lambda: [0.0, 0])    # ada adı -> [toplam saat, adet]
+
+        for kid, usta_id, ada_ad, durum, olusma, guncelleme, tamamlama_foto in kusur_kayitlari:
+            kusur_ada_sayisi[ada_ad] += 1
+            kusur_durum_sayisi[durum] += 1
+            ada_kusur_durum[ada_ad][durum] += 1
+            usta_kusur_durum[usta_id][durum] += 1
+
+            # Usta hızı: işin ustadan çıktığı an = usta kontrolüne ilk geçiş.
+            # Geçmiş kaydı yoksa tamamlanma fotoğrafı varsa son güncelleme
+            # kabul edilir (eski kayıtlar için tolerans). OPEN sayılmaz.
+            if durum != 'OPEN':
+                bitis = kusur_mc_zamani.get(kid) or (guncelleme if tamamlama_foto else None)
+                if bitis:
+                    usta_sure[usta_id][0] += _gecen_saat(olusma, bitis)
+                    usta_sure[usta_id][1] += 1
+
+            # Ada hızı: yalnızca kapanmış işler.
+            if durum == 'CLOSED':
+                ada_sure[ada_ad][0] += _gecen_saat(
+                    olusma, kusur_kapanis_zamani.get(kid, guncelleme))
+                ada_sure[ada_ad][1] += 1
+
+        for cid, usta_id, ada_ad, durum, olusma in cimer_kayitlari:
+            cimer_ada_sayisi[ada_ad] += 1
+            cimer_durum_sayisi[durum] += 1
+            ada_cimer_durum[ada_ad][durum] += 1
+            usta_cimer_durum[usta_id][durum] += 1
+
         # 1. Ada Bazında Kusur Dağılımı (Yoğunluk) - Normal Kusur ve CİMER Ayrı Veri Setleri
         # ada_labels / ada_keys yukarıda dinamik olarak hesaplandı (bu kapsamdaki gerçek adalar)
-        ada_values_defect = [kusur_qs.filter(ada__ad=k).count() for k in ada_keys]
-        ada_values_cimer = [cimer_qs.filter(ada__ad=k).count() for k in ada_keys]
+        ada_values_defect = [kusur_ada_sayisi[k] for k in ada_keys]
+        ada_values_cimer = [cimer_ada_sayisi[k] for k in ada_keys]
         ada_values = [d + c for d, c in zip(ada_values_defect, ada_values_cimer)]
-        
+
         context['ada_labels'] = json.dumps(ada_labels)
         context['ada_values_defect'] = json.dumps(ada_values_defect)
         context['ada_values_cimer'] = json.dumps(ada_values_cimer)
@@ -1250,40 +1350,27 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         for sub in subcontractors:
             name = sub.get_full_name() or sub.username
             usta_names.append(name)
-            
-            # Filtrelenmiş usta işleri
-            def_total = kusur_qs.filter(assigned_to=sub).count()
-            def_open = kusur_qs.filter(assigned_to=sub, status='OPEN').count()
-            def_closed = kusur_qs.filter(assigned_to=sub, status='CLOSED').count()
-            
-            cim_total = cimer_qs.filter(atanan_usta=sub).count()
-            cim_open = cimer_qs.filter(atanan_usta=sub, durum__in=['OPEN', 'IN_PROGRESS', 'CONTROL']).count()
-            cim_closed = cimer_qs.filter(atanan_usta=sub, durum='CLOSED').count()
-            
+
+            # Sayımlar yukarıdaki tek geçişten okunuyor (eskiden usta başına 6 sorgu).
+            k_durum = usta_kusur_durum[sub.id]
+            c_durum = usta_cimer_durum[sub.id]
+
+            def_total = sum(k_durum.values())
+            def_open = k_durum['OPEN']
+            def_closed = k_durum['CLOSED']
+
+            cim_total = sum(c_durum.values())
+            cim_open = c_durum['OPEN'] + c_durum['IN_PROGRESS'] + c_durum['CONTROL']
+            cim_closed = c_durum['CLOSED']
+
             total_assigned = def_total + cim_total
             total_open = def_open + cim_open
             total_closed = def_closed + cim_closed
-            
+
             usta_open.append(total_open)
             usta_closed.append(total_closed)
-            
-            # Hız Hesabı
-            sub_defects = kusur_qs.filter(assigned_to=sub).exclude(status='OPEN').prefetch_related('history')
-            sub_total_hours = 0.0
-            sub_completed_count = 0
-            for defect in sub_defects:
-                master_log = defect.history.filter(new_status='MASTER_CONTROL').order_by('created_at').first()
-                if master_log:
-                    completion_time = master_log.created_at
-                elif defect.completed_image:
-                    completion_time = defect.updated_at
-                else:
-                    continue
-                    
-                duration = completion_time - defect.created_at
-                sub_total_hours += max(duration.total_seconds(), 0) / 3600.0
-                sub_completed_count += 1
-                
+
+            sub_total_hours, sub_completed_count = usta_sure[sub.id]
             avg_h = round(sub_total_hours / sub_completed_count, 1) if sub_completed_count > 0 else 0.0
             usta_avg_hours.append(avg_h)
             
@@ -1332,25 +1419,17 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         slowest_ada_time = 0.0
 
         for key, name in zip(ada_keys, ada_labels):
-            ada_defects = kusur_qs.filter(ada__ad=key).prefetch_related('history')
-            ada_cimers = cimer_qs.filter(ada__ad=key).prefetch_related('history')
-            
-            total_c = ada_defects.count() + ada_cimers.count()
-            open_c = ada_defects.filter(status='OPEN').count() + ada_cimers.filter(durum='OPEN').count()
-            master_c = ada_defects.filter(status='MASTER_CONTROL').count() + ada_cimers.filter(durum='IN_PROGRESS').count()
-            awaiting_c = ada_defects.filter(status='AWAITING_APPROVAL').count() + ada_cimers.filter(durum='CONTROL').count()
-            closed_c = ada_defects.filter(status='CLOSED').count() + ada_cimers.filter(durum='CLOSED').count()
-            
-            ada_total_hours = 0.0
-            ada_closed_count = 0
-            for defect in ada_defects:
-                if defect.status == 'CLOSED':
-                    closed_log = defect.history.filter(new_status='CLOSED').order_by('created_at').first()
-                    closed_time = closed_log.created_at if closed_log else defect.updated_at
-                    duration = closed_time - defect.created_at
-                    ada_total_hours += max(duration.total_seconds(), 0) / 3600.0
-                    ada_closed_count += 1
-            
+            # Eskiden ada başına 10 count + kapalı kayıt başına 1 geçmiş sorgusu vardı.
+            k_durum = ada_kusur_durum[key]
+            c_durum = ada_cimer_durum[key]
+
+            total_c = sum(k_durum.values()) + sum(c_durum.values())
+            open_c = k_durum['OPEN'] + c_durum['OPEN']
+            master_c = k_durum['MASTER_CONTROL'] + c_durum['IN_PROGRESS']
+            awaiting_c = k_durum['AWAITING_APPROVAL'] + c_durum['CONTROL']
+            closed_c = k_durum['CLOSED'] + c_durum['CLOSED']
+
+            ada_total_hours, ada_closed_count = ada_sure[key]
             avg_h = round(ada_total_hours / ada_closed_count, 1) if ada_closed_count > 0 else 0.0
             ada_closed_times.append(avg_h)
             
@@ -1389,38 +1468,35 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         closed_count = 0
         months_set = set()
         
-        for defect in kusur_qs.prefetch_related('history'):
-            c_month = defect.created_at.strftime('%Y-%m')
+        for kid, _usta, _ada, durum, olusma, guncelleme, _foto in kusur_kayitlari:
+            c_month = olusma.strftime('%Y-%m')
             created_by_month[c_month] += 1
             months_set.add(c_month)
-            
-            if defect.status == 'CLOSED':
-                closed_history = defect.history.filter(new_status='CLOSED').first()
-                closed_time = closed_history.created_at if closed_history else defect.updated_at
+
+            if durum == 'CLOSED':
+                closed_time = kusur_kapanis_zamani.get(kid, guncelleme)
                 cl_month = closed_time.strftime('%Y-%m')
                 closed_by_month[cl_month] += 1
                 months_set.add(cl_month)
-                
-                duration = closed_time - defect.created_at
-                total_days += duration.total_seconds() / 86400.0
+
+                total_days += max((closed_time - olusma).total_seconds(), 0) / 86400.0
                 closed_count += 1
 
-        for cimer in cimer_qs.prefetch_related('history'):
-            c_month = cimer.created_at.strftime('%Y-%m')
+        for cid, _usta, _ada, durum, olusma in cimer_kayitlari:
+            c_month = olusma.strftime('%Y-%m')
             created_by_month[c_month] += 1
             months_set.add(c_month)
-            
-            if cimer.durum == 'CLOSED':
-                closed_history = cimer.history.filter(new_status='CLOSED').first()
-                closed_time = closed_history.created_at if closed_history else cimer.created_at
+
+            if durum == 'CLOSED':
+                # Geçmiş kaydı yoksa oluşma anı: süre 0 çıkar (eski davranış korundu).
+                closed_time = cimer_kapanis_zamani.get(cid, olusma)
                 cl_month = closed_time.strftime('%Y-%m')
                 closed_by_month[cl_month] += 1
                 months_set.add(cl_month)
-                
-                duration = closed_time - cimer.created_at
-                total_days += duration.total_seconds() / 86400.0
+
+                total_days += max((closed_time - olusma).total_seconds(), 0) / 86400.0
                 closed_count += 1
-        
+
         sorted_months = sorted(list(months_set))
         if not sorted_months:
             from django.utils import timezone
@@ -1434,22 +1510,27 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         context['trend_closed'] = json.dumps(trend_closed)
         
         # Genel Metrikler (Birleşik ve Filtrelenmiş)
+        # Hepsi yukarıdaki tek geçişten; eskiden burada 12 ayrı count() sorgusu vardı.
+        kusur_toplam = len(kusur_kayitlari)
+        cimer_toplam = len(cimer_kayitlari)
+        kusur_acik = kusur_toplam - kusur_durum_sayisi['CLOSED']
+        cimer_acik = cimer_toplam - cimer_durum_sayisi['CLOSED']
+
         context['avg_days'] = round(total_days / closed_count, 1) if closed_count > 0 else 0.0
-        context['total_defects'] = kusur_qs.count() + cimer_qs.count()
-        context['closed_defects'] = kusur_qs.filter(status='CLOSED').count() + cimer_qs.filter(durum='CLOSED').count()
-        context['open_defects'] = kusur_qs.filter(status='OPEN').count() + cimer_qs.filter(durum='OPEN').count()
-        context['master_control_defects'] = kusur_qs.filter(status='MASTER_CONTROL').count() + cimer_qs.filter(durum='IN_PROGRESS').count()
-        context['awaiting_approval_defects'] = kusur_qs.filter(status='AWAITING_APPROVAL').count() + cimer_qs.filter(durum='CONTROL').count()
-        context['cimer_active_count'] = cimer_qs.exclude(durum='CLOSED').count()
+        context['total_defects'] = kusur_toplam + cimer_toplam
+        context['closed_defects'] = kusur_durum_sayisi['CLOSED'] + cimer_durum_sayisi['CLOSED']
+        context['open_defects'] = kusur_durum_sayisi['OPEN'] + cimer_durum_sayisi['OPEN']
+        context['master_control_defects'] = kusur_durum_sayisi['MASTER_CONTROL'] + cimer_durum_sayisi['IN_PROGRESS']
+        context['awaiting_approval_defects'] = kusur_durum_sayisi['AWAITING_APPROVAL'] + cimer_durum_sayisi['CONTROL']
+        context['cimer_active_count'] = cimer_acik
 
         # Proje Sağlık Skoru
-        total_issues = kusur_qs.count() + cimer_qs.count()
-        active_issues = kusur_qs.exclude(status='CLOSED').count() + cimer_qs.exclude(durum='CLOSED').count()
-        
+        total_issues = kusur_toplam + cimer_toplam
+
         if total_issues == 0:
             health_score = 100
         else:
-            deductions = (kusur_qs.exclude(status='CLOSED').count() * 3) + (cimer_qs.exclude(durum='CLOSED').count() * 8)
+            deductions = (kusur_acik * 3) + (cimer_acik * 8)
             health_score = max(100 - deductions, 0)
             
         if health_score >= 90:
@@ -1470,8 +1551,8 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         context['health_color'] = health_color
 
         # CİMER Başarı Oranı
-        cimer_closed_total = cimer_qs.filter(durum='CLOSED').count()
-        cimer_total_all = cimer_qs.count()
+        cimer_closed_total = cimer_durum_sayisi['CLOSED']
+        cimer_total_all = cimer_toplam
         context['cimer_success_rate'] = round((cimer_closed_total / cimer_total_all * 100), 1) if cimer_total_all > 0 else 100.0
         
         return context
