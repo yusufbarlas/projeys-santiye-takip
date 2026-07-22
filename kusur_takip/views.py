@@ -1,5 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 import csv
+import math
 import re
 from datetime import datetime, timedelta
 from django.contrib.auth import views as auth_views
@@ -245,6 +246,79 @@ class KusurEkraniMixin(UserPassesTestMixin):
         return redirect('login')
 
 
+#: Birleşik listelerde (kusur + CİMER) bir sayfada gösterilen kayıt sayısı.
+SAYFA_BOYUTU = 50
+
+
+def _birlesik_sayfa(kusur_qs, cimer_qs, sayfa_no, kusur_sirala, cimer_sirala,
+                    boyut=SAYFA_BOYUTU):
+    """İki AYRI modelden tek sayfalık birleşik dilim + gerçek toplam.
+
+    Django'nun Paginator'ı tek queryset ister. Burada iki model tek listede
+    birleşiyor; "hepsini belleğe al, Python'da sırala, dilimle" ise tam da
+    kaçtığımız şey (10 bin kayıt her sayfa isteğinde belleğe gelirdi).
+
+    DOĞRU VE TAM: her modelden yalnızca ilk (offset + boyut) kaydı çek,
+    birleştir, sırala, dilimle. Birleşik listenin ilk (offset + boyut) kaydının
+    HEPSİ mutlaka bu iki alt kümenin içindedir — bir model o aralığın tamamını
+    verse bile kendi ilk (offset + boyut) kaydı yeter. Yaklaşık değil, tam sonuç.
+
+    Sıralama alanları ayrı verilir çünkü iki modelde aynı ad taşımayabilir
+    (arşivde kusur `updated_at`, CİMER `created_at` ile sıralanır).
+
+    Döner: (kalemler, sayfa_no, toplam, sayfa_sayisi)
+    kalemler = [(nesne, tarih), ...] — çağıran bunu kendi biçimine dönüştürür.
+    """
+    toplam = kusur_qs.count() + cimer_qs.count()
+    sayfa_sayisi = max(1, math.ceil(toplam / boyut))
+    sayfa_no = min(max(sayfa_no, 1), sayfa_sayisi)
+
+    ust_sinir = sayfa_no * boyut          # offset + boyut
+    parcalar = [(k, getattr(k, kusur_sirala)) for k in kusur_qs[:ust_sinir]]
+    parcalar += [(c, getattr(c, cimer_sirala)) for c in cimer_qs[:ust_sinir]]
+    parcalar.sort(key=lambda x: x[1], reverse=True)
+
+    baslangic = (sayfa_no - 1) * boyut
+    return parcalar[baslangic:ust_sinir], sayfa_no, toplam, sayfa_sayisi
+
+
+def _sayfa_no(request):
+    """?sayfa=N -> N (bozuk/eksik değerde 1)."""
+    ham = request.GET.get('sayfa', '1')
+    return int(ham) if ham.isdigit() and int(ham) > 0 else 1
+
+
+def _sayfa_baglantisi(request):
+    """Sayfa bağlantılarında korunacak GET parametreleri ('sayfa' hariç).
+
+    Filtreler (şantiye/ada/durum) sayfa değişince kaybolmamalı."""
+    parametreler = request.GET.copy()
+    parametreler.pop('sayfa', None)
+    return parametreler.urlencode()
+
+
+class TekModelSayfalamaMixin:
+    """Tek modelli ListView'lar için sayfalama.
+
+    Django'nun kendi sayfalaması burada yeterlidir (iki model birleşmiyor);
+    bu mixin yalnızca onu ortak `_sayfalama.html`'in beklediği adlara çevirir
+    ve sayfa parametresini `?sayfa=` yapar — birleşik listelerle aynı olsun,
+    kullanıcı iki farklı adres biçimi görmesin.
+    """
+    paginate_by = SAYFA_BOYUTU
+    page_kwarg = 'sayfa'
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        sayfa = ctx.get('page_obj')
+        if sayfa is not None:
+            ctx['sayfa_no'] = sayfa.number
+            ctx['sayfa_sayisi'] = sayfa.paginator.num_pages
+            ctx['toplam_kayit'] = sayfa.paginator.count
+            ctx['sayfa_baglantisi'] = _sayfa_baglantisi(self.request)
+        return ctx
+
+
 # Dashboard Görünümü
 class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
     model = Kusur
@@ -338,11 +412,14 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
             context['active_filter'] = 'all'
 
         # Tag and Combine (kapak fotoğrafı + usta için prefetch/select — N+1 önlenir)
-        kusur_list = list(kusur_qs.select_related('assigned_to').prefetch_related('ilk_gorseller'))
-        for k in kusur_list:
-            k.is_cimer = False
+        # SAYFALAMA: eskiden kapsamdaki TÜM kusur ve CİMER kayıtları belleğe alınıp
+        # Python'da sıralanıyor ve şablonda tek sayfada basılıyordu. 10 bin kayıtlık
+        # bir şantiyede her panel açılışı 10 bin nesne demekti.
+        kalemler, sayfa_no, toplam_kayit, sayfa_sayisi = _birlesik_sayfa(
+            kusur_qs.select_related('assigned_to').prefetch_related('ilk_gorseller'),
+            cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller'),
+            _sayfa_no(self.request), 'created_at', 'created_at')
 
-        cimer_list = list(cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller'))
         cimer_status_map = {
             'PENDING_ASSIGN': 'PENDING_ASSIGN',
             'OPEN': 'OPEN',
@@ -351,15 +428,21 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
             'CLOSED': 'CLOSED',
             'TALEP_RED': 'TALEP_RED',
         }
-        for c in cimer_list:
-            c.is_cimer = True
-            c.status = cimer_status_map.get(c.durum, 'OPEN')
-
-        tum_isler = kusur_list + cimer_list
-        tum_isler.sort(key=lambda x: x.created_at, reverse=True)
+        tum_isler = []
+        for nesne, _tarih in kalemler:
+            if isinstance(nesne, CimerSikayet):
+                nesne.is_cimer = True
+                nesne.status = cimer_status_map.get(nesne.durum, 'OPEN')
+            else:
+                nesne.is_cimer = False
+            tum_isler.append(nesne)
 
         context['tum_isler'] = tum_isler
         context['kusurlar'] = tum_isler  # Geriye dönük uyum için
+        context['sayfa_no'] = sayfa_no
+        context['sayfa_sayisi'] = sayfa_sayisi
+        context['toplam_kayit'] = toplam_kayit
+        context['sayfa_baglantisi'] = _sayfa_baglantisi(self.request)
         
         # CİMER Şikayet İstatistikleri (Ada Filtreli ve Genel) — kapsam yine tek merkezden
         cimer_stats_qs = gorunur_cimerler(user)
@@ -1559,7 +1642,8 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
 
 
 # CİMER Şikayet Listesi Görünümü
-class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin, ListView):
+class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
+                           TekModelSayfalamaMixin, ListView):
     model = CimerSikayet
     template_name = 'cimer_listesi.html'
     context_object_name = 'sikayetler'
@@ -2452,9 +2536,8 @@ def _arsiv_filtreleri(request):
     return kusur_qs, cimer_qs, f, secilebilir
 
 
-def _arsiv_kalemleri(kusur_qs, cimer_qs):
-    """Kusur ve CİMER kayıtlarını ortak bir listede birleştirir (tarihe göre)."""
-    kalemler = [{
+def _arsiv_kalemi_kusur(k):
+    return {
         'tur': 'Kusur',
         'baslik': k.title,
         'santiye': k.santiye.name if k.santiye else '—',
@@ -2466,7 +2549,11 @@ def _arsiv_kalemleri(kusur_qs, cimer_qs):
         'kapanis': k.updated_at,
         'aciklama': k.description,
         'obj': k,
-    } for k in kusur_qs] + [{
+    }
+
+
+def _arsiv_kalemi_cimer(c):
+    return {
         'tur': 'CİMER',
         'baslik': c.baslik,
         'santiye': c.santiye.name if c.santiye else '—',
@@ -2478,7 +2565,17 @@ def _arsiv_kalemleri(kusur_qs, cimer_qs):
         'kapanis': c.created_at,
         'aciklama': c.detay,
         'obj': c,
-    } for c in cimer_qs]
+    }
+
+
+def _arsiv_kalemleri(kusur_qs, cimer_qs):
+    """Kusur ve CİMER kayıtlarını ortak bir listede birleştirir (tarihe göre).
+
+    SAYFALANMAZ — çağıranı Excel/PDF dışa aktarımı ve yazdırma ekranıdır, hepsi
+    kümenin TAMAMINI ister. Ekranda listeleme için `_birlesik_sayfa` kullanılır.
+    """
+    kalemler = ([_arsiv_kalemi_kusur(k) for k in kusur_qs]
+                + [_arsiv_kalemi_cimer(c) for c in cimer_qs])
     kalemler.sort(key=lambda x: x['kapanis'], reverse=True)
     return kalemler
 
@@ -2487,22 +2584,47 @@ class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
     """Tamamlanmış işlerin arşivi: kapatılmış kusurlar + çözülmüş CİMER şikayetleri."""
     template_name = 'is_arsivi.html'
 
+    #: Yazdırma sürümü bunu False yapar — kâğıda basılan liste bölünmemeli.
+    sayfalanir = True
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         kusur_qs, cimer_qs, f, secilebilir = _arsiv_filtreleri(self.request)
-        kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
+
+        if self.sayfalanir:
+            sayfa_kalemleri, sayfa_no, toplam, sayfa_sayisi = _birlesik_sayfa(
+                kusur_qs, cimer_qs, _sayfa_no(self.request), 'updated_at', 'created_at')
+            kalemler = [
+                _arsiv_kalemi_kusur(n) if isinstance(n, Kusur) else _arsiv_kalemi_cimer(n)
+                for n, _tarih in sayfa_kalemleri
+            ]
+            ctx['sayfa_no'] = sayfa_no
+            ctx['sayfa_sayisi'] = sayfa_sayisi
+            ctx['toplam_kayit'] = toplam
+            ctx['sayfa_baglantisi'] = _sayfa_baglantisi(self.request)
+        else:
+            kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
+            toplam = len(kalemler)
 
         ctx['kalemler'] = kalemler
-        ctx['toplam'] = len(kalemler)
-        ctx['kusur_sayisi'] = sum(1 for k in kalemler if k['tur'] == 'Kusur')
-        ctx['cimer_sayisi'] = sum(1 for k in kalemler if k['tur'] == 'CİMER')
+        # SAYAÇLAR VE FİLTRE LİSTELERİ KÜMENİN TAMAMINDAN gelir, sayfadan değil.
+        # Sayfadan hesaplanırsa kullanıcı "3 kayıt" görür ama arşivde 3.000 vardır;
+        # ada/usta açılır listeleri de yalnızca o sayfadakileri gösterirdi, yani
+        # filtreyle ulaşılabilir veri sayfaya göre değişirdi.
+        ctx['toplam'] = toplam
+        ctx['kusur_sayisi'] = kusur_qs.count()
+        ctx['cimer_sayisi'] = cimer_qs.count()
         ctx['filtre'] = f
         ctx['santiye_list'] = secilebilir
-        ctx['ada_list'] = sorted({k['ada'] for k in kalemler if k['ada']})
+        ctx['ada_list'] = sorted(
+            a for a in (set(kusur_qs.order_by().values_list('ada__ad', flat=True).distinct()) |
+                        set(cimer_qs.order_by().values_list('ada__ad', flat=True).distinct())) if a
+        )
         # Filtre listesi: arşivde işi görünen kişiler
         ctx['usta_list'] = sorted(
-            {(k['obj'].assigned_to if k['tur'] == 'Kusur' else k['obj'].atanan_usta) for k in kalemler
-             if (k['obj'].assigned_to if k['tur'] == 'Kusur' else k['obj'].atanan_usta)},
+            User.objects.filter(
+                Q(assigned_kusurlar__in=kusur_qs) | Q(assigned_cimer_sikayetleri__in=cimer_qs)
+            ).distinct(),
             key=lambda u: (u.get_full_name() or u.username),
         )
         ctx['sorgu'] = self.request.GET.urlencode()
@@ -2511,8 +2633,9 @@ class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
 
 
 class IsArsiviYazdirView(IsArsiviView):
-    """Arşivin yazdırılabilir (temiz) sürümü."""
+    """Arşivin yazdırılabilir (temiz) sürümü. Kâğıda TÜM kayıtlar basılır."""
     template_name = 'is_arsivi_yazdir.html'
+    sayfalanir = False
 
 
 @login_required

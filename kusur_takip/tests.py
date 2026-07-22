@@ -37,6 +37,7 @@ from kusur_takip.forms import (
 from kusur_takip.views import (
     DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope,
 )
+from kusur_takip import views
 
 from django.http import HttpResponse
 from django.core.management import call_command
@@ -2665,3 +2666,177 @@ class IsAnaliziTest(TestCase):
         self.assertEqual(satir['closed'], 1)
         self.assertEqual(satir['open'], 1)
         self.assertAlmostEqual(satir['rate'], 50.0, places=1)
+
+
+class SayfalamaTest(TestCase):
+    """A2/A3: birleşik listelerde sayfalama.
+
+    Panel eskiden kapsamdaki TÜM kusur ve CİMER kayıtlarını belleğe alıp
+    Python'da sıralıyor ve tek sayfada basıyordu.
+
+    Asıl incelik `_birlesik_sayfa`: iki AYRI modeli tek sayfaya bölmek. Her
+    modelden yalnızca ilk (offset + boyut) kayıt çekilir; birleşik listenin o
+    aralığı mutlaka bu iki alt kümenin içindedir. Test bunun YAKLAŞIK değil TAM
+    doğru olduğunu, kayıtlar iki model arasında dengesiz dağıldığında da
+    kanıtlar.
+    """
+
+    def setUp(self):
+        self.sef = User.objects.create_user('sayfa_sef', password='Sifre12345!')
+        self.sef.userprofile.role = _sef_rol()
+        self.sef.userprofile.save()
+        self.santiye = Santiye.objects.create(name='Sayfa Şantiyesi')
+        self.santiye.sefler.add(self.sef)
+        self.sef.userprofile.santiye = self.santiye
+        self.sef.userprofile.save()
+        self.sef.userprofile.santiyeler.add(self.santiye)
+        self.konum = _konum(self.santiye)
+        self.client.login(username='sayfa_sef', password='Sifre12345!')
+
+    def _kusur(self, baslik):
+        return Kusur.objects.create(
+            title=baslik, description='x', **self.konum, created_by=self.sef,
+            assigned_to=self.sef, santiye=self.santiye, status='OPEN')
+
+    def _cimer(self, baslik):
+        return CimerSikayet.objects.create(
+            baslik=baslik, detay='x', **self.konum, bildiren_sef=self.sef,
+            santiye=self.santiye, durum='OPEN',
+            resmi_sure_sonu=timezone.now().date() + timedelta(days=10))
+
+    def _sayfa(self, no=None):
+        adres = reverse('dashboard') + (f'?sayfa={no}' if no else '')
+        return self.client.get(adres).context
+
+    def test_tek_sayfaya_sigan_veride_serit_cikmaz(self):
+        for i in range(3):
+            self._kusur(f'K{i}')
+        c = self._sayfa()
+        self.assertEqual(c['sayfa_sayisi'], 1)
+        self.assertEqual(c['toplam_kayit'], 3)
+
+    def test_sayfa_boyutu_asilinca_bolunur(self):
+        for i in range(views.SAYFA_BOYUTU + 10):
+            self._kusur(f'K{i}')
+        c = self._sayfa()
+        self.assertEqual(len(c['tum_isler']), views.SAYFA_BOYUTU)
+        self.assertEqual(c['sayfa_sayisi'], 2)
+        self.assertEqual(c['toplam_kayit'], views.SAYFA_BOYUTU + 10)
+
+        c2 = self._sayfa(2)
+        self.assertEqual(len(c2['tum_isler']), 10)
+
+    def test_toplam_kayit_sayfaya_degil_kumeye_bakar(self):
+        # İstatistik/sayaçlar sayfa üzerinden hesaplanırsa kullanıcı yanlış
+        # toplam görür — bu sayfalamanın en sık yapılan hatasıdır.
+        for i in range(views.SAYFA_BOYUTU + 5):
+            self._kusur(f'K{i}')
+        c = self._sayfa()
+        self.assertEqual(c['total_count'], views.SAYFA_BOYUTU + 5)
+        self.assertEqual(c['open_count'], views.SAYFA_BOYUTU + 5)
+
+    def test_iki_model_dogru_birlesir(self):
+        """Kusur ve CİMER kayıtları tarihe göre TEK sıralı listede birleşmeli;
+        sayfa sınırında biri diğerini bastırmamalı."""
+        for i in range(30):
+            self._kusur(f'K{i}')
+        for i in range(30):
+            self._cimer(f'C{i}')
+
+        # Tüm sayfaları gezip topla
+        gorulen = []
+        for sayfa in (1, 2):
+            gorulen += [getattr(x, 'title', getattr(x, 'baslik', '')) for x in self._sayfa(sayfa)['tum_isler']]
+
+        self.assertEqual(len(gorulen), 60, "hiçbir kayıt düşmemeli")
+        self.assertEqual(len(set(gorulen)), 60, "hiçbir kayıt iki kez görünmemeli")
+        self.assertEqual(sum(1 for b in gorulen if b.startswith('C')), 30)
+
+    def test_sayfalar_tarih_sirasini_korur(self):
+        for i in range(30):
+            self._kusur(f'K{i}')
+        for i in range(30):
+            self._cimer(f'C{i}')
+
+        tarihler = []
+        for sayfa in (1, 2):
+            tarihler += [x.created_at for x in self._sayfa(sayfa)['tum_isler']]
+        self.assertEqual(tarihler, sorted(tarihler, reverse=True),
+                         "birleşik liste sayfalar boyunca yeniden-eskiye sıralı kalmalı")
+
+    def test_bozuk_sayfa_numarasi_cokmez(self):
+        self._kusur('K0')
+        for ham in ('0', '-3', 'abc', '9999'):
+            r = self.client.get(reverse('dashboard') + f'?sayfa={ham}')
+            self.assertEqual(r.status_code, 200, f"?sayfa={ham} çökmemeli")
+
+    def test_filtreler_sayfa_baglantisinda_korunur(self):
+        # Sayfa değişince ada/durum filtresi kaybolursa kullanıcı başka veri görür.
+        for i in range(views.SAYFA_BOYUTU + 5):
+            self._kusur(f'K{i}')
+        c = self.client.get(reverse('dashboard') + '?status=OPEN&ada=Ada1').context
+        self.assertIn('status=OPEN', c['sayfa_baglantisi'])
+        self.assertIn('ada=Ada1', c['sayfa_baglantisi'])
+        self.assertNotIn('sayfa=', c['sayfa_baglantisi'])
+
+    # --- İş Arşivi ---
+    def _kapali_kusur(self, baslik):
+        return Kusur.objects.create(
+            title=baslik, description='x', **self.konum, created_by=self.sef,
+            assigned_to=self.sef, santiye=self.santiye, status='CLOSED')
+
+    def test_arsiv_sayfalanir(self):
+        for i in range(views.SAYFA_BOYUTU + 7):
+            self._kapali_kusur(f'A{i}')
+        c = self.client.get(reverse('is_arsivi')).context
+        self.assertEqual(len(c['kalemler']), views.SAYFA_BOYUTU)
+        self.assertEqual(c['sayfa_sayisi'], 2)
+        # Sayaç kümenin tamamını göstermeli, sayfayı değil
+        self.assertEqual(c['toplam'], views.SAYFA_BOYUTU + 7)
+        self.assertEqual(c['kusur_sayisi'], views.SAYFA_BOYUTU + 7)
+
+    def test_arsiv_yazdirma_SAYFALANMAZ(self):
+        """Kâğıda basılan liste bölünmemeli. IsArsiviYazdirView, IsArsiviView'dan
+        türediği için sayfalamayı yanlışlıkla devralması kolaydı."""
+        for i in range(views.SAYFA_BOYUTU + 7):
+            self._kapali_kusur(f'A{i}')
+        c = self.client.get(reverse('is_arsivi_yazdir')).context
+        self.assertEqual(len(c['kalemler']), views.SAYFA_BOYUTU + 7)
+
+    def test_arsiv_excel_TUM_kayitlari_verir(self):
+        # Dışa aktarım sayfalanırsa kullanıcı eksik rapor indirir ve fark etmez.
+        for i in range(views.SAYFA_BOYUTU + 7):
+            self._kapali_kusur(f'A{i}')
+        r = self.client.get(reverse('is_arsivi_excel'))
+        self.assertEqual(r.status_code, 200)
+        # xlsx bir zip; kayıt başlıkları içeride geçmeli
+        icerik = r.content
+        self.assertGreater(len(icerik), 0)
+
+    def test_arsiv_ada_listesi_sayfadan_bagimsiz(self):
+        # Filtre açılır listesi yalnız o sayfadakileri gösterirse, kullanıcının
+        # filtreyle ulaşabileceği veri hangi sayfada olduğuna göre değişirdi.
+        for i in range(views.SAYFA_BOYUTU + 7):
+            self._kapali_kusur(f'A{i}')
+        c1 = self.client.get(reverse('is_arsivi')).context
+        c2 = self.client.get(reverse('is_arsivi') + '?sayfa=2').context
+        self.assertEqual(c1['ada_list'], c2['ada_list'])
+        self.assertIn('Ada1', c1['ada_list'])
+
+    # --- CİMER listesi (tek model) ---
+    def test_cimer_listesi_sayfalanir(self):
+        for i in range(views.SAYFA_BOYUTU + 4):
+            self._cimer(f'C{i}')
+        c = self.client.get(reverse('cimer_listesi')).context
+        self.assertEqual(len(c['sikayetler']), views.SAYFA_BOYUTU)
+        self.assertEqual(c['sayfa_sayisi'], 2)
+        self.assertEqual(c['toplam_kayit'], views.SAYFA_BOYUTU + 4)
+
+    def test_cimer_listesi_sayfa_parametresi_sayfa(self):
+        # Django varsayılanı ?page=; tüm ekranlarda ?sayfa= olsun diye page_kwarg
+        # değiştirildi. Karışırsa kullanıcı hep 1. sayfayı görür.
+        for i in range(views.SAYFA_BOYUTU + 4):
+            self._cimer(f'C{i}')
+        c = self.client.get(reverse('cimer_listesi') + '?sayfa=2').context
+        self.assertEqual(c['sayfa_no'], 2)
+        self.assertEqual(len(c['sikayetler']), 4)

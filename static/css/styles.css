@@ -1198,6 +1198,41 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
    kalabilir; buton/rozet/tablo/boş ekran burada yaşar.
    ===================================================================== */
 
+/* --- Sayfalama şeridi (templates/_sayfalama.html) --- */
+.sayfalama {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+    border-top: 1px solid var(--border-color);
+}
+
+.sayfalama-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-sidebar);
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+.sayfalama-btn:hover { border-color: var(--primary); color: var(--primary); text-decoration: none; }
+
+/* İlk/son sayfada yön düğmesi yerinde kalır ama tıklanamaz — düğmenin
+   kaybolması şeridi kaydırıp gözü yanıltıyordu. */
+.sayfalama-btn.pasif { opacity: 0.4; cursor: default; }
+.sayfalama-btn.pasif:hover { border-color: var(--border-color); color: var(--text-primary); }
+
+.sayfalama-bilgi { font-size: var(--fs-sm); color: var(--text-secondary); }
+.sayfalama-toplam { color: var(--text-muted); }
+
 /* --- Bağlantılar: hiçbir yerde ham mavi altı çizili link kalmasın --- */
 a {
     color: var(--primary);

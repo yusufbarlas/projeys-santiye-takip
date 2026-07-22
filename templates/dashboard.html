@@ -129,7 +129,8 @@
     <div class="ada-context-banner glass-card">
         <div class="ada-context-text">
             <h2 class="ada-context-title">{{ active_ada }} — Sorunlu Daireler</h2>
-            <p class="ada-context-sub">Bu adada {{ tum_isler|length }} kayıt listeleniyor.</p>
+            {# toplam_kayit, sayfadaki değil FİLTREYE UYAN tüm kayıt sayısıdır. #}
+            <p class="ada-context-sub">Bu adada {{ toplam_kayit }} kayıt listeleniyor.</p>
         </div>
         <a href="{% url 'dashboard' %}{% if active_filter and active_filter != 'all' %}?status={{ active_filter }}{% endif %}" class="btn-inspect"><i class="fa-solid fa-xmark"></i> Ada filtresini kaldır</a>
     </div>
@@ -242,6 +243,7 @@
             </table>
         </div>
         <div class="list-search-empty" id="dashboardEmpty" style="display:none;">Aramanızla eşleşen kayıt bulunamadı.</div>
+        {% include "_sayfalama.html" %}
         {% else %}
         <!-- Boş Durum (Empty State) -->
         <div class="empty-state">

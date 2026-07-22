@@ -1,0 +1,35 @@
+{% comment %}
+Ortak sayfalama şeridi. Kullanımı:
+
+    {% include "_sayfalama.html" %}
+
+Beklediği bağlam değişkenleri (view'da _birlesik_sayfa + _sayfa_baglantisi kurar):
+    sayfa_no, sayfa_sayisi, toplam_kayit, sayfa_baglantisi
+
+sayfa_baglantisi mevcut filtreleri ('sayfa' hariç) taşır; olmazsa sayfa
+değiştirince şantiye/ada/durum filtreleri sıfırlanırdı.
+{% endcomment %}
+{% if sayfa_sayisi > 1 %}
+<nav class="sayfalama" aria-label="Sayfalar">
+    {% if sayfa_no > 1 %}
+        <a class="sayfalama-btn" href="?{% if sayfa_baglantisi %}{{ sayfa_baglantisi }}&{% endif %}sayfa={{ sayfa_no|add:'-1' }}">
+            <i class="fa-solid fa-chevron-left"></i> Önceki
+        </a>
+    {% else %}
+        <span class="sayfalama-btn pasif"><i class="fa-solid fa-chevron-left"></i> Önceki</span>
+    {% endif %}
+
+    <span class="sayfalama-bilgi">
+        Sayfa <strong>{{ sayfa_no }}</strong> / {{ sayfa_sayisi }}
+        <span class="sayfalama-toplam">({{ toplam_kayit }} kayıt)</span>
+    </span>
+
+    {% if sayfa_no < sayfa_sayisi %}
+        <a class="sayfalama-btn" href="?{% if sayfa_baglantisi %}{{ sayfa_baglantisi }}&{% endif %}sayfa={{ sayfa_no|add:'1' }}">
+            Sonraki <i class="fa-solid fa-chevron-right"></i>
+        </a>
+    {% else %}
+        <span class="sayfalama-btn pasif">Sonraki <i class="fa-solid fa-chevron-right"></i></span>
+    {% endif %}
+</nav>
+{% endif %}
