@@ -6,7 +6,7 @@
 // stratejisiyle sunuluyor (aşağıda): kullanıcı daha önce siteyi açtıysa tarayıcı
 // ESKİ CSS'i vermeye devam eder ve yeni tasarım hiç görünmez. Bu bir kez yaşandı
 // (firma adı göstergesi eklendiğinde). Sürüm artınca eski kabuk silinir.
-const SURUM = 'st-v3';
+const SURUM = 'st-v4';
 const KABUK = 'kabuk-' + SURUM;
 
 // Çevrimdışıyken de açılabilmesi için önden saklanan çekirdek varlıklar

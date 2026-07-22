@@ -22,7 +22,10 @@
   <form method="post" action="{% url 'yonetim_giris' %}">
     {% csrf_token %}
     <label for="kullanici">Kullanıcı adı</label>
-    <input id="kullanici" name="kullanici" type="text" required autocomplete="username" autofocus>
+    {# Telefon klavyesi ilk harfi kendiliğinden büyütür ('patron' -> 'Patron'); kullanıcı
+       adı büyük/küçük harfe duyarlı olduğu için giriş sessizce 'şifre hatalı' verir. #}
+    <input id="kullanici" name="kullanici" type="text" required autocomplete="username"
+           autocapitalize="none" autocorrect="off" spellcheck="false" autofocus>
     <label for="sifre">Şifre</label>
     <input id="sifre" name="sifre" type="password" required autocomplete="current-password">
     <button class="btn btn-amber" type="submit">Giriş Yap</button>
