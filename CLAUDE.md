@@ -17,9 +17,15 @@ Sanal ortam `venv/` içindedir; komutları onun python'u ile çalıştır:
 .\venv\Scripts\python.exe manage.py runserver          # Sunucu → http://127.0.0.1:8000/
 .\venv\Scripts\python.exe manage.py migrate            # Şema
 .\venv\Scripts\python.exe manage.py kurulum            # Rolleri + demo kullanıcıları kurar (idempotent)
-.\venv\Scripts\python.exe manage.py test kusur_takip   # 144 test (~2,5 dk, PostgreSQL)
-.\venv\Scripts\python.exe manage.py test kusur_takip.tests.SinifAdi.test_metodu   # Tek test
+.\venv\Scripts\python.exe manage.py test kusur_takip   # 233 test (~3,5 dk, PostgreSQL)
+.\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk   # Tek konu
+.\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk.SinifAdi.test_metodu
 ```
+
+Testler `tests/` **paketinde**, konuya göre 13 dosyada — tek test çalıştırırken yol artık
+modül adını da içerir. `tests/__init__.py` bilerek **boştur**: alt modüller oraya import
+edilirse unittest aynı sınıfı hem paketten hem kendi dosyasından toplar ve her test iki kez
+çalışır.
 
 `baslat.bat` bunların hepsini sırayla yapıp tarayıcıyı açar (kullanıcının normal yolu).
 
@@ -28,7 +34,29 @@ Demo hesaplar — şifre hepsinde `Santiye123!`: `admin`, `sef`, `kisim`, `usta`
 ## Mimari
 
 Tek Django uygulaması (`kusur_takip`) üzerine kurulu, çok-şantiyeli kusur/CİMER/puantaj takip sistemi.
-`views.py` (~2900 satır) tüm ekranları barındırır — yeni ekran eklerken oraya devam et.
+Sistem çok kiracılıdır: her firma **ayrı veritabanında** yaşar, erişim subdomain iledir
+(`intek.projeys.com`). Çıplak alan (`projeys.com`) yalnız vitrini ve platform panelini
+(`/yonetim/`) sunar; uygulama adresleri orada **hiç kayıtlı değildir**, Django admin dahil.
+
+### Modül boyutu — KURAL
+Bir Python modülü **800 satırı geçtiyse bölünür**. Sayı tahmin değil, yaşanmış sınırdır:
+`views.py` 3283 satıra ulaştığında VS Code yanıt vermez oldu ve dosya, üzerinde
+çalışılamadığı için bölündü. Ama sayı tek başına karar vermez — asıl ölçüt **dosyada kaç
+bağımsız iş alanı olduğudur**. Bildirimsel dosyalar (`models.py` gibi: tek konu, düşük
+yoğunluk) uzun kalabilir; mantık yoğun dosyalar bu sayıya varmadan bölünmelidir.
+**Yeni bir iş alanı baştan kendi modülünde açılır**, önce büyük dosyaya eklenip sonra
+ayrılmaz. Kural `tests/test_yapi.py` ile otomatik denetlenir.
+
+### Ekranlar `views/` paketinde
+`views.py` yoktur; ekranlar konuya göre 14 modüldedir. En önemlisi **`views/kapsam.py`** —
+görünürlük kuralları orada yaşar (aşağıya bak). `views/__init__.py` hepsini yeniden dışa
+açar, bu yüzden `from .views import X` her yerde çalışmaya devam eder.
+Yeni ekranı ilgili modüle yaz; yeni bir iş alanıysa yeni modül aç ve `__init__.py`'ye ekle.
+
+**Tuzak:** modüller bir alt dizinde olduğu için uygulama içi göreli importlar bir seviye
+yukarıyı gösterir (`from ..models import ...`). Fonksiyon **içindeki** importlar da buna
+dahildir ve `manage.py check` bunu **görmez** — fonksiyon çağrılana kadar çalışmaz.
+Bir kez yaşandı; `test_yapi.py` artık denetliyor.
 
 ### Üç iş alanı, tek kalıp
 `Kusur` (imalat eksiği) ve `CimerSikayet` (resmi şikayet) **birbirinin ikizidir**: aynı durum akışı,
@@ -41,7 +69,7 @@ uç dal `TALEP_RED`. `PENDING_ASSIGN` ve `TALEP_RED` yalnızca **kurum bildirimi
 kullanılır: yetkili ustasız bildirir, ustayı admin/şef atar, sonuç yetkiliye bildirim olarak döner.
 
 ### Görünürlük TEK merkezde — en kritik kural
-Kim neyi görür kararı `views.py` içindeki dört yardımcıda tanımlıdır:
+Kim neyi görür kararı **`views/kapsam.py`** içindeki dört yardımcıda tanımlıdır:
 
 - `gorunur_kusurlar(user, qs=None)` / `gorunur_cimerler(user, qs=None)` — rol + şantiye kapsamı
 - `apply_santiye_scope(qs, user)` — şantiye izolasyonu

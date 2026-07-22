@@ -1,0 +1,337 @@
+# -*- coding: utf-8 -*-
+"""Kusur (imalat eksiği) akışı: ekleme, atama, detay, durum geçişleri.
+
+İKİZİ cimer.py'dir: aynı durum akışı, ayrı model. Birinde bir davranış
+değiştirirsen diğerinde de karşılığını değiştir."""
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from django.contrib import messages
+from django.urls import reverse_lazy, reverse
+from django.http import HttpResponseForbidden
+from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
+
+from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, is_admin, user_santiye
+from .ortak import _bildir_sonuc, _bildir_yeni_is
+
+
+class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    model = Kusur
+    form_class = KusurEkleForm
+    template_name = 'kusur_ekle.html'
+    success_url = reverse_lazy('dashboard')
+    required_permission = 'can_create_defect'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['santiye_qs'] = creatable_santiyeler(self.request.user)
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        form.instance.status = 'OPEN'
+        # Kayıt seçilen şantiyeye (yoksa kullanıcının şantiyesine) bağlanır
+        form.instance.santiye = form.cleaned_data.get('santiye') or user_santiye(self.request.user)
+        response = super().form_valid(form)
+
+        # Çoklu başlangıç resimlerini kaydet
+        files = self.request.FILES.getlist('initial_image')
+        for f in files:
+            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+        
+        # İlk log kaydını ekle
+        KusurGecmisi.objects.create(
+            defect=self.object,
+            old_status='OPEN',
+            new_status='OPEN',
+            changed_by=self.request.user,
+            rejection_reason="Kusur kaydı şantiye şefi tarafından oluşturuldu."
+        )
+
+        # İlgililere anlık bildirim (yönetici + şef + atanan usta)
+        _bildir_yeni_is(self.object, self.request.user)
+
+        messages.success(self.request, "Kusur kaydı başarıyla oluşturuldu ve ustaya atandı.")
+        return response
+
+
+class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    """Admin veya Şantiye Şefi: bir usta/personele doğrudan görev (sorunlu daire) atar.
+    Görev bir Kusur olarak açılır ve dashboard'daki sorunlu dairelerde görünür.
+    Şef yalnızca kendi şantiye(ler)indeki kişilere atayabilir."""
+    model = Kusur
+    form_class = GorevAtaForm
+    template_name = 'gorev_ata.html'
+    success_url = reverse_lazy('dashboard')
+    required_permission = 'can_manage_team'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['request_user'] = self.request.user
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        form.instance.status = 'OPEN'
+        response = super().form_valid(form)  # form.save() şantiyeyi atanan kişiden belirler
+
+        # Varsa ek fotoğrafları kaydet
+        for f in self.request.FILES.getlist('initial_image'):
+            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+
+        KusurGecmisi.objects.create(
+            defect=self.object,
+            old_status='OPEN',
+            new_status='OPEN',
+            changed_by=self.request.user,
+            rejection_reason="Görev yönetici tarafından doğrudan atandı."
+        )
+
+        # Atanan kişiye + şef(ler)e anlık bildirim
+        _bildir_yeni_is(self.object, self.request.user)
+
+        kisi = self.object.assigned_to.get_full_name() or self.object.assigned_to.username
+        messages.success(self.request, f"Görev oluşturuldu ve {kisi} kişisine atandı. Bildirim gönderildi.")
+        return response
+
+
+
+class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
+    model = Kusur
+    template_name = 'kusur_detay.html'
+    context_object_name = 'kusur'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+            
+        kusur = self.get_object()
+        user = request.user
+        profile = user.userprofile
+        
+        # 0. Şantiye izolasyonu: admin değilse yalnızca kendi şantiyesindeki kaydı görebilir
+        if not can_access_record(user, kusur):
+            messages.error(request, "Bu kusur kaydını görüntüleme yetkiniz yok.")
+            return redirect('dashboard')
+
+        # 1. Şantiye şefi veya tümünü görme yetkisine sahip amirler
+        if profile.can_view_all_defects:
+            return super().dispatch(request, *args, **kwargs)
+
+        # 2. Kısım şefi (kendi ustalarının kusurlarını görebilir)
+        if profile.role and profile.role.name == 'Kısım Şefi':
+            if kusur.assigned_to.userprofile.parent_manager == user:
+                return super().dispatch(request, *args, **kwargs)
+
+        # 3. Taşeron usta (kendisine atanan kusurları görebilir)
+        if kusur.assigned_to == user:
+            return super().dispatch(request, *args, **kwargs)
+
+        messages.error(request, "Bu kusur kaydını görüntüleme yetkiniz yok.")
+        return redirect('dashboard')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Kronolojik geçmiş
+        context['gecmis'] = self.object.history.all().order_index_by_created_at() if hasattr(self.object.history.all(), 'order_index_by_created_at') else self.object.history.all().order_by('created_at')
+        
+        # Formları ekle
+        context['basla_form'] = KusurBaslaForm()
+        context['tamamla_form'] = KusurTamamlaForm()
+        context['red_form'] = KusurRedForm()
+        context['kontrol_form'] = KusurKontrolForm()
+        return context
+
+
+# Durum Güncelleme Görünümü
+@login_required
+def kusur_durum_guncelle(request, pk):
+    kusur = get_object_or_404(Kusur, pk=pk)
+    user = request.user
+    profile = user.userprofile
+
+    if request.method != 'POST':
+        return redirect('kusur_detay', pk=pk)
+
+    action = request.POST.get('action')
+    old_status = kusur.status
+    new_status = old_status
+    rejection_reason = None
+
+    # 1a. USTANIN İŞE BAŞLAMASI (OPEN -> IN_PROGRESS): giriş notu + foto/video zorunlu
+    if action == 'basla':
+        if old_status != 'OPEN':
+            return HttpResponseForbidden("Bu kusur şu anda başlama aşamasında değil.")
+        if not profile.can_upload_completed_image:
+            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+        if kusur.assigned_to != user:
+            return HttpResponseForbidden("Bu kusur size atanmamış.")
+
+        form = KusurBaslaForm(request.POST, request.FILES)
+        if form.is_valid():
+            new_status = 'IN_PROGRESS'
+            kusur.status = new_status
+            kusur.giris_notu = form.cleaned_data['giris_notu']
+            kusur.save()
+
+            for f in request.FILES.getlist('baslangic_foto'):
+                KusurBaslangicKaniti.objects.create(defect=kusur, image=f)
+            for v in request.FILES.getlist('baslangic_video'):
+                KusurBaslangicKaniti.objects.create(defect=kusur, video=v)
+
+            messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
+        else:
+            hata = form.non_field_errors() or form.errors.get('giris_notu')
+            messages.error(request, hata[0] if hata else "İşe başlamak için giriş notu ve en az bir fotoğraf/video zorunludur.")
+            return redirect('kusur_detay', pk=pk)
+
+    # 1b. USTANIN İŞİ TAMAMLAMASI (IN_PROGRESS -> MASTER_CONTROL): bitmiş foto + kapanış notu zorunlu
+    elif action == 'complete':
+        # İki aşamalı akış: usta önce işe başlamış (IN_PROGRESS) olmalı
+        if old_status != 'IN_PROGRESS':
+            return HttpResponseForbidden("İşi bitirebilmek için önce 'İşe Başla' adımını tamamlamalısınız.")
+        # Kullanıcının completed image yükleme yetkisi var mı ve kusur ona mı atanmış?
+        if not profile.can_upload_completed_image:
+            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+        if kusur.assigned_to != user:
+            return HttpResponseForbidden("Bu kusur size atanmamış.")
+
+        form = KusurTamamlaForm(request.POST, request.FILES)
+        if form.is_valid():
+            new_status = 'MASTER_CONTROL'
+            kusur.status = new_status
+            kusur.kapanis_notu = form.cleaned_data['kapanis_notu']
+
+            # Gelen tüm dosyaları alalım
+            files = request.FILES.getlist('completed_image')
+            if files:
+                kusur.completed_image = files[0] # Geriye dönük uyumluluk için ilk görseli tamamlanma fotoğrafı olarak kaydet
+            kusur.save()
+
+            # Tüm dosyaları KusurOnarimGorseli olarak kaydet
+            for f in files:
+                KusurOnarimGorseli.objects.create(defect=kusur, image=f)
+
+            messages.success(request, "İş tamamlandı olarak işaretlendi ve kısım şefi kontrolüne gönderildi.")
+        else:
+            messages.error(request, "Tamamlanma fotoğrafı ve kapanış notu yüklenmesi zorunludur.")
+            return redirect('kusur_detay', pk=pk)
+
+    # 2. ONAYLAMA İŞLEMLERİ (Kısım Şefi veya Şantiye Şefi)
+    elif action == 'approve':
+        if old_status == 'MASTER_CONTROL':
+            # Sadece o ustanın bağlı olduğu Kısım Şefi onaylayabilir!
+            if not profile.role or profile.role.name != 'Kısım Şefi':
+                return HttpResponseForbidden("Bu aşamada sadece Kısım Şefi onay verebilir.")
+            if kusur.assigned_to.userprofile.parent_manager != user:
+                return HttpResponseForbidden("Bu usta size bağlı değil.")
+            
+            # Kısım şefi kontrol fotoğrafları formu
+            form = KusurKontrolForm(request.POST, request.FILES)
+            if form.is_valid():
+                # Onay görsellerini kaydet
+                files = request.FILES.getlist('kontrol_gorseli')
+                for f in files:
+                    KusurKontrolGorseli.objects.create(defect=kusur, image=f)
+                
+                new_status = 'AWAITING_APPROVAL'
+                kusur.status = new_status
+                kusur.save()
+                messages.success(request, "İş onaylandı ve Şantiye Şefi onayına gönderildi.")
+            else:
+                messages.error(request, "En az bir kontrol fotoğrafı yüklenmesi zorunludur.")
+                return redirect('kusur_detay', pk=pk)
+            
+        elif old_status == 'AWAITING_APPROVAL':
+            # Şantiye şefinin veya yetkilinin kapatma yetkisi var mı?
+            is_authorized = profile.can_close_defect or (profile.role and profile.role.name == 'Şantiye Şefi')
+            if not is_authorized:
+                return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+            new_status = 'CLOSED'
+            kusur.status = new_status
+            kusur.approved_by = user
+            kusur.save()
+            messages.success(request, "Kusur kaydı başarıyla onaylandı ve kapatıldı.")
+        else:
+            messages.error(request, "Bu aşamada onay işlemi yapılamaz.")
+
+    # 3. REDDETME / REVİZYON İŞLEMLERİ (Kısım Şefi veya Şantiye Şefi)
+    elif action == 'reject':
+        form = KusurRedForm(request.POST)
+        if form.is_valid():
+            if old_status == 'MASTER_CONTROL':
+                # Sadece bağlı olduğu Kısım Şefi reddedebilir!
+                if not profile.role or profile.role.name != 'Kısım Şefi':
+                    return HttpResponseForbidden("Bu aşamada sadece Kısım Şefi red işlemi yapabilir.")
+                if kusur.assigned_to.userprofile.parent_manager != user:
+                    return HttpResponseForbidden("Bu usta size bağlı değil.")
+                
+                # İki aşamalı akış: iş zaten başlamış olduğundan IN_PROGRESS'e döner
+                # (giriş notu + başlangıç kanıtı korunur, usta yalnızca tamamlamayı yineler).
+                new_status = 'IN_PROGRESS'
+                rejection_reason = form.cleaned_data['rejection_reason']
+                kusur.status = new_status
+                kusur.completed_image = None
+                kusur.kapanis_notu = ''
+                kusur.save()
+                kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
+                kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
+                messages.success(request, "İş reddedildi ve ustaya revizyon talebi gönderildi.")
+                
+            elif old_status == 'AWAITING_APPROVAL':
+                # Şantiye Şefi/Yetkili red yetkisi
+                is_authorized = profile.can_close_defect or (profile.role and profile.role.name == 'Şantiye Şefi')
+                if not is_authorized:
+                    return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+                
+                new_status = 'IN_PROGRESS'
+                rejection_reason = form.cleaned_data['rejection_reason']
+                kusur.status = new_status
+                kusur.completed_image = None
+                kusur.kapanis_notu = ''
+                kusur.save()
+                kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
+                kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
+                messages.success(request, "İş reddedildi ve tekrar düzeltilmesi için ustaya gönderildi.")
+            else:
+                messages.error(request, "Bu aşamada red işlemi yapılamaz.")
+        else:
+            messages.error(request, "Red gerekçesi yazılması zorunludur.")
+            return redirect('kusur_detay', pk=pk)
+
+    elif action == 'direct_close':
+        if old_status != 'MASTER_CONTROL':
+            return HttpResponseForbidden("Sadece Kısım Şefi Kontrolündeki kusurlar doğrudan kapatılabilir.")
+        
+        is_site_manager = profile.role and profile.role.name == 'Şantiye Şefi'
+        is_admin = user.is_superuser or user.is_staff
+        
+        if not (is_site_manager or is_admin):
+            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok. Sadece Şantiye Şefi veya Yönetici doğrudan kapatabilir.")
+        
+        new_status = 'CLOSED'
+        kusur.status = new_status
+        kusur.approved_by = user
+        kusur.save()
+        rejection_reason = "İş Şantiye Şefi tarafından doğrudan onaylandı ve kapatıldı."
+        messages.success(request, "Kusur kaydı doğrudan onaylandı ve kapatıldı.")
+
+    else:
+        return HttpResponseForbidden("Geçersiz işlem.")
+
+    # Durum değiştiyse log kaydı oluştur
+    if new_status != old_status:
+        KusurGecmisi.objects.create(
+            defect=kusur,
+            old_status=old_status,
+            new_status=new_status,
+            changed_by=user,
+            rejection_reason=rejection_reason
+        )
+        # İş kapandıysa, bildirimi yapan kurum yetkilisine olumlu sonuç bildirimi
+        if new_status == 'CLOSED':
+            _bildir_sonuc(kusur, olumlu=True)
+
+    return redirect('kusur_detay', pk=pk)

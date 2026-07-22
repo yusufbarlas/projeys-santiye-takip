@@ -1,0 +1,252 @@
+# -*- coding: utf-8 -*-
+"""Ekranlar arası paylaşılan yardımcılar: sayfalama, ada filtresi,
+iş bildirimleri, tarih ayıklama.
+
+Birden fazla modülün kullandığı her şey buraya konur; böylece kusur ve CİMER
+gibi ikiz akışlar aynı davranışı iki kez tanımlamaz."""
+import math
+from datetime import datetime, timedelta
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from collections import defaultdict
+from django.urls import reverse_lazy, reverse
+from django.contrib.auth.models import User
+from django.db.models import Q, Min
+from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+
+
+#: Birleşik listelerde (kusur + CİMER) bir sayfada gösterilen kayıt sayısı.
+SAYFA_BOYUTU = 50
+
+
+def _birlesik_sayfa(kusur_qs, cimer_qs, sayfa_no, kusur_sirala, cimer_sirala,
+                    boyut=SAYFA_BOYUTU):
+    """İki AYRI modelden tek sayfalık birleşik dilim + gerçek toplam.
+
+    Django'nun Paginator'ı tek queryset ister. Burada iki model tek listede
+    birleşiyor; "hepsini belleğe al, Python'da sırala, dilimle" ise tam da
+    kaçtığımız şey (10 bin kayıt her sayfa isteğinde belleğe gelirdi).
+
+    DOĞRU VE TAM: her modelden yalnızca ilk (offset + boyut) kaydı çek,
+    birleştir, sırala, dilimle. Birleşik listenin ilk (offset + boyut) kaydının
+    HEPSİ mutlaka bu iki alt kümenin içindedir — bir model o aralığın tamamını
+    verse bile kendi ilk (offset + boyut) kaydı yeter. Yaklaşık değil, tam sonuç.
+
+    Sıralama alanları ayrı verilir çünkü iki modelde aynı ad taşımayabilir
+    (arşivde kusur `updated_at`, CİMER `created_at` ile sıralanır).
+
+    Döner: (kalemler, sayfa_no, toplam, sayfa_sayisi)
+    kalemler = [(nesne, tarih), ...] — çağıran bunu kendi biçimine dönüştürür.
+    """
+    toplam = kusur_qs.count() + cimer_qs.count()
+    sayfa_sayisi = max(1, math.ceil(toplam / boyut))
+    sayfa_no = min(max(sayfa_no, 1), sayfa_sayisi)
+
+    ust_sinir = sayfa_no * boyut          # offset + boyut
+    parcalar = [(k, getattr(k, kusur_sirala)) for k in kusur_qs[:ust_sinir]]
+    parcalar += [(c, getattr(c, cimer_sirala)) for c in cimer_qs[:ust_sinir]]
+    parcalar.sort(key=lambda x: x[1], reverse=True)
+
+    baslangic = (sayfa_no - 1) * boyut
+    return parcalar[baslangic:ust_sinir], sayfa_no, toplam, sayfa_sayisi
+
+
+def _sayfa_no(request):
+    """?sayfa=N -> N (bozuk/eksik değerde 1)."""
+    ham = request.GET.get('sayfa', '1')
+    return int(ham) if ham.isdigit() and int(ham) > 0 else 1
+
+
+def _sayfa_baglantisi(request):
+    """Sayfa bağlantılarında korunacak GET parametreleri ('sayfa' hariç).
+
+    Filtreler (şantiye/ada/durum) sayfa değişince kaybolmamalı."""
+    parametreler = request.GET.copy()
+    parametreler.pop('sayfa', None)
+    return parametreler.urlencode()
+
+
+def _ada_secenekleri(kusur_qs, cimer_qs):
+    """Kapsamdaki adalar: ([(id, etiket), ...], {id: ada_adi}).
+
+    ADI DEĞİL KİMLİĞİ taşır ve sebebi şu: `Ada` benzersizliği (santiye, ad)
+    olduğundan iki şantiyede aynı adlı ada olabilir — "1. Ada" pratikte her
+    şantiyede vardır. Filtre ada ADINA göre kurulursa, şantiye sekmesi 'tümü'
+    iken (çok şantiyeli şef ve TÜM TOKİ/UBM kullanıcıları için varsayılan) bu
+    iki ayrı ada tek adaymış gibi birleşir ve sayılar şişer. Kimlik benzersizdir.
+
+    Aynı ad birden fazla şantiyede geçiyorsa etikete şantiye adı eklenir; yoksa
+    kullanıcı listede iki özdeş "1. Ada" görür ve hangisini seçtiğini bilemez.
+    """
+    ciftler = set(kusur_qs.order_by()
+                  .values_list('ada_id', 'ada__ad', 'ada__santiye__name').distinct())
+    ciftler |= set(cimer_qs.order_by()
+                   .values_list('ada_id', 'ada__ad', 'ada__santiye__name').distinct())
+    ciftler = {(i, ad, st) for i, ad, st in ciftler if i and ad}
+
+    kac_kez = defaultdict(int)
+    for _i, ad, _st in ciftler:
+        kac_kez[ad] += 1
+
+    secenekler = []
+    adlar = {}
+    for ada_id, ad, santiye_adi in ciftler:
+        adlar[str(ada_id)] = ad
+        etiket = f"{ad} ({santiye_adi})" if kac_kez[ad] > 1 and santiye_adi else ad
+        secenekler.append((ada_id, etiket))
+    return sorted(secenekler, key=lambda x: x[1]), adlar
+
+
+def _ada_filtresi(request, kusur_qs, cimer_qs, adlar, parametre='ada'):
+    """?ada=<id> ile süzer. Döner: (kusur_qs, cimer_qs, aktif_deger, aktif_ad).
+
+    Kimlik KAPSAM İÇİNDEKİ adalardan doğrulanır (`adlar` sözlüğü): başka bir
+    şantiyenin ada kimliği yazılırsa filtre yok sayılır ve o adanın adı da
+    sızmaz.
+    """
+    ham = (request.GET.get(parametre) or '').strip()
+    if not ham or ham == 'all':
+        return kusur_qs, cimer_qs, 'all', ''
+
+    if ham.isdigit():
+        if ham not in adlar:
+            return kusur_qs, cimer_qs, 'all', ''
+        return (kusur_qs.filter(ada_id=ham), cimer_qs.filter(ada_id=ham),
+                ham, adlar[ham])
+
+    # ESKİ BAĞLANTILAR: değer ada adıysa ada adına göre süzülür. Bu yol
+    # şantiyeler arası birleştirme hatasını hâlâ taşır ve YALNIZCA kaydedilmiş
+    # eski linkler çalışsın diye duruyor; ekranlar artık her zaman kimlik üretir.
+    return (kusur_qs.filter(ada__ad=ham), cimer_qs.filter(ada__ad=ham), ham, ham)
+
+
+class TekModelSayfalamaMixin:
+    """Tek modelli ListView'lar için sayfalama.
+
+    Django'nun kendi sayfalaması burada yeterlidir (iki model birleşmiyor);
+    bu mixin yalnızca onu ortak `_sayfalama.html`'in beklediği adlara çevirir
+    ve sayfa parametresini `?sayfa=` yapar — birleşik listelerle aynı olsun,
+    kullanıcı iki farklı adres biçimi görmesin.
+    """
+    paginate_by = SAYFA_BOYUTU
+    page_kwarg = 'sayfa'
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        sayfa = ctx.get('page_obj')
+        if sayfa is not None:
+            ctx['sayfa_no'] = sayfa.number
+            ctx['sayfa_sayisi'] = sayfa.paginator.num_pages
+            ctx['toplam_kayit'] = sayfa.paginator.count
+            ctx['sayfa_baglantisi'] = _sayfa_baglantisi(self.request)
+        return ctx
+
+
+
+def _admin_kullanicilar():
+    """Aktif yönetici (superuser/staff) kullanıcıları."""
+    return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(is_staff=True)))
+
+
+# Kusur ve CimerSikayet'in alan adları farklı (title/baslik, assigned_to/atanan_usta) ama
+# bildirim akışı aynı; bu fark tek yerde, aşağıdaki yardımcıda çözülür.
+def _kayit_bilgi(kayit):
+    """(cimer_mi, detay_url, baslik, atanan_usta) — iki model için ortak erişim."""
+    cimer = isinstance(kayit, CimerSikayet)
+    try:
+        url = reverse('cimer_detay' if cimer else 'kusur_detay', kwargs={'pk': kayit.pk})
+    except Exception:
+        url = '/'
+    baslik = kayit.baslik if cimer else kayit.title
+    usta = kayit.atanan_usta if cimer else kayit.assigned_to
+    return cimer, url, baslik, usta
+
+
+def _amirler(kayit, actor):
+    """Yöneticiler + kaydın şantiyesinin şefleri (işlemi yapan hariç)."""
+    sefler = list(kayit.santiye.sefler.all()) if kayit.santiye else []
+    return [u for u in (_admin_kullanicilar() + sefler) if u and u != actor]
+
+
+def _bildir_yeni_is(kayit, actor):
+    """Yeni kusur/CİMER kaydında ilgililere anlık bildirim:
+    yöneticiler + o şantiyenin şef(ler)i 'yeni sorun bildirildi', atanan usta ise 'git bak'.
+    Atama bekleyen (kurum bildirimi) kayıtta usta olmadığı için yalnızca amirlere gider."""
+    cimer, url, baslik, usta = _kayit_bilgi(kayit)
+    santiye_adi = kayit.santiye.name if kayit.santiye else '—'
+    tur = 'CIMER' if cimer else 'KUSUR'
+    etiket = 'CİMER şikayeti' if cimer else 'sorun'
+
+    bildirim_gonder_coklu(
+        _amirler(kayit, actor),
+        f"Yeni {etiket} bildirildi: {kayit.location} — {baslik} ({santiye_adi})"[:300],
+        url, tur
+    )
+
+    if usta and usta != actor:
+        bildirim_gonder(
+            usta,
+            f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
+            url, 'GOREV'
+        )
+
+
+# --- KURUM BİLDİRİMİ (TOKİ / UBM) ---
+
+def _bildir_kurum_talebi(kayit, actor):
+    """Kurum yetkilisi sorun bildirdi -> yönetici + o şantiyenin şefleri.
+    Kayıt henüz atanmadığı için ustaya bildirim gitmez."""
+    cimer, url, baslik, _ = _kayit_bilgi(kayit)
+    santiye_adi = kayit.santiye.name if kayit.santiye else '—'
+    prof = getattr(actor, 'userprofile', None)
+    rol = prof.role.name if prof and prof.role else 'Kurum yetkilisi'
+    etiket = 'CİMER şikayeti' if cimer else 'sorun'
+    bildirim_gonder_coklu(
+        _amirler(kayit, actor),
+        f"{rol} yeni {etiket} bildirdi — atama bekliyor: "
+        f"{kayit.location} — {baslik} ({santiye_adi})"[:300],
+        url, 'CIMER' if cimer else 'KUSUR'
+    )
+
+
+def _bildir_atama(kayit, actor):
+    """Admin/şef ustayı atadı -> ustaya iş bildirimi, bildiren kuruma 'atandı' bilgisi."""
+    _, url, baslik, usta = _kayit_bilgi(kayit)
+    if usta and usta != actor:
+        bildirim_gonder(
+            usta,
+            f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
+            url, 'GOREV'
+        )
+    if kayit.talep_eden and kayit.talep_eden != actor and usta:
+        usta_adi = usta.get_full_name() or usta.username
+        bildirim_gonder(
+            kayit.talep_eden,
+            f"Bildiriminiz {usta_adi} ustaya atandı: {kayit.location} — {baslik}"[:300],
+            url, 'GOREV'
+        )
+
+
+def _bildir_sonuc(kayit, olumlu, neden=''):
+    """İş sonuçlandı -> bildirimi yapan kurum yetkilisine sonuç bildirimi.
+    olumlu=True  -> iş tamamlandı ve onaylandı (kapatıldı)
+    olumlu=False -> talep reddedildi (nedeniyle birlikte)"""
+    if not kayit.talep_eden:
+        return
+    cimer, url, baslik, _ = _kayit_bilgi(kayit)
+    if olumlu:
+        mesaj = f"✅ Bildirdiğiniz iş tamamlandı ve onaylandı: {kayit.location} — {baslik}"
+    else:
+        mesaj = f"❌ Bildiriminiz reddedildi: {kayit.location} — {baslik}"
+        if neden:
+            mesaj += f" — Neden: {neden}"
+    bildirim_gonder(kayit.talep_eden, mesaj[:300], url, 'CIMER' if cimer else 'KUSUR')
+
+
+def _tarih_ayikla(metin):
+    """'2026-09-30' -> date. Geçersizse None."""
+    if not metin:
+        return None
+    try:
+        return datetime.strptime(metin.strip(), '%Y-%m-%d').date()
+    except (ValueError, AttributeError):
+        return None
