@@ -11,7 +11,7 @@ from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Pua
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, is_admin, user_santiye
-from .ortak import TekModelSayfalamaMixin, _bildir_sonuc, _bildir_yeni_is
+from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is
 
 
 class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
@@ -22,7 +22,15 @@ class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
 
     def get_queryset(self):
         # Rol + şantiye kapsamı tek merkezden (bkz. gorunur_cimerler)
-        return gorunur_cimerler(self.request.user)
+        qs = gorunur_cimerler(self.request.user)
+        # Arama DB'de süzer (tek model olduğu için _arama_filtresi'ne gerek yok).
+        return _arama_uygula(qs, _arama_terimi(self.request), CIMER_ARAMA_ALANLARI)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['arama'] = _arama_terimi(self.request)
+        ctx['arama_temiz'] = _arama_temiz_baglantisi(self.request)
+        return ctx
 
 
 # CİMER Şikayet Bildirimi Ekleme Görünümü

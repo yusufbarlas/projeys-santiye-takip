@@ -60,8 +60,10 @@
             <label>Ada</label>
             <select name="ada" class="ar-input">
                 <option value="">Tümü</option>
-                {# a.0 = kimlik (değer), a.1 = etiket (görünen ad). Ada adına göre
-                   süzmek aynı adlı adaları farklı şantiyelerden birleştirirdi. #}
+                {% comment %}
+                a.0 = kimlik (değer), a.1 = etiket (görünen ad). Ada adına göre
+                süzmek aynı adlı adaları farklı şantiyelerden birleştirirdi.
+                {% endcomment %}
                 {% for a in ada_list %}
                 <option value="{{ a.0 }}" {% if filtre.ada == a.0|stringformat:'s' %}selected{% endif %}>{{ a.1 }}</option>
                 {% endfor %}
@@ -104,11 +106,11 @@
 
     <!-- Liste -->
     <div class="glass-card ar-table-card">
+        {# Sonuç boş olsa da göster — yoksa arama terimini temizlemenin yolu kalmaz. #}
+        {% if kalemler or arama %}
+        {% include "_arama.html" with yer_tutucu="Başlık, konum, kişi ara..." %}
+        {% endif %}
         {% if kalemler %}
-        <div class="ar-search-wrap">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="ar-ara" class="ar-search" placeholder="Başlık, konum, kişi ara...">
-        </div>
         <div class="responsive-table-wrapper">
             <table class="dashboard-table" id="ar-tablo">
                 <thead>
@@ -154,26 +156,25 @@
         {% else %}
         <div class="empty-state">
             {% include "parts/bos_arsiv.svg" %}
+            {% if arama %}
+            <h3>Aramanızla eşleşen kayıt yok</h3>
+            <p>“{{ arama }}” için sonuç bulunamadı. Arama arşivin tamamında yapılır, yalnızca bu sayfada değil.</p>
+            <a href="?{{ arama_temiz }}" class="btn-secondary" style="margin-top: 1rem;">
+                <i class="fa-solid fa-xmark"></i> Aramayı Temizle
+            </a>
+            {% else %}
             <h3>Arşivde kayıt yok</h3>
             <p>Seçtiğiniz ölçütlere uyan tamamlanmış iş bulunamadı. Bir iş kapatıldığında otomatik olarak burada arşivlenir.</p>
+            {% endif %}
         </div>
         {% endif %}
     </div>
 </div>
 
-<script>
-(function () {
-    const kutu = document.getElementById('ar-ara');
-    if (!kutu) return;
-    const satirlar = document.querySelectorAll('#ar-tablo tbody tr');
-    kutu.addEventListener('input', function () {
-        const q = this.value.toLocaleLowerCase('tr');
-        satirlar.forEach(function (tr) {
-            tr.style.display = tr.innerText.toLocaleLowerCase('tr').includes(q) ? '' : 'none';
-        });
-    });
-})();
-</script>
+{% comment %}
+Arama JS'i KALDIRILDI: satır gizleme yalnızca açık sayfayı tarıyordu.
+Süzme artık sunucuda (bkz. _arama.html ve views/ortak.py).
+{% endcomment %}
 
 <style>
     .ar-container { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; max-width: 1300px; margin: 0 auto; }
@@ -211,10 +212,8 @@
     .btn-clear:hover { color: var(--text-primary); border-color: var(--text-muted); background: var(--bg-subtle); }
 
     .ar-table-card { padding: 1.25rem 0 0.5rem; }
-    .ar-search-wrap { position: relative; padding: 0 1.5rem 1rem; }
-    .ar-search-wrap i { position: absolute; left: 2.25rem; top: 0.7rem; color: var(--text-muted); font-size: 0.85rem; }
-    .ar-search { width: 100%; padding: 0.6rem 0.9rem 0.6rem 2.2rem; border-radius: var(--radius); border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font-size: 0.9rem; }
-    .ar-search:focus { outline: none; border-color: var(--primary); }
+    /* .ar-search* kaldırıldı — arama artık ortak `_arama.html` bileşenini kullanıyor
+       (stil tanımı styles.css "ARAMA / CANLI FİLTRE KUTUSU" bölümünde, tek yerde). */
 
     .responsive-table-wrapper { overflow-x: auto; }
     .ar-link { color: var(--text-primary); font-weight: 600; text-decoration: none; }

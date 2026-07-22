@@ -1,0 +1,41 @@
+{% comment %}
+Sunucu tarafı arama kutusu — sayfalanan listeler için.
+
+Eskiden arama TARAYICIDA çalışıyordu: JS satırların metnine bakıp eşleşmeyeni
+gizliyordu. Sayfalama gelince sessizce bozuldu, çünkü tarayıcıda yalnızca açık
+sayfanın satırları var — kullanıcı 3.000 kayıtlık arşivde arayıp "kayıt yok"
+görebiliyordu. Süzme artık veritabanında (bkz. views/ortak.py _arama_filtresi).
+
+Diğer filtreler (şantiye/ada/durum/tarih) gizli alan olarak taşınır; yoksa
+arama yapmak seçili filtreleri silerdi. 'sayfa' bilerek taşınmaz: yeni bir
+arama her zaman 1. sayfadan başlamalı, aksi halde 7. sayfada arama yapan
+kullanıcı 3 sonuçlu bir aramanın boş 7. sayfasını görürdü.
+
+Kullanan şablon `yer_tutucu` verir; view `arama` (aktif terim) ve `arama_temiz`
+(terimsiz sorgu dizesi) koyar.
+
+DİKKAT — bu açıklama {% templatetag openblock %} comment {% templatetag closeblock %}
+ile yazıldı, {% templatetag openbrace %}# ... #{% templatetag closebrace %} ile DEĞİL:
+Django'da o yorum biçimi TEK SATIRLIKTIR. Çok satıra yayılınca açılış işareti düz
+metne döner ve yorumun içindeki örnek etiketler GERÇEKTEN ÇALIŞIR. Bu dosyanın ilk
+hâlinde tam bu oldu: açıklamadaki örnek include satırı işletildi ve şablon kendini
+sonsuz kez include etti (RecursionError).
+{% endcomment %}
+<form method="get" class="list-search-bar list-search-form" role="search">
+    {% for anahtar, deger in request.GET.items %}
+        {% if anahtar != 'ara' and anahtar != 'sayfa' %}
+    <input type="hidden" name="{{ anahtar }}" value="{{ deger }}">
+        {% endif %}
+    {% endfor %}
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <input type="search" name="ara" class="list-search-input" value="{{ arama }}"
+           placeholder="{{ yer_tutucu|default:'Ara...' }}" aria-label="{{ yer_tutucu|default:'Ara' }}">
+    <span class="list-search-actions">
+        {% if arama %}
+        <a href="?{{ arama_temiz }}" class="list-search-clear" title="Aramayı temizle" aria-label="Aramayı temizle">
+            <i class="fa-solid fa-xmark"></i>
+        </a>
+        {% endif %}
+        <button type="submit" class="list-search-submit">Ara</button>
+    </span>
+</form>

@@ -121,6 +121,47 @@ class ViewsPaketiTest(SimpleTestCase):
                           f"{ad} kapsam.py'de olmalı — görünürlük tek merkezde")
 
 
+class SablonYorumuTest(SimpleTestCase):
+    """Çok satırlı `{# ... #}` yorumu YASAK — Django'da böyle bir şey yoktur.
+
+    Django'nun `{# ... #}` yorumu TEK SATIRLIKTIR. Çok satıra yayılınca lexer
+    onu yorum olarak tanımaz; açılış işareti düz metne döner. İki sonucu var
+    ve ikisi de sessizdir:
+
+      1. Açıklama metni sayfaya BASILIR. `yonetim_giris.html` içinde tam bu
+         oluyordu — telefon klavyesiyle ilgili geliştirici notu platform giriş
+         ekranında görünür metindi.
+
+      2. Daha kötüsü: yorumun içindeki örnek etiketler GERÇEKTEN ÇALIŞIR.
+         `_arama.html` ilk yazıldığında, açıklamadaki örnek kullanım satırı
+         (`include _arama.html`) işletildi ve şablon kendini sonsuz kez
+         include etti — RecursionError, üstelik hata mesajı sebebi hiç
+         göstermiyordu.
+
+    Çok satırlı açıklama için `{% comment %} ... {% endcomment %}` kullanılır.
+    """
+
+    SABLONLAR = os.path.join(os.path.dirname(KOK), 'templates')
+
+    def test_cok_satirli_kare_yorum_yok(self):
+        hatalar = []
+        for kok, _dizinler, dosyalar in os.walk(self.SABLONLAR):
+            for d in dosyalar:
+                if not d.endswith(('.html', '.js')):
+                    continue
+                yol = os.path.join(kok, d)
+                for no, satir in enumerate(io.open(yol, encoding='utf-8'), 1):
+                    # Açılışı olup aynı satırda kapanışı olmayan yorum.
+                    if '{#' in satir and '#}' not in satir.split('{#', 1)[1]:
+                        hatalar.append(
+                            f"{os.path.relpath(yol, self.SABLONLAR)}:{no}")
+        self.assertEqual(
+            hatalar, [],
+            "Çok satırlı {{# #}} yorumu Django'da YOKTUR — metin sayfaya basılır "
+            "ve içindeki etiketler çalışır. {{% comment %}} kullan:\n  "
+            + "\n  ".join(hatalar))
+
+
 class TestPaketiTest(SimpleTestCase):
     """Test paketinin kendisini koruyan denetimler."""
 
@@ -130,7 +171,7 @@ class TestPaketiTest(SimpleTestCase):
     #: toplanmadığı anlamına gelir (import hatası olan dosya hata vermez,
     #: sadece testleri kaybolur). Yeni test eklendikçe bu sayı artabilir;
     #: azalıyorsa sebebi araştırılmalı.
-    ASGARI_TEST_SAYISI = 225
+    ASGARI_TEST_SAYISI = 240
 
     def test_toplanan_test_sayisi_dusmemis(self):
         import unittest

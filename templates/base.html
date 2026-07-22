@@ -414,7 +414,14 @@
             });
         }
 
-        // Canlı arama/filtre — .list-search-input[data-target] ile bağlı tabloyu süzer
+        // Canlı arama/filtre — .list-search-input[data-target] ile bağlı tabloyu süzer.
+        //
+        // YALNIZCA SAYFALANMAYAN listeler içindir (ekip listesi, puantaj onayı):
+        // orada tüm satırlar zaten sayfadadır. Sayfalanan listelerde (panel, arşiv,
+        // CİMER) bu yaklaşım sessizce yanlış sonuç verir — tarayıcıda yalnızca açık
+        // sayfanın 50 satırı bulunur, dolayısıyla arama da yalnızca onları tarar.
+        // O ekranlar sunucu tarafı aramaya geçti (templates/_arama.html); oradaki
+        // kutuların data-target'ı YOKTUR, bu yüzden aşağıdaki döngü onlara bağlanmaz.
         document.querySelectorAll('.list-search-input').forEach(inp => {
             const table = document.querySelector(inp.getAttribute('data-target'));
             if (!table) return;

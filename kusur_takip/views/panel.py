@@ -11,7 +11,7 @@ from django.utils import timezone
 from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, secilebilir_santiyeler, user_santiye
-from .ortak import _ada_filtresi, _ada_secenekleri, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no
+from .ortak import _ada_filtresi, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no
 
 
 # Dashboard Görünümü
@@ -105,6 +105,14 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
             context['active_filter'] = status_filter
         else:
             context['active_filter'] = 'all'
+
+        # 4. Arama (?ara=) — DB'de süzer, bkz. _arama_filtresi.
+        # Durum filtresinden SONRA, yani üstteki sayaç kartlarından sonra uygulanır:
+        # kartlar bilerek kapsamın tamamını gösterir, liste ise süzülür. Durum
+        # filtresi de tam olarak böyle davranıyor; arama ondan farklı olmamalı.
+        kusur_qs, cimer_qs, arama = _arama_filtresi(self.request, kusur_qs, cimer_qs)
+        context['arama'] = arama
+        context['arama_temiz'] = _arama_temiz_baglantisi(self.request)
 
         # Tag and Combine (kapak fotoğrafı + usta için prefetch/select — N+1 önlenir)
         # SAYFALAMA: eskiden kapsamdaki TÜM kusur ve CİMER kayıtları belleğe alınıp

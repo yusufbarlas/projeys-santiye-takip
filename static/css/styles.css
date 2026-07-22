@@ -1121,6 +1121,55 @@ button[disabled], .btn-primary[disabled], .btn-danger[disabled], .btn-success[di
     box-shadow: 0 0 0 3px var(--primary-glow), var(--elev-1);
 }
 .list-search-input::placeholder { color: var(--text-muted); }
+
+/* Sunucu tarafı arama formu (bkz. templates/_arama.html). Soldaki büyüteç aynı
+   kalır; sağa "Ara" ve varsa "temizle" düğmesi gelir. Sayfalanan listelerde
+   arama sunucuda yapıldığı için gönderilmesi gerekir — tarayıcıda süzen eski
+   kutularda (.list-search-bar, form DEĞİL) bu düğmeler yoktur. */
+.list-search-form .list-search-input { padding-right: 6.5rem; }
+.list-search-actions {
+    position: absolute;
+    right: 0.4rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+/* `.list-search-bar i` ikonu sola sabitliyor; buradakiler akışta kalmalı. */
+.list-search-actions i {
+    position: static;
+    transform: none;
+    left: auto;
+    pointer-events: auto;
+    font-size: 0.95rem;
+}
+.list-search-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s;
+}
+.list-search-clear:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.list-search-submit {
+    padding: 0.45rem 0.9rem;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.2s;
+}
+.list-search-submit:hover { filter: brightness(1.1); }
+
 .list-search-empty {
     text-align: center;
     padding: 2rem;

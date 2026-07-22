@@ -141,11 +141,11 @@
 
     <!-- Kusur Tablosu / Listesi -->
     <div class="table-container glass-card">
+        {# Sonuç boş olsa da göster — yoksa arama terimini temizlemenin yolu kalmaz. #}
+        {% if tum_isler or arama %}
+        {% include "_arama.html" with yer_tutucu="Kusur, lokasyon veya usta ara..." %}
+        {% endif %}
         {% if tum_isler %}
-        <div class="list-search-bar">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="list-search-input" placeholder="Kusur, lokasyon veya usta ara..." data-target="#dashboardTable" data-empty="#dashboardEmpty">
-        </div>
         <div class="responsive-table-wrapper">
             <table class="dashboard-table" id="dashboardTable">
                 <thead>
@@ -245,15 +245,22 @@
                 </tbody>
             </table>
         </div>
-        <div class="list-search-empty" id="dashboardEmpty" style="display:none;">Aramanızla eşleşen kayıt bulunamadı.</div>
         {% include "_sayfalama.html" %}
         {% else %}
         <!-- Boş Durum (Empty State) -->
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-clipboard-question"></i></div>
+            {% if arama %}
+            <h3>Aramanızla eşleşen kayıt yok</h3>
+            <p>“{{ arama }}” için sonuç bulunamadı. Arama tüm kayıtlarda yapılır, yalnızca bu sayfada değil.</p>
+            <a href="?{{ arama_temiz }}" class="btn-secondary" style="margin-top: 1rem;">
+                <i class="fa-solid fa-xmark"></i> Aramayı Temizle
+            </a>
+            {% else %}
             <h3>Kayıt Bulunamadı</h3>
             <p>Seçilen kategoride veya size atananlar arasında şu anda kayıtlı herhangi bir kusur/eksik bulunmuyor.</p>
-            {% if user.userprofile.can_create_defect %}
+            {% endif %}
+            {% if not arama and user.userprofile.can_create_defect %}
             <a href="{% url 'kusur_ekle' %}" class="btn-primary" style="margin-top: 1rem;">
                 <i class="fa-solid fa-plus"></i> İlk Kusuru Bildir
             </a>

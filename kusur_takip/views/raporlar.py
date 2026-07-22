@@ -19,7 +19,7 @@ from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Pua
 from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 
 from .kapsam import KusurEkraniMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
-from .ortak import _ada_secenekleri, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
+from .ortak import _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
 
 
 # --- DIŞA AKTARMA (EXCEL/CSV + YAZDIRILABİLİR PDF RAPORU) ---
@@ -135,6 +135,7 @@ def _arsiv_filtreleri(request, ada_haric=False):
         'tur': request.GET.get('tur', ''),
         'bas': request.GET.get('bas', ''),
         'bit': request.GET.get('bit', ''),
+        'ara': _arama_terimi(request),
     }
 
     if f['santiye'].isdigit() and secilebilir.filter(id=f['santiye']).exists():
@@ -168,6 +169,11 @@ def _arsiv_filtreleri(request, ada_haric=False):
         cimer_qs = cimer_qs.none()
     elif f['tur'] == 'CIMER':
         kusur_qs = kusur_qs.none()
+
+    # Arama diğer filtrelerle AYNI yerde uygulanır; böylece ekran, yazdırma,
+    # Excel ve PDF hepsi aynı kümeyi görür. Kullanıcının arayıp sonra "Excel"e
+    # bastığında aradığından fazlasını indirmesi şaşırtıcı olurdu.
+    kusur_qs, cimer_qs, _terim = _arama_filtresi(request, kusur_qs, cimer_qs)
 
     kusur_qs = kusur_qs.select_related('santiye', 'assigned_to', 'approved_by').order_by('-updated_at')
     cimer_qs = cimer_qs.select_related('santiye', 'atanan_usta', 'approved_by').order_by('-created_at')
@@ -266,6 +272,8 @@ class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
             ).distinct(),
             key=lambda u: (u.get_full_name() or u.username),
         )
+        ctx['arama'] = f['ara']
+        ctx['arama_temiz'] = _arama_temiz_baglantisi(self.request)
         ctx['sorgu'] = self.request.GET.urlencode()
         ctx['now'] = timezone.now()
         return ctx

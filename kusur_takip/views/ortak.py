@@ -65,6 +65,80 @@ def _sayfa_baglantisi(request):
     return parametreler.urlencode()
 
 
+# --- ARAMA ---
+#
+# Arama eskiden TARAYICIDA çalışıyordu: JS satırların metnine bakıp eşleşmeyeni
+# gizliyordu. Sayfalama geldiğinde bu sessizce bozuldu — tarayıcıda yalnızca AÇIK
+# SAYFANIN satırları var, dolayısıyla arama da yalnızca o 50 kaydı tarıyordu.
+# Kullanıcı 3.000 kayıtlık arşivde arama yapıp "kayıt yok" görebiliyordu; hiçbir
+# hata da verilmiyordu. Artık süzme veritabanında yapılır.
+#
+# TÜRKÇE BÜYÜK/KÜÇÜK HARF: karşılaştırma bilerek DB'ye bırakılır. Django'nun
+# `icontains` lookup'ı PostgreSQL'de iki tarafa da UPPER() uygular; Türkçe
+# yerelde UPPER('ı')='I' ve UPPER('i')='İ' olduğundan noktalı/noktasız i ayrımı
+# korunur — Türkçede bunlar ZATEN ayrı harftir, yani doğru davranış budur.
+# Python'da lower()/upper() yapılırsa bu tutarlılık bozulur (bkz. CLAUDE.md).
+
+#: Arama kutusunun taradığı alanlar. `Kusur` ve `CimerSikayet` aynı bilgiyi farklı
+#: adlarla tutar (title/baslik, description/detay, assigned_to/atanan_usta); bu fark
+#: burada tek yerde çözülür ki her ekran kendi alan listesini yazmasın.
+#: Hepsi ileri yönlü FK (many-to-one) — satır çoğaltmaz, bu yüzden distinct() gerekmez.
+#:
+#: KONUM DİKKAT: `location` bir DB alanı DEĞİL, `ada - blok - daire - mahal`
+#: birleşiminden üretilen bir property'dir (bkz. models.py). `location__icontains`
+#: yazmak FieldError verir; konum araması dört FK'nin adına ayrı ayrı bakar.
+KUSUR_ARAMA_ALANLARI = (
+    'title', 'description', 'santiye__name',
+    'ada__ad', 'blok__ad', 'daire__ad', 'mahal__ad',
+    'assigned_to__first_name', 'assigned_to__last_name', 'assigned_to__username',
+)
+CIMER_ARAMA_ALANLARI = (
+    'baslik', 'detay', 'sikayet_no', 'hak_sahibi', 'santiye__name',
+    'ada__ad', 'blok__ad', 'daire__ad', 'mahal__ad',
+    'atanan_usta__first_name', 'atanan_usta__last_name', 'atanan_usta__username',
+)
+
+
+def _arama_terimi(request, parametre='ara'):
+    """?ara=... -> temizlenmiş metin (yoksa '')."""
+    return (request.GET.get(parametre) or '').strip()
+
+
+def _arama_uygula(qs, terim, alanlar):
+    """Verilen alanların herhangi birinde `terim` geçen kayıtlar."""
+    if not terim:
+        return qs
+    kosul = Q()
+    for alan in alanlar:
+        kosul |= Q(**{f'{alan}__icontains': terim})
+    return qs.filter(kosul)
+
+
+def _arama_temiz_baglantisi(request, parametre='ara'):
+    """Aramayı temizleyen bağlantının sorgu dizesi.
+
+    Diğer filtreler (şantiye/ada/durum/tarih) KORUNUR, yalnızca arama düşer —
+    kullanıcı aramayı iptal edince filtrelerini de kaybetmemeli. 'sayfa' da
+    düşer: terimsiz liste daha uzundur, eski sayfa numarası anlamsız kalır.
+    """
+    parametreler = request.GET.copy()
+    parametreler.pop(parametre, None)
+    parametreler.pop('sayfa', None)
+    return parametreler.urlencode()
+
+
+def _arama_filtresi(request, kusur_qs, cimer_qs, parametre='ara'):
+    """İkiz listelerde arama. Döner: (kusur_qs, cimer_qs, terim).
+
+    Terim boşsa queryset'ler DEĞİŞMEDEN döner — arama kutusuna dokunulmamış
+    ekranlarda fazladan hiçbir koşul eklenmez.
+    """
+    terim = _arama_terimi(request, parametre)
+    return (_arama_uygula(kusur_qs, terim, KUSUR_ARAMA_ALANLARI),
+            _arama_uygula(cimer_qs, terim, CIMER_ARAMA_ALANLARI),
+            terim)
+
+
 def _ada_secenekleri(kusur_qs, cimer_qs):
     """Kapsamdaki adalar: ([(id, etiket), ...], {id: ada_adi}).
 

@@ -20,11 +20,11 @@
 
     <!-- Şikayet Listesi Tablosu -->
     <div class="table-container glass-card" style="margin-top: 1rem;">
+        {# Sonuç boş olsa da göster — yoksa arama terimini temizlemenin yolu kalmaz. #}
+        {% if cimer_listesi or sikayetler or arama %}
+        {% include "_arama.html" with yer_tutucu="Şikayet, lokasyon veya usta ara..." %}
+        {% endif %}
         {% if cimer_listesi or sikayetler %}
-        <div class="list-search-bar" style="margin: 0 1.5rem 1rem;">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" class="list-search-input" placeholder="Şikayet, lokasyon veya usta ara..." data-target="#cimerTable" data-empty="#cimerEmpty">
-        </div>
         <div class="responsive-table-wrapper">
             <table class="dashboard-table" id="cimerTable">
                 <thead>
@@ -91,15 +91,22 @@
                 </tbody>
             </table>
         </div>
-        <div class="list-search-empty" id="cimerEmpty" style="display:none;">Aramanızla eşleşen kayıt bulunamadı.</div>
         {% include "_sayfalama.html" %}
         {% else %}
         <!-- Boş Durum (Empty State) -->
         <div class="empty-state">
             <div class="empty-icon" style="color: rgba(244, 63, 94, 0.4);"><i class="fa-solid fa-folder-open"></i></div>
+            {% if arama %}
+            <h3>Aramanızla eşleşen kayıt yok</h3>
+            <p>“{{ arama }}” için sonuç bulunamadı. Arama tüm kayıtlarda yapılır, yalnızca bu sayfada değil.</p>
+            <a href="?{{ arama_temiz }}" class="btn-secondary" style="margin-top: 1rem;">
+                <i class="fa-solid fa-xmark"></i> Aramayı Temizle
+            </a>
+            {% else %}
             <h3>Kayıt Bulunamadı</h3>
             <p>Seçilen kategoride veya size atananlar arasında şu anda kayıtlı herhangi bir CİMER şikayeti bulunmuyor.</p>
-            {% if user.userprofile.can_create_defect %}
+            {% endif %}
+            {% if not arama and user.userprofile.can_create_defect %}
             <a href="{% url 'cimer_ekle' %}" class="btn-primary" style="margin-top: 1rem;">
                 <i class="fa-solid fa-plus"></i> İlk CİMER Şikayetini Bildir
             </a>
