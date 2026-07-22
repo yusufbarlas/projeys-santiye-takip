@@ -4,10 +4,10 @@
 Personel SİLİNMEZ, ayrılır — iş geçmişi korunur."""
 from datetime import timedelta
 from django.contrib.auth.models import User
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, Puantaj, AyrilanPersonel, AtamaSuresi
 from openpyxl import load_workbook
 import io
 

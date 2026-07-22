@@ -185,6 +185,101 @@ class SablonYorumuTest(SimpleTestCase):
             + "\n  ".join(hatalar))
 
 
+class IkizAyrismaTest(SimpleTestCase):
+    """Kusur ve CİMER ikizdir; bu test ikisinin AYRIŞMASINI yakalar.
+
+    Neden birleştirmiyoruz: ikizlik bilinçli bir karardır. İki modeli tek koda
+    indirmek, CİMER'e özgü olanı (resmi süre, hak sahibi, tutanak) her yerde
+    özel duruma çevirir ve iki iş alanını birbirine kilitler. Bedeli kabul
+    edilmiştir — ama o bedel "birinde değiştirdiysen diğerinde de değiştir"
+    kuralının HATIRLANMASINA dayanıyordu, ki bu bir umuttur, güvence değil.
+
+    Burası o umudu güvenceye çevirir: ikisinin dışa dönük sözleşmesi (hangi
+    işlemleri kabul ettikleri) aynı kalmalıdır. Biri yeni bir adım kazanır ve
+    diğeri unutulursa test kırılır ve hangi tarafın eksik olduğunu söyler.
+
+    Bu, bu oturumda bizzat yaşandı: usta işi bitirirken video yükleyebilsin
+    diye yapılan değişikliğin CİMER karşılığı ayrıca elle eklenmek zorunda
+    kaldı — hiçbir şey hatırlatmıyordu.
+    """
+
+    SABLONLAR = os.path.join(os.path.dirname(KOK), 'templates')
+
+    @staticmethod
+    def _dosya(*parcalar):
+        return io.open(os.path.join(*parcalar), encoding='utf-8').read()
+
+    def test_view_islemleri_ayni(self):
+        """Durum güncelleme view'ları aynı `action` kümesini işlemeli."""
+        kusur = set(re.findall(r"action == '([a-z_]+)'",
+                               self._dosya(KOK, 'views', 'kusur.py')))
+        cimer = set(re.findall(r"action == '([a-z_]+)'",
+                               self._dosya(KOK, 'views', 'cimer.py')))
+        self.assertEqual(
+            kusur, cimer,
+            "Kusur ve CİMER akışları ayrıştı. Yalnız kusur'da: {} · yalnız "
+            "CİMER'de: {}. İkisi ikizdir; birine eklenen adım diğerine de "
+            "eklenmeli.".format(sorted(kusur - cimer) or '—',
+                                sorted(cimer - kusur) or '—'))
+
+    def test_sablon_islemleri_view_ile_ayni(self):
+        """Şablonun gönderdiği her işlemin view'da karşılığı olmalı — ve tersi.
+        Karşılığı olmayan buton sessizce 'Geçersiz işlem' döndürür."""
+        for tur, view_dosya, sablon in (('Kusur', 'kusur.py', 'kusur_detay.html'),
+                                        ('CİMER', 'cimer.py', 'cimer_detay.html')):
+            view = set(re.findall(r"action == '([a-z_]+)'",
+                                  self._dosya(KOK, 'views', view_dosya)))
+            html = set(re.findall(r'name="action" value="([a-z_]+)"',
+                                  self._dosya(self.SABLONLAR, sablon)))
+            self.assertEqual(view, html,
+                             f"{tur}: şablon ile view'ın işlem listesi uyuşmuyor "
+                             f"(view: {sorted(view)}, şablon: {sorted(html)})")
+
+    def test_ikiz_formlar_ayni_alanlari_ister(self):
+        """Kanıt/onay formları ikizdir; alan adları da aynı olmalı."""
+        formlar = self._dosya(KOK, 'forms', 'kusur.py') + self._dosya(KOK, 'forms', 'cimer.py')
+        for alan in ('baslangic_foto', 'baslangic_video',
+                     'completed_image', 'completed_video'):
+            self.assertEqual(
+                formlar.count(f'{alan} = '), 2,
+                f"'{alan}' alanı iki iş alanının birinde eksik ya da fazla")
+
+
+class GomuluStilTest(SimpleTestCase):
+    """Kayıt detay ekranlarının CSS'i şablona geri sızmamalı.
+
+    kusur_detay.html ve cimer_detay.html her biri ~479 satır gömülü CSS
+    taşıyordu ve ~425 satırı birebir aynıydı. Aynı olmalarına rağmen
+    ayrışmışlardı (biri tasarım değişkenlerine geçmiş, diğeri sabit
+    değerlerde kalmıştı) ve bir bileşene dokunmak iki dosyayı elle
+    düzenlemeyi gerektiriyordu.
+    """
+
+    SABLONLAR = os.path.join(os.path.dirname(KOK), 'templates')
+
+    #: Bu şablonların CSS'i styles.css'e taşındı; geri dönmemeli.
+    TEMIZ = ('kusur_detay.html', 'cimer_detay.html')
+
+    def test_detay_sablonlarinda_style_blogu_yok(self):
+        for ad in self.TEMIZ:
+            icerik = io.open(os.path.join(self.SABLONLAR, ad),
+                             encoding='utf-8').read()
+            self.assertNotIn(
+                '<style>', icerik,
+                f"{ad} yeniden gömülü CSS taşıyor. Ortak bileşen "
+                "static/css/styles.css'te tek yerde durur (bkz. CLAUDE.md).")
+
+    def test_tasinan_kurallar_styles_css_te(self):
+        """Taşıma sırasında satır kaybolmuş olmasın."""
+        css = io.open(os.path.join(os.path.dirname(KOK), 'static', 'css', 'styles.css'),
+                      encoding='utf-8').read()
+        for secici in ('.detail-grid', '.detail-header-bar', '.left-column', '.right-column',
+                       '.image-thumbnails-grid', '.thumbnail-wrapper', '.kanit-video',
+                       '.action-card', '.not-item', '.no-image-placeholder',
+                       '.status-tag.status-MASTER_CONTROL', '.status-tag.status-CONTROL'):
+            self.assertIn(secici, css, f"{secici} styles.css'te bulunamadı")
+
+
 class TestPaketiTest(SimpleTestCase):
     """Test paketinin kendisini koruyan denetimler."""
 

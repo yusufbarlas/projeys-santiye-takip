@@ -7,12 +7,12 @@ yardımcıları kullan. Doğrudan Kusur.objects.all() / CimerSikayet.objects.all
 üzerinden sorgu yazmak, kullanıcının panelde göremediği veriyi dosya olarak
 indirebilmesine yol açar — bu daha önce yaşanmış bir güvenlik hatasıdır ve
 testlerle korunmaktadır."""
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.shortcuts import redirect
+from django.contrib.auth.mixins import UserPassesTestMixin
 from django.contrib import messages
 from django.contrib.auth.models import User
-from django.db.models import Q, Min
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from django.db.models import Q
+from ..models import Kusur, Santiye, CimerSikayet
 
 
 # --- ŞANTİYE KAPSAM (VERİ İZOLASYONU) YARDIMCILARI ---

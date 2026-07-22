@@ -4,11 +4,10 @@ from PIL import Image
 from datetime import timedelta
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.forms import SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Ada, Blok, Daire, Mahal
 from openpyxl import load_workbook
 import io
 import shutil

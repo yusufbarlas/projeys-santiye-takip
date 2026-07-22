@@ -3,7 +3,7 @@
 
 Dosya adı `test_` ile BAŞLAMAZ, çünkü burada test yok; unittest bunu
 toplamamalı."""
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, SantiyeRolu, Ada, Blok, Daire, Mahal
 
 
 def _konum(santiye=None):

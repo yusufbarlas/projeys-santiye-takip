@@ -5,7 +5,6 @@
 diğerinde de karşılığı değişmelidir.
 """
 from django import forms
-from django.contrib.auth.models import User
 from django.db.models import Q
 
 from ..models import Kusur, Santiye

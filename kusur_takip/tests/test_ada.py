@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
 """Ada filtresi: aynı adlı adalar farklı şantiyelerde birleşmemeli."""
 from django.contrib.auth.models import User
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase
 from django.urls import reverse
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, Kusur, Ada, Blok, Daire, Mahal
 
-from .ortak import _konum
 
 
 class AdaFiltresiTest(TestCase):

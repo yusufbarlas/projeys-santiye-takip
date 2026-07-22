@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
 """Kontrol paneli ve İş Analizi — verinin özetlendiği iki ekran."""
-from datetime import datetime, timedelta
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import ListView, TemplateView
 import json
 from collections import defaultdict
 from django.contrib.auth.models import User
-from django.db.models import Q, Min
-from django.utils import timezone
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from django.db.models import Min
+from ..models import Kusur, KusurGecmisi, Santiye, CimerSikayet, CimerSikayetGecmisi
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, secilebilir_santiyeler, user_santiye
 from .ortak import _ada_filtresi, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no

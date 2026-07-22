@@ -5,13 +5,12 @@ Projenin en kritik kuralı budur ve görünürlük/şantiye-izolasyonu testleri 
 mantığını doğrudan RequestFactory ile çağırır."""
 from datetime import timedelta
 from django.contrib.auth.models import User
-from django.core.management import call_command
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, RequestFactory, Client
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.forms import SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
-from kusur_takip.views import DashboardView, SantiyeListView, is_admin, can_access_record, apply_santiye_scope
+from kusur_takip.forms import SantiyeForm
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj
+from kusur_takip.views import DashboardView, SantiyeListView, can_access_record, apply_santiye_scope
 import io
 
 from .ortak import _isler_basliklari, _konum, _sef_rol, _usta_rol

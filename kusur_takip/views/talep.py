@@ -3,15 +3,15 @@
 
 Yetkili ustasız bildirir, ustayı admin/şef atar, sonuç yetkiliye bildirim
 olarak döner (PENDING_ASSIGN / TALEP_RED dalları)."""
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import CreateView, TemplateView
 from django.contrib import messages
-from django.urls import reverse_lazy, reverse
+from django.urls import reverse_lazy
 from django.http import HttpResponseForbidden
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
-from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
+from ..models import Kusur, KusurGecmisi, KusurIlkGorseli, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetGecmisi
+from ..forms import KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 from .kapsam import DenetciRequiredMixin, RoleRequiredMixin, creatable_santiyeler, gorunur_cimerler, gorunur_kusurlar, is_admin, user_santiye
 from .ortak import _bildir_atama, _bildir_kurum_talebi, _bildir_sonuc

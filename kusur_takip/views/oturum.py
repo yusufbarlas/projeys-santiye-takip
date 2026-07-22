@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Giriş ve çıkış. Giriş, kaba kuvvet sınırlıdır (bkz. giris_sinirlama)."""
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from .. import giris_sinirlama

@@ -2,11 +2,11 @@
 """Puantaj (mesai/mola) ve konum doğrulama."""
 from datetime import timedelta
 from django.contrib.auth.models import User
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.forms import SantiyeForm, GorevAtaForm, TalepAtamaForm, KusurEkleForm, CimerSikayetEkleForm
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.forms import SantiyeForm
+from kusur_takip.models import Santiye, Puantaj, Mola
 
 from .ortak import _usta_rol
 

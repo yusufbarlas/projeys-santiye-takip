@@ -3,10 +3,10 @@
 from PIL import Image
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim, KusurIlkGorseli, KusurOnarimGorseli
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, AyrilanPersonel, KusurIlkGorseli, KusurOnarimGorseli
 from kusur_takip.views.raporlar import ARSIV_PDF_FOTOGRAF_SINIRI
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter

@@ -2,10 +2,10 @@
 """Şantiye yönetimi: tanımlama, personel atama, atama süreleri,
 şantiye arşivi ve silme."""
 from django.shortcuts import render, get_object_or_404, redirect
-from datetime import datetime, timedelta
+from datetime import timedelta
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView
 from django.contrib import messages
 from django.urls import reverse_lazy, reverse
 from django.http import HttpResponseForbidden
@@ -14,9 +14,9 @@ from django.db import transaction
 from django.utils import timezone
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Spacer, PageBreak
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
-from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
-from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
+from ..models import Kusur, UserProfile, Santiye, Puantaj, CimerSikayet, AtamaSuresi, bildirim_gonder, bildirim_gonder_coklu
+from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, pdf_gorsel_izgarasi
+from ..forms import SantiyeForm
 
 from .kapsam import AdminRequiredMixin, is_admin, santiye_calisanlari
 from .ortak import _admin_kullanicilar, _gorsel_kaynaklari, _tarih_ayikla

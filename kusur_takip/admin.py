@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from .models import (
     UserProfile, Kusur, KusurGecmisi, SantiyeRolu, Santiye,
     KusurOnarimGorseli, KusurKontrolGorseli, KusurBaslangicKaniti,
-    CimerSikayet, CimerSikayetGecmisi, CimerSikayetBaslangicKaniti,
+    CimerSikayet, CimerSikayetBaslangicKaniti,
     Puantaj, Mola, Bildirim,
     AyrilanPersonel, AtamaSuresi,
     Ada, Blok, Daire, Mahal,

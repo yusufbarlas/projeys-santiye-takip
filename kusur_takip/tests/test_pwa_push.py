@@ -1,11 +1,8 @@
 # -*- coding: utf-8 -*-
 """PWA kabuğu, web push abonelikleri ve eşzamanlı yazma."""
 from django.contrib.auth.models import User
-from django.db import connection
 from django.test import TestCase, RequestFactory, Client, override_settings
 from django.urls import reverse
-from kusur_takip import views
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
 
 
 class PWATest(TestCase):

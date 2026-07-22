@@ -5,18 +5,15 @@ Sorgu sayısını SABİTLEMEK işe yaramaz (fixture değişince kırılır); do�
 'veri büyüyünce sorgu sayısı değişmiyor'dur."""
 from datetime import timedelta
 from django.contrib.auth.models import User
-from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from kusur_takip import views
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
-import io
+from kusur_takip.models import Santiye, Kusur, CimerSikayet, Puantaj, KusurGecmisi, CimerSikayetGecmisi, Bildirim
 
 from .ortak import _konum, _sef_rol, _usta_rol
-from .test_ada import AdaFiltresiTest
 
 
 class IsAnaliziTest(TestCase):

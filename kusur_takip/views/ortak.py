@@ -5,13 +5,12 @@ iş bildirimleri, tarih ayıklama.
 Birden fazla modülün kullandığı her şey buraya konur; böylece kusur ve CİMER
 gibi ikiz akışlar aynı davranışı iki kez tanımlamaz."""
 import math
-from datetime import datetime, timedelta
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
+from datetime import datetime
 from collections import defaultdict
-from django.urls import reverse_lazy, reverse
+from django.urls import reverse
 from django.contrib.auth.models import User
-from django.db.models import Q, Min
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
+from django.db.models import Q
+from ..models import CimerSikayet, bildirim_gonder, bildirim_gonder_coklu
 
 
 #: Birleşik listelerde (kusur + CİMER) bir sayfada gösterilen kayıt sayısı.

@@ -10,10 +10,10 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.http import HttpResponse
-from django.test import TestCase, RequestFactory, Client, override_settings
+from django.test import TestCase, RequestFactory, override_settings
 from firmalar.models import DemoTalebi, Firma
 from kusur_takip.management.commands.kurulum import ORTAK_HESAPLAR, ROLLER, admin_sifresi
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, Ada, Mahal
 from kusur_takip.routers import FirmaRouter
 from kusur_takip.tenant import KAPSAM_GELISTIRME, KAPSAM_KIRACI, KAPSAM_VITRIN, SubdomainFirmaMiddleware, aktif_db, firma_db, istek_kapsami, subdomain_coz
 import io

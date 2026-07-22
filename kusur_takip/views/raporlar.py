@@ -3,20 +3,19 @@
 
 DİKKAT: dışa aktarım kümenin TAMAMINI verir, sayfalanmaz — eksik rapor indiren
 kullanıcı bunu fark etmez."""
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import redirect
 import csv
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponse
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, TemplateView, FormView
-from django.urls import reverse_lazy, reverse
+from django.views.generic import ListView, TemplateView
 from django.contrib.auth.models import User
-from django.db.models import Q, Min
+from django.db.models import Q
 from django.utils import timezone
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, Spacer, PageBreak
-from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Puantaj, Mola, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti, CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Bildirim, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, bildirim_gonder, bildirim_gonder_coklu, _sure_str
-from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
+from reportlab.platypus import Paragraph, Spacer
+from ..models import Kusur, Santiye, Puantaj, CimerSikayet
+from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 
 from .kapsam import KusurEkraniMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
 from .ortak import GORSEL_ILISKILERI, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _gorsel_kaynaklari, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
