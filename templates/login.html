@@ -51,7 +51,11 @@
 
                 <div class="form-group">
                     <label for="id_username">Kullanıcı Adı</label>
+                    {# Telefon klavyesi ilk harfi kendiliğinden büyütür ('usta' -> 'Usta'); #}
+                    {# kullanıcı adı büyük/küçük harfe duyarlı olduğu için giriş sessizce #}
+                    {# reddedilir. Sahadaki herkes telefondan girdiği için burası kritik. #}
                     <input type="text" name="username" autofocus maxlength="150" required
+                           autocapitalize="none" autocorrect="off" spellcheck="false"
                            id="id_username" class="form-control" placeholder="Kullanıcı adınız">
                     {% if form.username.errors %}
                     <span class="alan-hata">{{ form.username.errors.0 }}</span>

@@ -1,5 +1,4 @@
 from django.urls import path
-from django.contrib.auth import views as auth_views
 from django.views.generic import TemplateView
 from . import views
 
@@ -15,7 +14,8 @@ urlpatterns = [
     path('offline/', TemplateView.as_view(template_name='offline.html'), name='offline'),
     
     # Kimlik Doğrulama (Auth)
-    path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
+    # Deneme sınırlı giriş (bkz. views.SinirliLoginView) — düz LoginView değil.
+    path('login/', views.SinirliLoginView.as_view(), name='login'),
     path('logout/', views.logout_view, name='logout'),
     
     # Konum cascading (bağımlı dropdown) — Ada→Blok→Daire + Mahal (şantiye kapsamlı JSON)

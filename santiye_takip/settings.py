@@ -175,6 +175,20 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 
 
+# --- ÖNBELLEK ---
+# Şu an tek kullanıcısı giriş deneme sayaçlarıdır (kusur_takip/giris_sinirlama.py).
+# Yerel bellek süreç başınadır; gunicorn 3 worker ile çalıştığı için sayaçlar
+# worker'lara bölünür ve etkin sınır kabaca 3 katına çıkar. Kaba kuvvet için bu
+# yeterlidir. Sayfa/sorgu önbelleği amacıyla kullanılacaksa Redis'e geçilmelidir —
+# yerel bellek worker'lar arasında paylaşılmadığı için tutarsız sonuç verir.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'santiye-yerel',
+    }
+}
+
+
 # --- OTURUM ÇEREZİ — SESSION_COOKIE_DOMAIN ASLA AYARLANMAZ ---
 # Django varsayılanı (None) çerezi isteğin geldiği ALAN ADINA BİREBİR bağlar:
 # intek.projeys.com'da açılan oturum aslanyapi.projeys.com'a GÖNDERİLMEZ. Çok-kiracılı

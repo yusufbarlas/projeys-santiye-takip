@@ -13,6 +13,8 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from kusur_takip import giris_sinirlama
+
 from .models import DemoTalebi, Firma
 from .yetki import platform_yoneticisi_mi
 
@@ -100,14 +102,27 @@ def yonetim_giris(request):
 
     hata = None
     if request.method == "POST":
+        kullanici_adi = (request.POST.get("kullanici") or "").strip()
+
+        # Kaba kuvvet sınırı ŞİFRE KONTROLÜNDEN ÖNCE: kilitliyken doğru şifre bile
+        # kabul edilmemeli, yoksa saldırgan denemeye devam edebilirdi.
+        dakika = giris_sinirlama.kilitli_mi(request, kullanici_adi)
+        if dakika:
+            return render(request, "yonetim_giris.html",
+                          {"hata": giris_sinirlama.kilit_mesaji(dakika)})
+
         user = authenticate(request,
-                            username=(request.POST.get("kullanici") or "").strip(),
+                            username=kullanici_adi,
                             password=request.POST.get("sifre") or "")
         if user is not None and platform_yoneticisi_mi(user):
+            giris_sinirlama.basarili_giris(request, kullanici_adi)
             oturum_ac(request, user)
             return redirect("yonetim_panel")
         # Ayrım yapmıyoruz: "kullanıcı yok" ile "yetkin yok" aynı mesajı verir,
         # yoksa hangi adların var olduğu denenerek öğrenilebilirdi.
+        # Yetkisi olmayan geçerli hesap da başarısız sayılır — bu kapıda o da
+        # bir saldırı denemesidir.
+        giris_sinirlama.basarisiz_deneme(request, kullanici_adi)
         hata = "Kullanıcı adı veya şifre hatalı."
 
     return render(request, "yonetim_giris.html", {"hata": hata})
