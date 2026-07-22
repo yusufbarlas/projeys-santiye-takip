@@ -24,7 +24,11 @@ class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
         # Rol + şantiye kapsamı tek merkezden (bkz. gorunur_cimerler)
         qs = gorunur_cimerler(self.request.user)
         # Arama DB'de süzer (tek model olduğu için _arama_filtresi'ne gerek yok).
-        return _arama_uygula(qs, _arama_terimi(self.request), CIMER_ARAMA_ALANLARI)
+        qs = _arama_uygula(qs, _arama_terimi(self.request), CIMER_ARAMA_ALANLARI)
+        # İLK GİREN EN ÜSTTE — panelle aynı kural (bkz. panel.py'deki açıklama).
+        # Model varsayılanı ('-created_at') bilerek EZİLİYOR; varsayılanı
+        # değiştirmek `.first()` kullanan yerlerin anlamını sessizce ters çevirirdi.
+        return qs.order_by('created_at')
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

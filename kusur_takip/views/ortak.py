@@ -19,7 +19,7 @@ SAYFA_BOYUTU = 50
 
 
 def _birlesik_sayfa(kusur_qs, cimer_qs, sayfa_no, kusur_sirala, cimer_sirala,
-                    boyut=SAYFA_BOYUTU):
+                    boyut=SAYFA_BOYUTU, artan=False):
     """İki AYRI modelden tek sayfalık birleşik dilim + gerçek toplam.
 
     Django'nun Paginator'ı tek queryset ister. Burada iki model tek listede
@@ -34,9 +34,21 @@ def _birlesik_sayfa(kusur_qs, cimer_qs, sayfa_no, kusur_sirala, cimer_sirala,
     Sıralama alanları ayrı verilir çünkü iki modelde aynı ad taşımayabilir
     (arşivde kusur `updated_at`, CİMER `created_at` ile sıralanır).
 
+    `artan=True` → eskiden yeniye (ilk giren en üstte). Panelde bu kullanılır:
+    bir iş bitene kadar araya yeni iş girmesin, sıra gözden kaçmasın.
+
+    Sıralamayı queryset'lere BURADA uyguluyoruz. Çağıranın verdiği sıra ile
+    aşağıdaki Python sıralaması ayrı ayrı belirlenseydi ve biri değişip diğeri
+    unutulsaydı, dilimleme yanlış kayıtları getirirdi — hata vermeden, yalnızca
+    eksik/fazla satır olarak. Tek kaynak olsun diye ikisi de `artan`dan türüyor.
+
     Döner: (kalemler, sayfa_no, toplam, sayfa_sayisi)
     kalemler = [(nesne, tarih), ...] — çağıran bunu kendi biçimine dönüştürür.
     """
+    onek = '' if artan else '-'
+    kusur_qs = kusur_qs.order_by(f'{onek}{kusur_sirala}')
+    cimer_qs = cimer_qs.order_by(f'{onek}{cimer_sirala}')
+
     toplam = kusur_qs.count() + cimer_qs.count()
     sayfa_sayisi = max(1, math.ceil(toplam / boyut))
     sayfa_no = min(max(sayfa_no, 1), sayfa_sayisi)
@@ -44,7 +56,7 @@ def _birlesik_sayfa(kusur_qs, cimer_qs, sayfa_no, kusur_sirala, cimer_sirala,
     ust_sinir = sayfa_no * boyut          # offset + boyut
     parcalar = [(k, getattr(k, kusur_sirala)) for k in kusur_qs[:ust_sinir]]
     parcalar += [(c, getattr(c, cimer_sirala)) for c in cimer_qs[:ust_sinir]]
-    parcalar.sort(key=lambda x: x[1], reverse=True)
+    parcalar.sort(key=lambda x: x[1], reverse=not artan)
 
     baslangic = (sayfa_no - 1) * boyut
     return parcalar[baslangic:ust_sinir], sayfa_no, toplam, sayfa_sayisi

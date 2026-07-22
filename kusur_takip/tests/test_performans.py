@@ -240,8 +240,11 @@ class SayfalamaTest(TestCase):
         tarihler = []
         for sayfa in (1, 2):
             tarihler += [x.created_at for x in self._sayfa(sayfa)['tum_isler']]
-        self.assertEqual(tarihler, sorted(tarihler, reverse=True),
-                         "birleşik liste sayfalar boyunca yeniden-eskiye sıralı kalmalı")
+        # Panel FIFO'dur (ilk giren en üstte); yön test_siralama.py'de ayrıca
+        # doğrulanır. Buradaki asıl iddia YÖN değil, sıranın sayfa sınırında
+        # BOZULMAMASI: dilimleme yanlışsa sıra tam orada kırılır.
+        self.assertEqual(tarihler, sorted(tarihler),
+                         "birleşik liste sayfalar boyunca eskiden-yeniye sıralı kalmalı")
 
     def test_bozuk_sayfa_numarasi_cokmez(self):
         self._kusur('K0')

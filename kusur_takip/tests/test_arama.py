@@ -61,12 +61,12 @@ class PanelAramaTest(AramaTestTemeli):
 
         Eski (tarayıcı içi) arama yalnızca açık sayfayı tarardı; bu test o
         davranışta kırmızıdır. Sayfa boyutundan fazla kayıt üretilir ve aranan
-        kayıt bilerek EN ESKİ olarak bırakılır — panel yeniden eskiye
-        sıralandığı için ilk sayfada görünmez.
+        kayıt bilerek EN YENİ olarak bırakılır — panel eskiden yeniye
+        sıralandığı için (ilk giren en üstte) son sayfaya düşer.
         """
-        hedef = self._kusur('Zeminde çatlak var')
         for i in range(SAYFA_BOYUTU + 10):
             self._kusur(f'Sıradan kusur {i}')
+        hedef = self._kusur('Zeminde çatlak var')
 
         # Önce kanıtla: hedef gerçekten ilk sayfada DEĞİL.
         ilk_sayfa = self.client.get(reverse('dashboard'))

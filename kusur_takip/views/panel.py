@@ -118,10 +118,14 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         # SAYFALAMA: eskiden kapsamdaki TÜM kusur ve CİMER kayıtları belleğe alınıp
         # Python'da sıralanıyor ve şablonda tek sayfada basılıyordu. 10 bin kayıtlık
         # bir şantiyede her panel açılışı 10 bin nesne demekti.
+        # SIRALAMA: panelde İLK GİREN EN ÜSTTE (artan=True). Gerekçe iş akışıdır:
+        # kayıtlar girildikleri sırayla takip edilsin, bir iş kısım şefine gidene
+        # kadar araya yeni iş girip sırayı bozmasın. Arşiv bunun tersini korur —
+        # orada aranan "en son kapanan"dır.
         kalemler, sayfa_no, toplam_kayit, sayfa_sayisi = _birlesik_sayfa(
             kusur_qs.select_related('assigned_to').prefetch_related('ilk_gorseller'),
             cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller'),
-            _sayfa_no(self.request), 'created_at', 'created_at')
+            _sayfa_no(self.request), 'created_at', 'created_at', artan=True)
 
         cimer_status_map = {
             'PENDING_ASSIGN': 'PENDING_ASSIGN',
