@@ -204,19 +204,23 @@ def kusur_durum_guncelle(request, pk):
             kusur.status = new_status
             kusur.kapanis_notu = form.cleaned_data['kapanis_notu']
 
-            # Gelen tüm dosyaları alalım
+            # Kanıt foto ve/veya video olabilir; form en az birini garanti eder.
             files = request.FILES.getlist('completed_image')
+            videos = request.FILES.getlist('completed_video')
             if files:
                 kusur.completed_image = files[0] # Geriye dönük uyumluluk için ilk görseli tamamlanma fotoğrafı olarak kaydet
             kusur.save()
 
-            # Tüm dosyaları KusurOnarimGorseli olarak kaydet
+            # Tüm dosyaları KusurOnarimGorseli olarak kaydet (her satır tek medya)
             for f in files:
                 KusurOnarimGorseli.objects.create(defect=kusur, image=f)
+            for v in videos:
+                KusurOnarimGorseli.objects.create(defect=kusur, video=v)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kısım şefi kontrolüne gönderildi.")
         else:
-            messages.error(request, "Tamamlanma fotoğrafı ve kapanış notu yüklenmesi zorunludur.")
+            hata = form.non_field_errors() or form.errors.get('kapanis_notu')
+            messages.error(request, hata[0] if hata else "Kapanış notu ve en az bir fotoğraf/video zorunludur.")
             return redirect('kusur_detay', pk=pk)
 
     # 2. ONAYLAMA İŞLEMLERİ (Kısım Şefi veya Şantiye Şefi)

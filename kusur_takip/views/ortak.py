@@ -239,8 +239,10 @@ def _gorsel_kaynaklari(kalem):
     for k in kalem.baslangic_kanitlari.all():
         if k.image:
             seri.append((k.image, 'İşe başlama'))
+    # Onarım kanıtı da foto VEYA video olabilir; video PDF'e gömülemez, atlanır.
     for g in kalem.onarim_gorselleri.all():
-        seri.append((g.image, 'Onarım / yapılan iş'))
+        if g.image:
+            seri.append((g.image, 'Onarım / yapılan iş'))
     for g in kalem.kontrol_gorselleri.all():
         seri.append((g.image, 'Kontrol'))
     kaynaklar = []

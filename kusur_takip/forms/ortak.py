@@ -1,0 +1,178 @@
+# -*- coding: utf-8 -*-
+"""Formların paylaştığı altyapı: konum alanları, çoklu dosya alanları, kullanıcı
+süzgeçleri.
+
+Buradaki hiçbir sınıf tek başına bir ekrana ait değildir; kusur, CİMER, personel
+ve şantiye formlarının hepsi bunları kullanır.
+"""
+from django import forms
+from django.db.models import Q
+from django.contrib.auth.models import User
+
+from ..models import Santiye, Ada, Blok, Daire, Mahal
+
+
+class KonumAlanlariMixin(forms.Form):
+    """Ada / Blok / Daire / Mahal bağımlı (cascading) seçim alanları.
+
+    Konum artık serbest metin DEĞİL; adminin tanımladığı master-data'dan seçilir.
+    __init__'te `_konum_kur(santiye_qs)` çağrılır → queryset'ler şantiye kapsamına
+    daraltılır (izolasyon). `clean` hiyerarşi tutarlılığını sunucuda doğrular —
+    JS bypass edilse bile başka şantiyenin/adanın bloğu-dairesi kabul edilmez.
+    """
+    ada = forms.ModelChoiceField(
+        queryset=Ada.objects.none(), label="Ada", empty_label="— Ada seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_ada', 'data-konum': 'ada'}))
+    blok = forms.ModelChoiceField(
+        queryset=Blok.objects.none(), label="Blok", empty_label="— Önce ada seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_blok', 'data-konum': 'blok'}))
+    daire = forms.ModelChoiceField(
+        queryset=Daire.objects.none(), label="Daire", empty_label="— Önce blok seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_daire', 'data-konum': 'daire'}))
+    mahal = forms.ModelChoiceField(
+        queryset=Mahal.objects.none(), label="Mahal", empty_label="— Mahal seçiniz —",
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_mahal', 'data-konum': 'mahal'}))
+
+    def _konum_kur(self, santiye_qs):
+        ids = list(santiye_qs.values_list('id', flat=True)) if santiye_qs is not None else []
+        # Queryset'ler TÜM kapsam kadar geniştir (POST doğrulaması için); daraltmayı JS/AJAX yapar.
+        self.fields['ada'].queryset = Ada.objects.filter(santiye_id__in=ids).select_related('santiye')
+        self.fields['blok'].queryset = Blok.objects.filter(ada__santiye_id__in=ids)
+        self.fields['daire'].queryset = Daire.objects.filter(blok__ada__santiye_id__in=ids)
+        self.fields['mahal'].queryset = Mahal.objects.filter(santiye_id__in=ids)
+        # Açılır listede yalnızca adın kendisi görünsün (şantiye/hiyerarşi parantezi değil);
+        # şantiye zaten ayrıca seçildiğinden __str__'in ekstra bağlamı burada gereksiz.
+        for alan in ('ada', 'blok', 'daire', 'mahal'):
+            self.fields[alan].label_from_instance = lambda obj: obj.ad
+
+    def clean(self):
+        cleaned = super().clean()
+        ada = cleaned.get('ada')
+        blok = cleaned.get('blok')
+        daire = cleaned.get('daire')
+        mahal = cleaned.get('mahal')
+        if ada and blok and blok.ada_id != ada.id:
+            self.add_error('blok', "Seçilen blok bu adaya ait değil.")
+        if blok and daire and daire.blok_id != blok.id:
+            self.add_error('daire', "Seçilen daire bu bloğa ait değil.")
+        if ada and mahal and mahal.santiye_id != ada.santiye_id:
+            self.add_error('mahal', "Seçilen mahal bu şantiyeye ait değil.")
+        return cleaned
+
+
+def santiyelere_gore_filtrele(qs, santiye_ids):
+    """Kullanıcı queryset'ini verilen şantiyelere göre süzer.
+    Bir kişi birden fazla şantiyede çalışabilir (çoklu atama) — birincil şantiyesi,
+    ek atamaları ve şeflik yaptığı şantiyelerin tümü dikkate alınır."""
+    ids = list(santiye_ids) or [0]
+    return qs.filter(
+        Q(userprofile__santiyeler__id__in=ids)
+        | Q(userprofile__santiye_id__in=ids)
+        | Q(sef_santiyeler__id__in=ids)
+    ).distinct()
+
+
+def kullanici_santiye_adlari(user):
+    """Kişinin çalıştığı şantiyelerin adı, etiketlerde göstermek için."""
+    prof = getattr(user, 'userprofile', None)
+    if not prof:
+        return '—'
+    adlar = list(Santiye.objects.filter(id__in=prof.santiye_ids).values_list('name', flat=True))
+    return ', '.join(adlar) if adlar else '—'
+
+
+def usta_havuzu():
+    """Sahada işi YAPIP atanan işi görebilen kullanıcılar.
+
+    Bu iki yetkinin birlikte aranması bilinçlidir: şef/kısım şefi denetler
+    (işi yapmaz), denetçi (TOKİ/UBM) yalnızca izler, personel ise yalnızca
+    puantaj tutar (`can_view_defects=False`). Üçü de havuzun dışında kalır.
+    """
+    return User.objects.filter(
+        is_active=True,
+        userprofile__role__can_upload_completed_image=True,
+        userprofile__role__can_view_defects=True,
+    )
+
+
+class AtanacakKisiSelect(forms.Select):
+    """Görev atama listesinde her kişi seçeneğine çalıştığı şantiye id'lerini
+    `data-santiyeler` olarak ekler; şablon JS'i seçilen şantiyeye göre kişi
+    listesini daraltır (sadece o şantiyede çalışanlar görünür)."""
+    santiye_haritasi = {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        try:
+            uid = int(str(value))
+        except (TypeError, ValueError):
+            uid = None
+        if uid is not None:
+            ids = self.santiye_haritasi.get(uid, [])
+            option['attrs']['data-santiyeler'] = ','.join(str(i) for i in ids)
+        return option
+
+
+class MultipleFileInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', MultipleFileInput(attrs={'multiple': True, 'class': 'form-control', 'accept': 'image/*'}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            result = [single_file_clean(d, initial) for d in data]
+        else:
+            result = single_file_clean(data, initial)
+        return result
+
+
+# --- Video yükleme (iki aşamalı kanıt akışı) ---
+# Video SIKIŞTIRILMAZ; yalnızca boyut + tip doğrulaması yapılır. nginx tarafında
+# client_max_body_size da yükseltilmelidir (bkz. deploy/nginx-santiye.conf).
+VIDEO_AZAMI_BOYUT = 200 * 1024 * 1024  # 200 MB
+VIDEO_IZINLI_UZANTILAR = ('.mp4', '.mov', '.m4v', '.webm')
+VIDEO_IZINLI_TIPLER = ('video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', '')
+
+
+def _video_dogrula(dosya):
+    """Tek bir yüklenen video dosyasını boyut ve tip açısından doğrular."""
+    if dosya.size > VIDEO_AZAMI_BOYUT:
+        mb = VIDEO_AZAMI_BOYUT // (1024 * 1024)
+        raise forms.ValidationError(f"Video en fazla {mb} MB olabilir. Lütfen daha kısa/küçük bir video yükleyin.")
+    ad = (dosya.name or '').lower()
+    tip = getattr(dosya, 'content_type', '') or ''
+    # Mobil tarayıcılar content_type'ı boş/yanlış gönderebildiğinden uzantı ile de kontrol edilir.
+    if not ad.endswith(VIDEO_IZINLI_UZANTILAR) and tip not in VIDEO_IZINLI_TIPLER:
+        raise forms.ValidationError("Geçersiz video biçimi. Yalnızca MP4, MOV, M4V veya WEBM kabul edilir.")
+    return dosya
+
+
+class MultipleVideoField(forms.FileField):
+    """Çoklu video yükleme alanı (MultipleImageField'in video karşılığı)."""
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', MultipleFileInput(attrs={'multiple': True, 'class': 'form-control', 'accept': 'video/*'}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            return [_video_dogrula(single_file_clean(d, initial)) for d in data]
+        return _video_dogrula(single_file_clean(data, initial))
+
+
+def en_az_bir_medya(cleaned, foto_alani, video_alani, mesaj):
+    """Kanıt zorunluluğunun ortak kuralı: foto VEYA video, en az biri.
+
+    İki aşamada da (işe başlama, işi bitirme) ve iki iş alanında da (kusur,
+    CİMER) aynı kural geçerli olduğu için tek yerde durur; birinde değişip
+    diğerinde unutulmasın."""
+    fotolar = cleaned.get(foto_alani) or []
+    videolar = cleaned.get(video_alani) or []
+    if not fotolar and not videolar:
+        raise forms.ValidationError(mesaj)
+    return cleaned

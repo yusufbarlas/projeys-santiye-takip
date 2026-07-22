@@ -563,6 +563,20 @@ def _dosyayi_sil(alan):
             pass
 
 
+def _medyalari_sil(kalem):
+    """Bir kusur/CİMER kaydının TÜM medya dosyalarını diskten siler.
+
+    İlişki adları iki modelde de aynı olduğu için tek yardımcı ikisine yeter
+    (bkz. ortak.GORSEL_ILISKILERI). Başlangıç ve onarım kanıtlarında satır başına
+    foto VEYA video bulunabilir; ikisi de denenir, boş olan sessizce geçilir.
+    Eskiden `baslangic_kanitlari` bu temizlikte hiç yoktu — satır CASCADE ile
+    gidiyor ama dosya diskte kalıyordu."""
+    for ad in ('ilk_gorseller', 'baslangic_kanitlari', 'onarim_gorselleri', 'kontrol_gorselleri'):
+        for g in getattr(kalem, ad).all():
+            _dosyayi_sil(getattr(g, 'image', None))
+            _dosyayi_sil(getattr(g, 'video', None))
+
+
 @login_required
 def santiye_sil(request, pk):
     """Şantiyeyi ve ona bağlı tüm veriyi (fotoğraflar dahil) kalıcı olarak siler.
@@ -590,11 +604,9 @@ def santiye_sil(request, pk):
             for k in kusurlar:
                 _dosyayi_sil(k.initial_image)
                 _dosyayi_sil(k.completed_image)
-                for g in list(k.ilk_gorseller.all()) + list(k.onarim_gorselleri.all()) + list(k.kontrol_gorselleri.all()):
-                    _dosyayi_sil(g.image)
+                _medyalari_sil(k)
             for c in cimerler:
-                for g in list(c.ilk_gorseller.all()) + list(c.onarim_gorselleri.all()) + list(c.kontrol_gorselleri.all()):
-                    _dosyayi_sil(g.image)
+                _medyalari_sil(c)
             _dosyayi_sil(santiye.kapak)
 
             # 2) Personeli ayır — hesaplar SİLİNMEZ, yalnızca bu şantiyeyle bağı kopar

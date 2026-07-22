@@ -52,11 +52,11 @@
             {% if form.santiye.field.queryset.exists %}
             <div class="form-group">
                 <label for="{{ form.santiye.id_for_label }}">
-                    <i class="fa-solid fa-helmet-safety"></i> Şantiye
+                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
                 </label>
                 {{ form.santiye }}
                 {% if form.santiye.errors %}<div class="form-error">{{ form.santiye.errors }}</div>{% endif %}
-                <small class="form-help">Kişi birden fazla şantiyede çalışıyorsa görevin hangi şantiye için açıldığını seçin. Boş bırakırsanız birincil şantiyesi kullanılır.</small>
+                <small class="form-help">Görevin hangi şantiye için açıldığını seçin. Kişi birden fazla şantiyede çalışıyor olabilir.</small>
             </div>
             {% endif %}
 

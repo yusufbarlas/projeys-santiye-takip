@@ -67,48 +67,71 @@ class ModulBoyutuTest(SimpleTestCase):
             "ekle.)".format(SATIR_SINIRI, "\n  ".join(asanlar)))
 
 
-class ViewsPaketiTest(SimpleTestCase):
-    """views/ paketinin bölünmüş yapısını koruyan denetimler."""
+class BolunmusPaketTestKarmasi:
+    """Bölünmüş bir paketin (views/, forms/) yapısını koruyan ortak denetimler.
 
-    VIEWS = os.path.join(KOK, 'views')
+    Alt sınıf `PAKET` (dizin adı) ve `ASGARI_MODUL` belirtir. Karma bir
+    SimpleTestCase DEĞİLDİR; yoksa unittest onu kendi başına da toplar ve
+    testler PAKET tanımsız olduğu için patlardı."""
 
-    def _views_modulleri(self):
-        return [d for d in os.listdir(self.VIEWS)
+    PAKET = None
+    ASGARI_MODUL = 3
+
+    @property
+    def _dizin(self):
+        return os.path.join(KOK, self.PAKET)
+
+    def _moduller(self):
+        return [d for d in os.listdir(self._dizin)
                 if d.endswith('.py') and d != '__init__.py']
 
-    def test_views_tek_dosyaya_geri_donmemis(self):
-        self.assertTrue(os.path.isdir(self.VIEWS),
-                        "views bir paket olmalı, tek dosya değil")
-        self.assertGreater(len(self._views_modulleri()), 5)
+    def test_tek_dosyaya_geri_donmemis(self):
+        self.assertTrue(os.path.isdir(self._dizin),
+                        f"{self.PAKET} bir paket olmalı, tek dosya değil")
+        self.assertGreater(len(self._moduller()), self.ASGARI_MODUL)
 
     def test_init_tum_modulleri_disa_acar(self):
-        """Bir modül eklenip __init__'e yazılmazsa urls.py onu bulamaz ve hata
-        ancak o adrese girildiğinde ortaya çıkar."""
-        init = io.open(os.path.join(self.VIEWS, '__init__.py'),
+        """Bir modül eklenip __init__'e yazılmazsa onu import eden yer bulamaz
+        ve hata ancak o kod yolu çalıştığında ortaya çıkar."""
+        init = io.open(os.path.join(self._dizin, '__init__.py'),
                        encoding='utf-8').read()
-        for dosya in self._views_modulleri():
+        for dosya in self._moduller():
             self.assertIn(f"from .{dosya[:-3]} import", init,
-                          f"views/{dosya} __init__.py'de dışa açılmamış")
+                          f"{self.PAKET}/{dosya} __init__.py'de dışa açılmamış")
 
     def test_govde_ici_goreli_importlar_ust_pakete_bakar(self):
         """Modüller bir alt dizine indiğinde `from .models import X` artık
-        views paketinin İÇİNDE aranır (kusur_takip.views.models). Dosya
-        başındaki importlar bölme sırasında düzeltildi ama fonksiyon
-        içindekiler gözden kaçmıştı ve çalışma anında patladı."""
-        kardesler = {d[:-3] for d in self._views_modulleri()}
+        paketin İÇİNDE aranır (kusur_takip.views.models). Dosya başındaki
+        importlar bölme sırasında düzeltildi ama fonksiyon içindekiler gözden
+        kaçmıştı ve çalışma anında patladı."""
+        kardesler = {d[:-3] for d in self._moduller()}
         hatalar = []
-        for dosya in self._views_modulleri():
-            yol = os.path.join(self.VIEWS, dosya)
+        for dosya in self._moduller():
+            yol = os.path.join(self._dizin, dosya)
             for no, satir in enumerate(io.open(yol, encoding='utf-8'), 1):
                 m = re.match(r'^\s+from \.(\w+) import', satir)
                 if m and m.group(1) not in kardesler:
-                    hatalar.append(f"views/{dosya}:{no} -> {satir.strip()}")
+                    hatalar.append(f"{self.PAKET}/{dosya}:{no} -> {satir.strip()}")
                 if re.match(r'^\s+from \. import', satir):
-                    hatalar.append(f"views/{dosya}:{no} -> {satir.strip()}")
+                    hatalar.append(f"{self.PAKET}/{dosya}:{no} -> {satir.strip()}")
         self.assertEqual(
             hatalar, [],
             "Gövde içi göreli importlar üst pakete bakmalı (..models gibi):\n  "
             + "\n  ".join(hatalar))
+
+
+class FormsPaketiTest(BolunmusPaketTestKarmasi, SimpleTestCase):
+    """forms.py 806 satıra ulaşınca konuya göre bölündü (ortak/kusur/cimer/
+    personel/santiye)."""
+    PAKET = 'forms'
+
+
+class ViewsPaketiTest(BolunmusPaketTestKarmasi, SimpleTestCase):
+    """views/ paketinin bölünmüş yapısını koruyan denetimler."""
+    PAKET = 'views'
+    ASGARI_MODUL = 5
+
+    VIEWS = os.path.join(KOK, 'views')
 
     def test_gorunurluk_kurallari_kapsam_modulunde(self):
         """Projenin en kritik kuralı 'kim neyi görür' tek merkezde durmalı.

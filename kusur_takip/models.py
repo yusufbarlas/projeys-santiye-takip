@@ -414,8 +414,16 @@ class KusurOnarimGorseli(models.Model):
         related_name='onarim_gorselleri',
         verbose_name="Kusur"
     )
-    image = models.ImageField(upload_to='kusurlar/tamamlanan/', verbose_name="Onarım Fotoğrafı")
+    # Her satır TEK medya taşır: image DOLU ise foto, video DOLU ise video.
+    # Başlangıç kanıtıyla (KusurBaslangicKaniti) aynı kalıp — usta işi bitirirken
+    # foto, video ya da ikisini birden yükleyebilir.
+    image = models.ImageField(upload_to='kusurlar/tamamlanan/', blank=True, null=True, verbose_name="Onarım Fotoğrafı")
+    video = models.FileField(upload_to='kusurlar/tamamlanan_video/', blank=True, null=True, verbose_name="Onarım Videosu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    @property
+    def is_video(self):
+        return bool(self.video)
 
     def __str__(self):
         return f"Onarım Görseli #{self.id} ({self.defect.title})"
@@ -688,8 +696,14 @@ class CimerSikayetOnarimGorseli(models.Model):
         related_name='onarim_gorselleri',
         verbose_name="CİMER Şikayeti"
     )
-    image = models.ImageField(upload_to='cimer/tamamlanan/', verbose_name="Onarım Fotoğrafı")
+    # İkizi KusurOnarimGorseli ile aynı: image VEYA video dolu olur.
+    image = models.ImageField(upload_to='cimer/tamamlanan/', blank=True, null=True, verbose_name="Onarım Fotoğrafı")
+    video = models.FileField(upload_to='cimer/tamamlanan_video/', blank=True, null=True, verbose_name="Onarım Videosu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
+
+    @property
+    def is_video(self):
+        return bool(self.video)
 
     class Meta:
         verbose_name = "CİMER Şikayeti Onarım Görseli"

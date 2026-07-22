@@ -435,6 +435,56 @@ class GorevAtamaTest(TestCase):
         self.assertIn('data-santiyeler', html)
         self.assertIn(str(self.a.id), html)
 
+    # --- Şantiye ZORUNLU (sessiz varsayılan hatası) ---
+
+    def test_santiyesiz_gorev_atama_reddedilir(self):
+        """Şantiye boş bırakılınca kayıt sessizce kişinin birincil şantiyesine
+        düşüyordu; kullanıcı seçim yaptığını sanıp başka şantiyeye görev açabiliyordu."""
+        veri = self._form_veri(self.usta_a, self.a)
+        veri.pop('santiye')
+        form = GorevAtaForm(data=veri, request_user=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn('santiye', form.errors)
+
+    def test_santiyesiz_kusur_ve_cimer_reddedilir(self):
+        santiye_qs = Santiye.objects.filter(id=self.a.id)
+        kn = _konum(self.a)
+        ortak = {'ada': kn['ada'].id, 'blok': kn['blok'].id,
+                 'daire': kn['daire'].id, 'mahal': kn['mahal'].id}
+
+        kusur_form = KusurEkleForm(data={
+            'title': 'K', 'description': 'x', 'assigned_to': self.usta_a.id, **ortak,
+        }, santiye_qs=santiye_qs)
+        self.assertFalse(kusur_form.is_valid())
+        self.assertIn('santiye', kusur_form.errors)
+
+        cimer_form = CimerSikayetEkleForm(data={
+            'baslik': 'C', 'sikayet_no': '1', 'hak_sahibi': 'A', 'telefon': '5',
+            'detay': 'x', 'atanan_usta': self.usta_a.id,
+            'resmi_sure_sonu': '2026-12-31', **ortak,
+        }, santiye_qs=santiye_qs)
+        self.assertFalse(cimer_form.is_valid())
+        self.assertIn('santiye', cimer_form.errors)
+
+    def test_tek_santiyede_secim_hazir_gelir(self):
+        """Zorunluluk ekstra tıklama getirmesin: tek şantiyesi olanda alan dolu başlar."""
+        form = KusurEkleForm(santiye_qs=Santiye.objects.filter(id=self.a.id))
+        self.assertEqual(form.fields['santiye'].initial, self.a)
+        self.assertTrue(form.fields['santiye'].required)
+
+    # --- Kayıt açarken fotoğraf ZORUNLU DEĞİL ---
+
+    def test_fotografsiz_kusur_acilabilir(self):
+        """Kaydı açan şef/admin masadan bildirim alabilir; kanıt yükümlülüğü ustadadır."""
+        kn = _konum(self.a)
+        form = KusurEkleForm(data={
+            'title': 'K', 'description': 'x', 'santiye': self.a.id,
+            'assigned_to': self.usta_a.id,
+            'ada': kn['ada'].id, 'blok': kn['blok'].id,
+            'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
+        }, santiye_qs=Santiye.objects.filter(id=self.a.id))
+        self.assertTrue(form.is_valid(), form.errors.as_text())
+
 
 
 class IkiAsamaliKanitAkisiTest(TestCase):
@@ -551,6 +601,49 @@ class IkiAsamaliKanitAkisiTest(TestCase):
         self.kusur.refresh_from_db()
         self.assertEqual(self.kusur.status, 'IN_PROGRESS', 'kapanış notu zorunlu')
 
+    def test_bitirme_yalnizca_videoyla_yapilabilir(self):
+        """Kanıtın biçimi serbesttir: usta elinde foto yoksa yalnız video yükleyip
+        işi bitirebilir. Eskiden fotoğraf zorunluydu ve video hiç kabul edilmiyordu."""
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'completed_video': self._video(),
+                'kapanis_notu': 'Videoya çekildi',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'MASTER_CONTROL')
+        self.assertEqual(self.kusur.onarim_gorselleri.count(), 1)
+        self.assertTrue(self.kusur.onarim_gorselleri.first().is_video)
+
+    def test_bitirmede_foto_ve_video_birlikte_yuklenebilir(self):
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'completed_image': self._foto(),
+                'completed_video': self._video(), 'kapanis_notu': 'ikisi de var',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'MASTER_CONTROL')
+        self.assertEqual(self.kusur.onarim_gorselleri.count(), 2)
+        videolu = [g for g in self.kusur.onarim_gorselleri.all() if g.is_video]
+        self.assertEqual(len(videolu), 1, 'tam olarak bir video kanıtı olmalı')
+
+    def test_medyasiz_bitirme_reddedilir(self):
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        with override_settings(MEDIA_ROOT=self.gecici_medya):
+            self._giris()
+            self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+                'action': 'complete', 'kapanis_notu': 'Not var ama kanıt yok',
+            })
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'IN_PROGRESS', 'en az bir foto/video zorunlu')
+        self.assertEqual(self.kusur.onarim_gorselleri.count(), 0)
+
     # --- VIDEO DOĞRULAMA ---
 
     def test_gecersiz_video_bicimi_reddedilir(self):
@@ -563,7 +656,8 @@ class IkiAsamaliKanitAkisiTest(TestCase):
 
     def test_cok_buyuk_video_boyutu_reddedilir(self):
         from django.core.exceptions import ValidationError
-        from kusur_takip.forms import _video_dogrula, VIDEO_AZAMI_BOYUT
+        # Paket içi özel yardımcı; dışa açılmadığı için kendi modülünden alınır.
+        from kusur_takip.forms.ortak import _video_dogrula, VIDEO_AZAMI_BOYUT
 
         class SahteDosya:
             name = 'buyuk.mp4'

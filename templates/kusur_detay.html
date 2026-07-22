@@ -142,9 +142,13 @@
                         {% if kusur.onarim_gorselleri.exists %}
                             <div class="image-thumbnails-grid">
                                 {% for gorsel in kusur.onarim_gorselleri.all %}
-                                    <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
-                                        <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
-                                    </a>
+                                    {% if gorsel.is_video %}
+                                        <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                                    {% else %}
+                                        <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
+                                            <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
+                                        </a>
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         {% elif kusur.completed_image %}
@@ -244,7 +248,11 @@
                                 <div class="form-group">
                                     <label for="id_completed_image"><i class="fa-solid fa-camera"></i> Tamamlanma Fotoğrafı Seçiniz:</label>
                                     {{ tamamla_form.completed_image }}
-                                    <small class="form-help" style="margin-top: 5px;">Kusuru giderdiğinize dair yaptığınız imalatın fotoğrafını yüklemeniz zorunludur.</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="id_completed_video"><i class="fa-solid fa-video"></i> Tamamlanma Videosu:</label>
+                                    {{ tamamla_form.completed_video }}
+                                    <small class="form-help" style="margin-top: 5px;">Yaptığınız imalatın kanıtı zorunludur: en az bir fotoğraf <strong>veya</strong> video yükleyin (ikisini birden de yükleyebilirsiniz). Video en fazla 200 MB olabilir.</small>
                                 </div>
                                 <div class="form-group">
                                     <label for="id_kapanis_notu"><i class="fa-solid fa-pen"></i> Kapanış Notu (zorunlu):</label>

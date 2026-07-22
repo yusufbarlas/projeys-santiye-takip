@@ -173,14 +173,16 @@ def cimer_durum_guncelle(request, pk):
             sikayet.kapanis_notu = form.cleaned_data['kapanis_notu']
             sikayet.save()
 
-            # Çoklu görselleri kaydet
-            files = request.FILES.getlist('completed_image')
-            for f in files:
+            # Kanıt foto ve/veya video olabilir; form en az birini garanti eder.
+            for f in request.FILES.getlist('completed_image'):
                 CimerSikayetOnarimGorseli.objects.create(defect=sikayet, image=f)
+            for v in request.FILES.getlist('completed_video'):
+                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
         else:
-            messages.error(request, "Tamamlanma fotoğrafı ve kapanış notu yüklenmesi zorunludur.")
+            hata = form.non_field_errors() or form.errors.get('kapanis_notu')
+            messages.error(request, hata[0] if hata else "Kapanış notu ve en az bir fotoğraf/video zorunludur.")
             return redirect('cimer_detay', pk=pk)
 
     # 2. ŞEF ONAY/KONTROLÜ
