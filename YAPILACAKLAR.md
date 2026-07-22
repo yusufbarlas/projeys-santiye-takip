@@ -4,9 +4,28 @@ Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burad
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 **Son güncelleme:** 22 Temmuz 2026
-**Canlı durum:** `bca845a` deploy edildi · 233 test yeşil · 3 veritabanı göç etti
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**. Liste bu gerçeğe göre sıralandı.
+
+---
+
+## ⚠️ CANLIDA NE VAR, KODDA NE VAR — önce buraya bak
+
+İkisi AYNI DEĞİL. Bu ayrım kaybolursa "düzelttik" denen bir şeyin kullanıcıda hâlâ
+bozuk olduğu fark edilmez.
+
+| | Durum |
+|---|---|
+| **Canlıdaki uygulama** | `bca845a` — 22 Tem sabahı deploy edildi |
+| **Yerel `main`** | `300b497` — **3 commit deploy EDİLMEDİ** (`b1f2b9a`, `6d6a0dc`, `300b497`) |
+| **İstisna** | Yedek betiği sunucuda **elle kuruldu**, yani o iş canlıda çalışıyor |
+| **Testler** | 253 test, iki turda da yeşil |
+| **Uzak depo** | **YOK** — kod yalnızca bu diskte (madde 3) |
+
+**Deploy bekleyen davranış değişiklikleri:** sunucu tarafı arama · Excel'de düz satır
+yükseklikleri · arşiv PDF'inde fotoğraflar · iki şablondaki görünür yorum metni.
+Deploy komutları `deploy/DEPLOY.md` içinde; servis çalışanı `st-v5` olduğu için
+kullanıcıların tarayıcısı yeni CSS'i alacak.
 
 ---
 
@@ -31,12 +50,30 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 
 # ŞİMDİ — canlı testten önce
 
+Numaralar sabittir; biten madde numarası boşalır. Tam tablo:
+
+| No | İş | Durum |
+|---|---|---|
+| 1 | Yedeğin geri yüklendiğini kanıtla | ✅ Bitti — canlıda |
+| 2 | Yedeği kim tetikliyor, bul | ✅ Bitti — canlıda |
+| 3 | Uzak depo (private GitHub) | ⏸️ **Aşağıda** — kullanıcı günün sonuna bıraktı |
+| 4 | Sentry (hata izleme) | ⏸️ **ERTELENDİ bölümünde** — kullanıcı erteledi |
+| 5 | Arama sunucuya | ✅ Kodda — deploy bekliyor |
+| 6 | Excel'de şişen hücreler | ✅ Kodda — deploy bekliyor |
+| 7 | PDF/Excel'de fotoğraf | ✅ Kodda — deploy bekliyor |
+| 8 | **DEPLOY** | ⬜ 3 commit canlıya çıkmadı |
+
 ## 3. Uzak depo (private GitHub) — ~15 dk
 Kod **yalnızca kullanıcının diskinde**. Disk giderse 7 aylık iş gider. Sunucudaki kopya
 bir yedek değildir: git geçmişi yok, sadece son hâli var.
-**Kullanıcı bunu bilerek günün sonuna bıraktı** — canlı test için hazır olunduğunda.
+**Kullanıcı bunu bilerek günün sonuna bıraktı** — "canlı test için hazır olunduğunda".
 
-*(6 ve 7 bitti — aşağıdaki "Kapananlar" tablosuna bak.)*
+## 8. Deploy — biriken 3 commit canlıya
+`b1f2b9a` (yedek betiği — betik zaten elle kuruldu, kalanı kod), `6d6a0dc` (arama),
+`300b497` (Excel + PDF). Yöntem `deploy/DEPLOY.md`'de; `git archive` → `scp` → `tar`
+→ `chown` → `systemctl restart santiye`. Claude'un deploy komutu izin
+sınıflandırıcısınca bloklanır, **kullanıcı `!` ile kendi çalıştırır ve o satır
+Git Bash'tir** (PowerShell değil).
 
 ---
 
@@ -45,11 +82,18 @@ bir yedek değildir: git geçmişi yok, sadece son hâli var.
 Kullanıcının **kullanım deneyimi** notları. Canlı test sürdükçe buraya eklenecek.
 Teknik borç değil — uygulamayı kullanan insanın gördüğü şeyler.
 
-### F1. Kusur listesi sıralaması
+### F1. Kusur listesi sıralaması — ⬜ SIRADA, kullanıcıdan ayrıntı bekleniyor
 İlk girilen kusur **en üstte** durmalı ve liste giriş sırasını takip etmeli.
-Şu anki sıralama farklı; kullanıcı kayıtları girdiği sırayla takip etmek istiyor.
-Etkilenen yerler tek tek gezilmeli: panel listesi, arşiv, CİMER listesi ve
-Excel/PDF çıktıları — sıralama her birinde ayrı tanımlı olabilir.
+Şu an listeler yeniden eskiye (`-created_at`) sıralı; kullanıcı kayıtları girdiği
+sırayla takip etmek istiyor.
+
+**Sorulan ama henüz cevaplanmayan:** hangi ekranlar (panel / arşiv / CİMER / hepsi),
+ve ölçüt kayıt tarihi mi yoksa başka bir şey mi (ada-blok sırası gibi).
+
+Etkilenen yerler tek tek gezilmeli — sıralama her birinde ayrı tanımlı:
+`views/panel.py` (`_birlesik_sayfa` çağrısı), `views/raporlar.py` (`_arsiv_filtreleri`
+sonundaki `order_by`), CİMER listesi ve modellerin `Meta.ordering`'i. Excel/PDF
+çıktıları da aynı sırayı izlemeli, yoksa ekran ve kâğıt farklı sıra gösterir.
 
 ### F2. …
 *(canlı testten gelecekler buraya)*
@@ -88,7 +132,7 @@ Yanlarında geri gelme koşulları yazılı.
 |---|---|---|
 | **CLAUDE.md güncellemesi** | Bazı bölümler hâlâ tek firmalık mimariyi anlatıyor | Sonraki mimari iş öncesi |
 | **PWA adı firma başına** (D4) | Manifest'te ad sabit "Şantiye Takip". Her firma ayrı PWA kuruyor; TOKİ birden fazla firmayı izlerse hepsi aynı isimde görünür | İkinci firmadan önce |
-| **Ada benzersizliği regresyon testi** (D5) | C1 düzeltildi, 5 testle korunuyor. Ama Excel/PDF çıktılarında ada filtresi hâlâ ada *adına* göre mi süzüyor, kontrol edilmeli | 6/7. maddeler (`export.py`) yapılırken aynı anda bak |
+| **Ada benzersizliği regresyon testi** (D5) | C1 düzeltildi, 5 testle korunuyor. Ama Excel/PDF çıktılarında ada filtresi hâlâ ada *adına* göre mi süzüyor, kontrol edilmeli. `_arsiv_filtreleri` sayısal olmayan `?ada=` değerinde hâlâ `ada__ad`'e düşüyor (eski bağlantılar için bilinçli) — o yol iki şantiyenin aynı adlı adasını birleştirir | **6/7 yapılırken bakılacaktı, BAKILMADI.** Ekranlar artık her zaman kimlik ürettiği için pratikte tetiklenmiyor; ikinci şantiye açılmadan önce kapatılmalı |
 | **Demo talebi bildirimi** (D2) | Yeni talep gelince haber verilmiyor; panele bakmak gerekiyor. E-posta yeterli | Vitrin gerçekten yayına girince |
 | **Vitrin metinleri ve logo** (D1) | Şu an yer tutucu metinler | Yayın öncesi |
 | **Gizlilik Politikası / Kullanım Şartları** (D3) | Ticari SaaS için gerekli | Yayın öncesi — **ikinci firmadan para alınmadan önce** |
@@ -104,8 +148,13 @@ Yanlarında geri gelme koşulları yazılı.
   PostgreSQL eklentisine şifre gir.
 - **Yedeği kendi bilgisayarına indir** — yedekler yalnızca sunucunun diskinde duruyor;
   disk giderse yedek de gider (bu bir kez yaşandı, eski sunucu iptal edilmişti).
-  `scp root@185.22.184.182:/opt/backups/db_*_$(date +%F)*.sql.gz .`
-  Canlı test başlamadan önce bir kez, sonra ayda bir.
+  Canlı test başlamadan önce bir kez, sonra ayda bir. **Git Bash** (`!` satırı):
+  ```
+  mkdir -p /c/Users/yusuf/projeys_yedek && cd /c/Users/yusuf/projeys_yedek && \
+  scp -i ~/.ssh/santiye_vds "root@185.22.184.182:/opt/backups/*_$(date +%F)_*.gz" . && ls -la
+  ```
+  İndirdikten sonra sağlamlık kontrolü:
+  `cd /c/Users/yusuf/projeys_yedek && for f in *.gz; do gzip -t "$f" && echo "OK $f" || echo "BOZUK $f"; done`
 - **Yönetim paneli**: `projeys.com/yonetim/` adresini yer imine / ana ekrana ekle
   (adres gizli kalsın; adres çubuğuna yazınca `intek.` otomatik tamamlaması karıştırıyor).
 
