@@ -116,11 +116,20 @@
                 <small class="form-help">Zorunlu değil — elinizde fotoğraf yoksa da kayıt açabilirsiniz. Kanıt fotoğrafını işi yapan usta yükler.</small>
             </div>
 
+            {% include "_tekrar_uyarisi.html" %}
+
             <!-- Butonlar -->
             <div class="form-actions">
+                {% comment %}
+                G8: uyarı gösteriliyorsa asıl kaydet düğmesi gizlenir — kullanıcı
+                ya uyarıdaki "Yine de kaydet"e basar ya da vazgeçer. İkisi birden
+                dururken hangisinin ne yaptığı belirsiz olurdu.
+                {% endcomment %}
+                {% if not tekrar_kayitlari %}
                 <button type="submit" class="btn-primary">
                     <i class="fa-solid fa-paper-plane"></i> Kaydet ve Ustaya Ata
                 </button>
+                {% endif %}
                 <a href="{% url 'dashboard' %}" class="btn-secondary">
                     İptal Et
                 </a>

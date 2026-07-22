@@ -1,0 +1,49 @@
+{% comment %}
+G8 — aynı konuma daha önce kayıt açılmışsa uyarı. Kusur bildirme ve görev
+atama ORTAK kullanır (bkz. views/ortak.py:tekrar_uyarisi_gerek).
+
+UYARIR, ENGELLEMEZ: "Yine de kaydet" düğmesi formu `tekrar_onay` alanıyla
+tekrar gönderir, ikinci gönderimde kayıt açılır. Kapanmış kayıtlar da
+listelenir — "bu iş için daha önce kim gitti" sorusuna onlar da cevap verir.
+{% endcomment %}
+{% if tekrar_kayitlari %}
+<div class="tekrar-uyari">
+    <div class="tekrar-uyari-baslik">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <strong>Bu konuma daha önce {{ tekrar_kayitlari|length }} kayıt açılmış</strong>
+    </div>
+    <p class="tekrar-uyari-aciklama">
+        Aynı iş için tekrar kayıt açıyor olabilirsiniz. Aşağıdakileri inceleyip
+        yine de devam edebilirsiniz.
+    </p>
+
+    <ul class="tekrar-uyari-liste">
+        {% for k in tekrar_kayitlari %}
+        <li>
+            <a href="{% if k.cimer %}{% url 'cimer_detay' k.pk %}{% else %}{% url 'kusur_detay' k.pk %}{% endif %}"
+               target="_blank" class="tekrar-uyari-baglanti">
+                {% if k.cimer %}<span class="tekrar-uyari-tur">CİMER</span>{% endif %}
+                {{ k.baslik }}
+            </a>
+            <span class="tekrar-uyari-meta">
+                {{ k.usta }} · {{ k.durum }} · {{ k.tarih|date:"d.m.Y" }}
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+
+    {% comment %}
+    Tarayıcı dosya alanını yeniden dolduramaz: uyarıdan sonraki gönderimde
+    seçilmiş fotoğraf boş gider. Sessizce kaybolmasın diye söylüyoruz.
+    {% endcomment %}
+    <p class="tekrar-uyari-foto-notu">
+        <i class="fa-solid fa-circle-info"></i>
+        Fotoğraf seçtiyseniz <strong>tekrar seçmeniz gerekecek</strong> — devam
+        ettiğinizde dosya alanı boşalır.
+    </p>
+
+    <button type="submit" name="{{ tekrar_onay_alani }}" value="1" class="btn-secondary tekrar-uyari-devam">
+        <i class="fa-solid fa-arrow-right"></i> Yine de kaydet
+    </button>
+</div>
+{% endif %}

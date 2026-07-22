@@ -14,10 +14,10 @@ from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorsel
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
-from .ortak import _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi
+from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek
 
 
-class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, CreateView):
     model = Kusur
     form_class = KusurEkleForm
     template_name = 'kusur_ekle.html'
@@ -30,6 +30,11 @@ class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         return kwargs
 
     def form_valid(self, form):
+        # G8: aynı konuma daha önce kayıt açılmışsa UYAR, engelleme.
+        # Kullanıcı "Yine de kaydet" derse ikinci gönderimde buradan geçer.
+        if tekrar_uyarisi_gerek(self, form):
+            return self.form_invalid(form)
+
         form.instance.created_by = self.request.user
         form.instance.status = 'OPEN'
         # Kayıt seçilen şantiyeye (yoksa kullanıcının şantiyesine) bağlanır
@@ -57,7 +62,7 @@ class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         return response
 
 
-class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, CreateView):
     """Admin veya Şantiye Şefi: bir usta/personele doğrudan görev (sorunlu daire) atar.
     Görev bir Kusur olarak açılır ve dashboard'daki sorunlu dairelerde görünür.
     Şef yalnızca kendi şantiye(ler)indeki kişilere atayabilir."""
@@ -73,6 +78,10 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         return kwargs
 
     def form_valid(self, form):
+        # G8: aynı konuma daha önce kayıt açılmışsa UYAR, engelleme (bkz. KusurEkleView).
+        if tekrar_uyarisi_gerek(self, form):
+            return self.form_invalid(form)
+
         form.instance.created_by = self.request.user
         form.instance.status = 'OPEN'
         response = super().form_valid(form)  # form.save() şantiyeyi atanan kişiden belirler

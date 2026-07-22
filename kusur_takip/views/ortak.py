@@ -293,6 +293,85 @@ def _medyalari_sil(kalem):
             _dosyayi_sil(getattr(g, 'video', None))
 
 
+#: Kullanıcı uyarıyı görüp yine de kaydetmek istediğinde formun gönderdiği alan.
+TEKRAR_ONAY_ALANI = 'tekrar_onay'
+
+
+def ayni_konum_kayitlari(form, user):
+    """G8 — aynı ada/blok/daire/mahal'e daha önce açılmış kayıtlar.
+
+    KAPSAM: her durum, **kapanmışlar dahil** (kullanıcı kararı). Amaç "bu iş
+    için daha önce kim gitti"yi göstermek; kapanmış bir kayıt bu soruya en az
+    açık olan kadar cevap verir.
+
+    Görünürlük yardımcılarından geçer — kullanıcı, panelde göremediği bir kaydın
+    varlığını bu uyarı üzerinden öğrenemez.
+
+    Dönen: ekranda gösterilecek [(etiket, url, durum, usta_adi, tarih), ...]
+    """
+    from .kapsam import gorunur_cimerler, gorunur_kusurlar
+
+    konum = {ad: form.cleaned_data.get(ad) for ad in ('ada', 'blok', 'daire', 'mahal')}
+    if not all(konum.values()):
+        return []
+
+    kusurlar = gorunur_kusurlar(user).filter(**konum).select_related('assigned_to')
+    cimerler = gorunur_cimerler(user).filter(**konum).select_related('atanan_usta')
+
+    kalemler = []
+    for k in kusurlar:
+        kisi = k.assigned_to
+        kalemler.append({
+            'baslik': k.title, 'cimer': False, 'pk': k.pk,
+            'durum': k.get_status_display(),
+            'usta': (kisi.get_full_name() or kisi.username) if kisi else 'Atanmadı',
+            'tarih': k.created_at,
+        })
+    for c in cimerler:
+        kisi = c.atanan_usta
+        kalemler.append({
+            'baslik': c.baslik, 'cimer': True, 'pk': c.pk,
+            'durum': c.get_durum_display(),
+            'usta': (kisi.get_full_name() or kisi.username) if kisi else 'Atanmadı',
+            'tarih': c.created_at,
+        })
+    kalemler.sort(key=lambda x: x['tarih'], reverse=True)
+    return kalemler
+
+
+def tekrar_uyarisi_gerek(view, form):
+    """G8 — kayıt açılmadan önce uyarı gösterilmeli mi?
+
+    UYARIR, ENGELLEMEZ (kullanıcı kararı): kullanıcı "Yine de kaydet" derse
+    form ikinci gönderimde TEKRAR_ONAY_ALANI ile gelir ve buradan False döner.
+
+    Uyarı gösterilecekse view'ın bağlamına `tekrar_kayitlari` konur.
+    """
+    if view.request.POST.get(TEKRAR_ONAY_ALANI):
+        return False
+    kalemler = ayni_konum_kayitlari(form, view.request.user)
+    if not kalemler:
+        return False
+    view.tekrar_kayitlari = kalemler
+    return True
+
+
+class TekrarUyarisiMixin:
+    """G8 — tekrar uyarısını şablona taşır. Kayıt açan CreateView'lar kullanır.
+
+    `tekrar_uyarisi_gerek()` uyarı gerektiğinde view üzerine `tekrar_kayitlari`
+    yazar; form_invalid ile aynı sayfa yeniden basılır ve şablon bu listeyi
+    gösterip "Yine de kaydet" düğmesini sunar.
+    """
+    tekrar_kayitlari = None
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['tekrar_kayitlari'] = self.tekrar_kayitlari
+        ctx['tekrar_onay_alani'] = TEKRAR_ONAY_ALANI
+        return ctx
+
+
 def kayit_sil_akisi(request, kayit, liste_url):
     """G6 — kusur/CİMER kaydını KALICI olarak siler. İkizler ortak kullanır.
 

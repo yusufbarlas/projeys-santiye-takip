@@ -107,10 +107,15 @@
                 <small class="form-help">Varsa fotoğraf ekleyebilirsiniz — zorunlu değil.</small>
             </div>
 
+            {% include "_tekrar_uyarisi.html" %}
+
             <div class="form-actions">
+                {# G8: uyarı varken asıl düğme gizlenir (bkz. kusur_ekle.html). #}
+                {% if not tekrar_kayitlari %}
                 <button type="submit" class="btn-primary">
                     <i class="fa-solid fa-paper-plane"></i> Görevi Ata ve Bildir
                 </button>
+                {% endif %}
                 <a href="{% url 'dashboard' %}" class="btn-secondary">İptal Et</a>
             </div>
         </form>
