@@ -3,9 +3,9 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 22 Temmuz 2026
+**Son güncelleme:** 22 Temmuz 2026 (akşam)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
-kullanıcının **canlı testi**. Liste bu gerçeğe göre sıralandı.
+kullanıcının **canlı testi**.
 
 ---
 
@@ -17,30 +17,49 @@ bozuk olduğu fark edilmez.
 | | Durum |
 |---|---|
 | **Canlıdaki uygulama** | `bca845a` — 22 Tem sabahı deploy edildi |
-| **Yerel `main`** | `300b497` — **3 commit deploy EDİLMEDİ** (`b1f2b9a`, `6d6a0dc`, `300b497`) |
-| **İstisna** | Yedek betiği sunucuda **elle kuruldu**, yani o iş canlıda çalışıyor |
-| **Testler** | 253 test, iki turda da yeşil |
+| **Yerel `main`** | `fab886c` — **10 commit deploy EDİLMEDİ** |
+| **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
+| **Testler** | **272 test**, iki turda da yeşil |
 | **Uzak depo** | **YOK** — kod yalnızca bu diskte (madde 3) |
 
-**Deploy bekleyen davranış değişiklikleri:** sunucu tarafı arama · Excel'de düz satır
-yükseklikleri · arşiv PDF'inde fotoğraflar · iki şablondaki görünür yorum metni.
-Deploy komutları `deploy/DEPLOY.md` içinde; servis çalışanı `st-v5` olduğu için
-kullanıcıların tarayıcısı yeni CSS'i alacak.
+### 🔴 SIRADAKİ İLK İŞ: DEPLOY (madde 8)
+
+10 commit birikti ve içlerinde **migration var** (`0024`), o yüzden
+`tum_firmalar_migrate` şart — o komut default + master + tüm firma
+veritabanlarını tek seferde günceller.
+
+Claude'un deploy komutu izin sınıflandırıcısınca **bloklanır**; kullanıcı `!` ile
+kendi çalıştırır ve **o satır PowerShell DEĞİL, Git Bash'tir**.
+
+```
+cd /c/santiye_takip && git archive HEAD -o /tmp/santiye_head.tar && scp -i ~/.ssh/santiye_vds /tmp/santiye_head.tar root@185.22.184.182:/tmp/santiye_head.tar
+```
+```
+ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "cd /opt/santiye && tar -xf /tmp/santiye_head.tar && chown -R santiye:santiye /opt/santiye && runuser -u santiye -- venv/bin/python manage.py tum_firmalar_migrate && systemctl restart santiye && systemctl is-active santiye"
+```
+```
+curl -s -o /dev/null -w "%{http_code}\n" https://intek.projeys.com/
+```
+
+Beklenen: `active` ve `302`.
+
+**Bu deploy'a özel uyarı:** CSS büyük ölçüde değişti (425 satır şablondan
+`styles.css`'e taşındı). Detay sayfaları **stilsiz görünürse** sebebi
+`public_html/static/` altındaki bayat `collectstatic` kopyasıdır — o tuzağın
+tetiklenme ihtimali bu deploy'da her zamankinden yüksek.
+
+**Deploy sonrası gözle bakılacak:** kusur detay + CİMER detay ekranları (CSS
+taşındı) · panelde ilk girilen kaydın en üstte olması · yeni kusurda şantiye
+seçmeden kaydetmeyi denemek (hata vermeli) · ustanın "İşi Bitir" ekranında video
+alanının görünmesi.
 
 ---
 
 ## Nasıl okunur
 
-Üç bölüm var:
-
-- **ŞİMDİ** — canlı teste çıkmadan önce bitmesi gerekenler. Kısa liste, bilerek kısa.
-- **F. Kullanıcı düzenlemeleri** — canlı testten çıkan, kullanıcının gördüğü işler.
-  Burası test sürdükçe büyüyecek.
-- **ERTELENDİ** — doğru işler, ama tek firmalı ve yayınlanmamış bir üründe getirisi düşük.
-  **Silinmediler.** Her birinin yanında *ne zaman geri geleceği* yazıyor.
-
-Kural: ertelenen bölüm her oturum başında bir kez hatırlatılır. Unutulmaları
-listeden düşürülmeleri anlamına gelmez.
+- **ŞİMDİ** — canlı teste çıkmadan önce bitmesi gerekenler.
+- **G / T serisi** — 22 Tem akşamı kullanıcıyla kararlaştırılan yeni işler.
+- **ERTELENDİ** — doğru işler, ama bugün getirisi düşük. **Silinmediler.**
 
 **NUMARALAR SABİTTİR.** Bir iş bitince numarası boşalır, kalanlar KAYDIRILMAZ.
 Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar değişti
@@ -50,120 +69,177 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 
 # ŞİMDİ — canlı testten önce
 
-Numaralar sabittir; biten madde numarası boşalır. Tam tablo:
-
 | No | İş | Durum |
 |---|---|---|
 | 1 | Yedeğin geri yüklendiğini kanıtla | ✅ Bitti — canlıda |
 | 2 | Yedeği kim tetikliyor, bul | ✅ Bitti — canlıda |
-| 3 | Uzak depo (private GitHub) | ⏸️ **Aşağıda** — kullanıcı günün sonuna bıraktı |
-| 4 | Sentry (hata izleme) | ⏸️ **ERTELENDİ bölümünde** — kullanıcı erteledi |
+| 3 | Uzak depo (private GitHub) | ⬜ **~15 dk** — kod hâlâ tek diskte |
+| 4 | Sentry (hata izleme) | ⏸️ ERTELENDİ — kullanıcı erteledi |
 | 5 | Arama sunucuya | ✅ Kodda — deploy bekliyor |
 | 6 | Excel'de şişen hücreler | ✅ Kodda — deploy bekliyor |
 | 7 | PDF/Excel'de fotoğraf | ✅ Kodda — deploy bekliyor |
-| 8 | **DEPLOY** | ⬜ 3 commit canlıya çıkmadı |
-
-## 3. Uzak depo (private GitHub) — ~15 dk
-Kod **yalnızca kullanıcının diskinde**. Disk giderse 7 aylık iş gider. Sunucudaki kopya
-bir yedek değildir: git geçmişi yok, sadece son hâli var.
-**Kullanıcı bunu bilerek günün sonuna bıraktı** — "canlı test için hazır olunduğunda".
-
-## 8. Deploy — biriken 3 commit canlıya
-`b1f2b9a` (yedek betiği — betik zaten elle kuruldu, kalanı kod), `6d6a0dc` (arama),
-`300b497` (Excel + PDF). Yöntem `deploy/DEPLOY.md`'de; `git archive` → `scp` → `tar`
-→ `chown` → `systemctl restart santiye`. Claude'un deploy komutu izin
-sınıflandırıcısınca bloklanır, **kullanıcı `!` ile kendi çalıştırır ve o satır
-Git Bash'tir** (PowerShell değil).
+| 8 | **DEPLOY** | 🔴 **SIRADAKİ İLK İŞ** — yukarı bak |
 
 ---
 
-# F. Kullanıcı düzenlemeleri
+# G / T serisi — 22 Tem akşamı kararlaştırıldı
 
-Kullanıcının **kullanım deneyimi** notları. Canlı test sürdükçe buraya eklenecek.
-Teknik borç değil — uygulamayı kullanan insanın gördüğü şeyler.
+## Bitenler (bu oturumda)
 
-### F1. Kusur listesi sıralaması — ⬜ SIRADA, kullanıcıdan ayrıntı bekleniyor
-İlk girilen kusur **en üstte** durmalı ve liste giriş sırasını takip etmeli.
-Şu an listeler yeniden eskiye (`-created_at`) sıralı; kullanıcı kayıtları girdiği
-sırayla takip etmek istiyor.
+| # | İş | Commit |
+|---|---|---|
+| G1 | Şantiye seçimi zorunlu (kusur + CİMER + görev atama) | `49ed78f` |
+| G2a | Kayıt açarken fotoğraf zorunlu DEĞİL (isteyen yükler) | `49ed78f` |
+| G2b | Usta işi bitirirken foto, video ya da ikisi birden | `49ed78f` |
+| G3 | Platform girişindeki "telefon klavyesi…" yazısı | Zaten `6d6a0dc`'de düzelmiş, deploy bekliyor |
+| G4 | Panel + CİMER listesinde **ilk giren en üstte** (F1) | `097436a` |
+| T1 | 642 ölü import silindi | `fab886c` |
+| T2 | ~425 satır kopya CSS `styles.css`'e taşındı | `fab886c` |
+| T3 | İkiz ayrışma koruması (test) | `fab886c` |
 
-**Sorulan ama henüz cevaplanmayan:** hangi ekranlar (panel / arşiv / CİMER / hepsi),
-ve ölçüt kayıt tarihi mi yoksa başka bir şey mi (ada-blok sırası gibi).
+## Sıradakiler
 
-Etkilenen yerler tek tek gezilmeli — sıralama her birinde ayrı tanımlı:
-`views/panel.py` (`_birlesik_sayfa` çağrısı), `views/raporlar.py` (`_arsiv_filtreleri`
-sonundaki `order_by`), CİMER listesi ve modellerin `Meta.ordering`'i. Excel/PDF
-çıktıları da aynı sırayı izlemeli, yoksa ekran ve kâğıt farklı sıra gösterir.
+| # | İş | Süre | Not |
+|---|---|---|---|
+| **G10a** | **Kanamayı durdur** | 30 dk | ⬅️ deploy'dan sonra ilk iş |
+| **G7** | Usta ekranı sadeleşsin + Excel/PDF kapansın | 45 dk | |
+| **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
+| **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | |
+| **G9** | Bir göreve çoklu usta | 2,5–3 saat | |
+| **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | |
+| **G6** | Silme (onaylı, gerçek silme) | 45 dk | |
 
-### F2. …
-*(canlı testten gelecekler buraya)*
+Toplam ~10 saat. Sıra tesadüfi değil, gerekçeleri aşağıda.
+
+---
+
+### G10a — Kanamayı durdur (ÖNCELİKLİ)
+
+**Şu anda canlıda veri kaybı yaşanıyor.** `views/kusur.py`'de red işlemi:
+
+```python
+kusur.completed_image = None
+kusur.kapanis_notu = ''
+kusur.onarim_gorselleri.all().delete()
+kusur.kontrol_gorselleri.all().delete()
+```
+
+Kısım şefi her "reddet" dediğinde ustanın fotoğrafları ve kapanış notu gidiyor.
+**Üstelik `.delete()` yalnızca veritabanı satırlarını siliyor — dosyalar diskte
+öksüz kalıyor**, yani hem veri kaybı hem çöp birikmesi. CİMER ikizinde de aynı.
+
+Yapılacak: silme kalkar, medya satırları `revizyon` numarasıyla korunur, detay
+sayfası revizyona göre gruplar. Küçük ve tek başına deploy edilebilir —
+**canlı test başlamadan önce bitmeli.**
+
+### G7 — Usta ekranı (kullanıcının 2 + 3 numaralı isteği)
+
+Usta panelinde **metrik kartları, durum filtre şeridi, ada filtresi, CİMER
+şeridi ve Excel/PDF butonları** kalkar; geriye kendi işlerinin listesi kalır
+(bildirimi kaçırırsa işini bulacak bir yere ihtiyacı var).
+
+Excel/PDF **sadece gizlenmez, sunucuda da kapatılır** — gizli buton adresi elle
+yazılabilir; panelde görünmeyen veriyi dosya olarak indirebilmek bu projede
+yaşanmış bir güvenlik hatasıdır.
+
+**AÇIK SORU:** ustaya atanmış CİMER işleri kendi listesinde kalmaya devam edecek
+(yalnız sayaç kalkıyor). Kullanıcıya soruldu, cevap alınmadı.
+
+### G8 — Aynı konuma tekrar giriş uyarısı (kullanıcının 4 numaralı isteği)
+
+Aynı ada-blok-daire-mahal'e yeni kayıt açılırken **uyarır, engellemez**:
+"daha önce bu iş için şu ustalar gitti" der, eski kayıtları bağlantıyla listeler,
+"Yine de kaydet" sunar. Hem kusur bildirmede hem görev atamada çalışır.
+**Kapsam: aynı konumdaki TÜM kayıtlar, kapananlar dahil** (kullanıcı seçti).
+
+### G10b — Tam zaman tüneli (kullanıcının en büyük isteği)
+
+Hiçbir fotoğraf, video, not, açıklama veya cevap **asla silinmez**. Her onay/ret/
+düzeltme kendi notunu ve materyalini taşır; kusur kaydının altında ilk tespitten
+son cevaba kadar her şey **forum/sohbet gibi kronolojik** listelenir.
+
+Temel var: `KusurGecmisi` zaten omurga (defect FK + changed_by + created_at +
+gerekçe, kronolojik). Üzerine one-to-many medya modeli gelecek.
+
+**Sesli not İSTENMEDİ** — kullanıcı bunu talep etmediğini belirtti, kapsam dışı.
+**Geçmişte silinmiş veriler önemsiz** — test verisiydi, kurtarma denenmeyecek.
+
+### G9 — Çoklu usta (kullanıcının 1 numaralı isteği)
+
+Kullanıcı kararları:
+- **"Biri bitirince yeter"** — ilk bitiren kaydı kısım şefine gönderir
+- **Aynı kısım şefine bağlı ustalar birlikte atanır** — sistem farklı kısım
+  şeflerine bağlı ustaların aynı göreve atanmasına izin vermez, atama ekranında uyarır
+
+Bu iki karar akışı ve onay merciini büyük ölçüde koruduğu için işin riski
+başlangıçta sanılandan düşük.
+
+### G5 / G6 — Düzenleme ve silme
+
+Kullanıcı kararları:
+- **Düzenleme:** şantiye şefi + kısım şefi + admin
+- **Silme:** yalnız şantiye şefi + admin
+- **Gerçek silme** (yumuşak silme değil), onay ekranıyla — kaydın başlığı
+  yazdırılacak ve "bu işlem geri alınamaz" denecek
+- **Düzenleme sınırı:** yalnız usta işe başlamadan önce (`PENDING_ASSIGN` / `OPEN`)
+- Yetkiler koda sabit yazılmaz, rol alanı olarak eklenir (`can_edit_defect`,
+  `can_delete_defect`) — rol ekranından açılıp kapanır
+
+**Bilerek G9'dan SONRA:** düzenleme formunda usta seçimi var; çoklu usta önce
+gelirse form bir kez doğru yapılır, iki kez değil.
 
 ---
 
 # ERTELENDİ — unutulmadı, sırası gelmedi
 
-Hepsi doğru iş. Hiçbiri **tek firmalı, yayınlanmamış** bir üründe bugün getiri sağlamıyor.
-Yanlarında geri gelme koşulları yazılı.
-
-## Altyapı
-
-| İş | Neden değerli | Ne zaman geri gelir |
-|---|---|---|
-| **4. Sentry (hata izleme)** | Canlıda bir sayfa patladığında hangi satır, hangi kullanıcı, hangi veriyle patladığı e-postaya düşer. Şu an bir kullanıcı hata alsa, söylemedikçe öğrenemeyiz. DSN `local_settings.py`'ye yazılır, git'e girmez | **Kullanıcı erteledi** (22 Tem): "çok acil değilse sonra". Tek başına bitirilemez — sentry.io'da hesap açıp DSN alınması gerekiyor. Canlı testte ilk gerçek hata yaşandığında değeri anlaşılacak; **canlı test başlamadan önce yapılması en mantıklısı** |
-| **CI — GitHub Actions** | 233 test her push'ta otomatik; "çalıştırmayı unuttuk" biter | Uzak repo kurulduktan sonra, ikinci geliştirici ya da ikinci firma gelince |
-| **PostgreSQL yavaş sorgu logu** (`log_min_duration_statement=500ms`) | Hangi sayfanın yavaşladığını tahmin etmeyi bırakırız. Tek satır ayar | Canlı testte "yavaş" şikayeti gelirse hemen |
-| **django-debug-toolbar** (yalnız `DEBUG=True`) | N+1'i yazarken görürüz. İş Analizi'nin ~12.000 sorgusu bununla ilk gün yakalanırdı | Bir sonraki büyük ekran/sorgu işinden önce |
-| **Coverage ölçümü** | Hangi kodun *hiç* test edilmediğini gösterir. İş Analizi'nin sıfır testi olduğu tesadüfen fark edildi | CI kurulduğunda, aynı iş içinde |
-| **Pre-commit hook** (`ruff` + hızlı testler) | Kırık kod commit edilemez. Tam takım 3,5 dk sürdüğü için hook'ta yalnız hızlılar | CI'dan sonra; ikisi aynı kuralı paylaşmalı |
-| **Staging (deneme) ortamı** | Canlıya çıkmadan gerçek ortamda deneme | Firma sayısı artınca zorunlu olacak |
-| **`/security-review` bir kez** | 3283 satır 14 modüle bölündü, görünürlük kuralları yer değiştirdi. Çok kiracılı sistemde ucuz sigorta | İkinci firma açılmadan önce — izolasyon o zaman gerçek anlam kazanır |
-
-## Ölçek borçları
-
-| İş | Neden değerli | Ne zaman geri gelir |
-|---|---|---|
-| **İş Analizi'nin bellek tavanı** (C2) | Sorgu sayısı sabitlendi (28) ama sayfa hâlâ **tüm kayıtları belleğe alıyor**. 50 bin kusurlu bir firmada her açılış onlarca MB. Çözüm: süre hesaplarını SQL'e vermek ya da varsayılan tarih aralığı (ör. son 90 gün) | **İkinci büyük firmadan önce — bu bir söz, ertelenmesi burada bitiyor** |
-| **Ölçek varsayımları ölçülmedi** (C3) | PG bağlantı sınırı (varsayılan 100; firma DB'leri `CONN_MAX_AGE=0`, her istekte yeni bağlantı) · sunucu 2 vCPU/4 GB · deploy migrasyonu her firmada tek tek · yedek boyutu firma sayısıyla doğrusal | 5. firmaya yaklaşırken |
-| **Şablon bölme** (C4) | `is_analizi.html` 884, `kusur_detay.html` 832, `cimer_detay.html` 799 satır. Modül boyutu kuralının şablon karşılığı. Çoğu satır gömülü CSS/JS — asıl çözüm o CSS'i `styles.css`'e, JS'i ayrı dosyaya taşımak | Bu şablonlardan birinde ciddi bir iş çıktığında, o işin parçası olarak |
-
-## İçerik ve bakım
-
-| İş | Not | Ne zaman geri gelir |
-|---|---|---|
-| **CLAUDE.md güncellemesi** | Bazı bölümler hâlâ tek firmalık mimariyi anlatıyor | Sonraki mimari iş öncesi |
-| **PWA adı firma başına** (D4) | Manifest'te ad sabit "Şantiye Takip". Her firma ayrı PWA kuruyor; TOKİ birden fazla firmayı izlerse hepsi aynı isimde görünür | İkinci firmadan önce |
-| **Ada benzersizliği regresyon testi** (D5) | C1 düzeltildi, 5 testle korunuyor. Ama Excel/PDF çıktılarında ada filtresi hâlâ ada *adına* göre mi süzüyor, kontrol edilmeli. `_arsiv_filtreleri` sayısal olmayan `?ada=` değerinde hâlâ `ada__ad`'e düşüyor (eski bağlantılar için bilinçli) — o yol iki şantiyenin aynı adlı adasını birleştirir | **6/7 yapılırken bakılacaktı, BAKILMADI.** Ekranlar artık her zaman kimlik ürettiği için pratikte tetiklenmiyor; ikinci şantiye açılmadan önce kapatılmalı |
-| **Demo talebi bildirimi** (D2) | Yeni talep gelince haber verilmiyor; panele bakmak gerekiyor. E-posta yeterli | Vitrin gerçekten yayına girince |
-| **Vitrin metinleri ve logo** (D1) | Şu an yer tutucu metinler | Yayın öncesi |
-| **Gizlilik Politikası / Kullanım Şartları** (D3) | Ticari SaaS için gerekli | Yayın öncesi — **ikinci firmadan para alınmadan önce** |
+| İş | Ne zaman geri gelir |
+|---|---|
+| **4. Sentry (hata izleme)** | Kullanıcı erteledi (22 Tem): "çok acil değilse sonra". Tek başına bitirilemez — sentry.io'da hesap açıp DSN alınması gerek. **Canlı test başlamadan önce yapılması en mantıklısı** |
+| **CI — GitHub Actions** | Uzak repo kurulduktan sonra |
+| **PostgreSQL yavaş sorgu logu** | Canlı testte "yavaş" şikayeti gelirse |
+| **django-debug-toolbar** | Bir sonraki büyük ekran/sorgu işinden önce |
+| **Coverage ölçümü** | CI kurulduğunda |
+| **Pre-commit hook** (`ruff` + hızlı testler) | CI'dan sonra |
+| **Staging ortamı** | Firma sayısı artınca |
+| **`/security-review` bir kez** | İkinci firma açılmadan önce |
+| **İş Analizi bellek tavanı (C2)** | **İkinci büyük firmadan önce — bu bir söz** |
+| **Ölçek varsayımları ölçülmedi (C3)** | 5. firmaya yaklaşırken |
+| **Şablon bölme (C4)** | Kalan: `is_analizi.html` 975 satır (440 CSS + 217 JS). Detay şablonları T2'de çözüldü |
+| **CLAUDE.md güncellemesi** | Sonraki mimari iş öncesi. **forms/ paketi eklendi, CLAUDE.md hâlâ tek `forms.py` anlatıyor** |
+| **PWA adı firma başına (D4)** | İkinci firmadan önce |
+| **Ada benzersizliği regresyon testi (D5)** | İkinci şantiye açılmadan önce |
+| **Demo talebi bildirimi (D2)** | Vitrin yayına girince |
+| **Vitrin metinleri ve logo (D1)** | Yayın öncesi |
+| **Gizlilik Politikası / Kullanım Şartları (D3)** | **İkinci firmadan para alınmadan önce** |
 
 ---
 
 # Kullanıcının yapacakları
 
-- **Telefon**: `intek.projeys.com` → ana ekrana ekle → bildirim iznini yeniden ver.
-  (B3: subdomain'e geçişte web push abonelikleri **sıfırlandı**, abonelik adrese bağlıdır.
-  iOS'ta ana ekrana eklemeden push zaten hiç çalışmaz — Apple kuralı.)
-- **VS Code**: Reload Window (Django + Ruff eklentileri devreye girsin),
-  PostgreSQL eklentisine şifre gir.
-- **Yedeği kendi bilgisayarına indir** — yedekler yalnızca sunucunun diskinde duruyor;
-  disk giderse yedek de gider (bu bir kez yaşandı, eski sunucu iptal edilmişti).
-  Canlı test başlamadan önce bir kez, sonra ayda bir. **Git Bash** (`!` satırı):
+- **Deploy** (yukarıdaki üç komut)
+- **Telefon**: `intek.projeys.com` → ana ekrana ekle → bildirim iznini yeniden ver
+- **VS Code**: Reload Window, PostgreSQL eklentisine şifre gir
+- **Yedeği kendi bilgisayarına indir** — yedekler yalnızca sunucunun diskinde.
+  Canlı test başlamadan önce bir kez, sonra ayda bir. **Git Bash**:
   ```
   mkdir -p /c/Users/yusuf/projeys_yedek && cd /c/Users/yusuf/projeys_yedek && \
   scp -i ~/.ssh/santiye_vds "root@185.22.184.182:/opt/backups/*_$(date +%F)_*.gz" . && ls -la
   ```
-  İndirdikten sonra sağlamlık kontrolü:
+  Sağlamlık kontrolü:
   `cd /c/Users/yusuf/projeys_yedek && for f in *.gz; do gzip -t "$f" && echo "OK $f" || echo "BOZUK $f"; done`
-- **Yönetim paneli**: `projeys.com/yonetim/` adresini yer imine / ana ekrana ekle
-  (adres gizli kalsın; adres çubuğuna yazınca `intek.` otomatik tamamlaması karıştırıyor).
+- **Yönetim paneli**: `projeys.com/yonetim/` adresini yer imine ekle
 
 ---
 
 # Kapalı — dokunulmayacak
 
-- **SSL, Cloudflare, wildcard**: kullanıcı kapattı. Normal sertifika, 19 Eki 2026'ya
+- **SSL, Cloudflare, wildcard**: kullanıcı kapattı. Normal sertifika 19 Eki 2026'ya
   kadar geçerli, otomatik yenilenir. **Kullanıcı açmadıkça bir daha önerilmeyecek.**
+- **`kusur.py` ↔ `cimer.py` birleştirmesi**: ÖNERİLMEDİ ve yapılmayacak. İkizlik
+  bilinçli bir karar; birleştirmek iki iş alanını birbirine kilitler ve CİMER'e
+  özgü olanı (resmi süre, hak sahibi, tutanak) her yerde özel duruma çevirir.
+  Bunun yerine **ayrışma teste bağlandı** (T3, `tests/test_yapi.py`).
+- **Sesli not**: kullanıcı istemedi.
 - Ayrı konular: web push iOS · geofence.
 
 ---
@@ -172,35 +248,36 @@ Yanlarında geri gelme koşulları yazılı.
 
 | Komut | Ne yapar | Ne zaman |
 |---|---|---|
-| **`/security-review`** | Değişiklikleri güvenlik gözüyle tarar | Görünürlük/izolasyon kodu değiştiğinde. Ertelendi → ikinci firma öncesi |
-| **`/code-review`** | Çalışma dizinindeki değişiklikleri inceler | Her büyük değişiklikten sonra, commit'ten önce |
+| **`/security-review`** | Değişiklikleri güvenlik gözüyle tarar | Görünürlük/izolasyon kodu değiştiğinde |
+| **`/code-review`** | Çalışma dizinindeki değişiklikleri inceler | Her büyük değişiklikten sonra |
 | **`/code-review ultra`** | Çok ajanlı derin inceleme (bulutta, ücretli, **kullanıcı** tetikler) | Büyük refactor'lardan sonra |
-| **`/simplify`** | Değişen kodu sadeleştirir (hata aramaz, kalite bakar) | Refactor sonrası temizlik |
-| **`/schedule`** | Zamanlanmış bulut görevi kurar | 1. madde için: "her hafta yedeği geri yükle ve kayıt sayısını doğrula" |
+| **`/simplify`** | Değişen kodu sadeleştirir | Refactor sonrası temizlik |
+| **`/schedule`** | Zamanlanmış bulut görevi kurar | "Her hafta yedeği geri yükle ve doğrula" |
 | **`/fewer-permission-prompts`** | Sık kullanılan güvenli komutları izin listesine ekler | Aynı izinleri her oturum onaylamayı bırakmak için |
 
 ---
 
 ## Kapananlar (22 Tem 2026)
 
-Silme — neyin neden yapıldığının kaydı.
-
 | Commit | İş |
 |---|---|
-| `b6dee63` | Mobilde Çıkış Yap'a inilemiyordu (`100vh` → `100dvh`) + telefon klavyesi kullanıcı adını büyütüyordu |
-| `39a578c` | Giriş denemelerine kaba kuvvet sınırı (her iki giriş kapısında) |
-| `bf176e6` | İş Analizi N+1: ~12.000 sorgu → 28, veri büyüyünce değişmiyor |
+| `b6dee63` | Mobilde Çıkış Yap'a inilemiyordu + telefon klavyesi kullanıcı adını büyütüyordu |
+| `39a578c` | Giriş denemelerine kaba kuvvet sınırı |
+| `bf176e6` | İş Analizi N+1: ~12.000 sorgu → 28 |
 | `527a031` | Panel, arşiv ve CİMER listesine sayfalama |
 | `d959e15` | Sorgu desenlerine göre 13 indeks |
 | `a2f5aa3` | Aynı adlı adalar farklı şantiyelerde birleşiyordu |
 | `a2663fb` | `views.py` (3283) ve `tests.py` (2979) modüllere bölündü |
-| `bca845a` | Yapılacaklar kalıcı belgeye alındı |
-| `d101346` | Yapılacaklar canlı teste göre yeniden sıralandı |
-| `b1f2b9a` | Yedek: geri yükleme kanıtlandı · sessiz başarısızlık kapatıldı · tetikleyici bulunup belgelendi |
-| `6d6a0dc` | **5.** Arama sunucuya taşındı (C1) + çok satırlı `{# #}` yorumu hatası (2 şablon) |
-| — | **6.** Excel satır yükseklikleri düzleşti (B1) · **7.** Arşiv PDF'ine fotoğraflar (B2) |
+| `b1f2b9a` | Yedek: geri yükleme kanıtlandı · sessiz başarısızlık kapatıldı |
+| `6d6a0dc` | Arama sunucuya taşındı (C1) + çok satırlı `{# #}` yorumu hatası |
+| `300b497` | Excel satır yükseklikleri · arşiv PDF'ine fotoğraflar |
+| `49ed78f` | G1 + G2a + G2b (şantiye zorunlu, foto serbest, ustaya video) |
+| `097436a` | G4 — panel ve CİMER'de ilk giren en üstte |
+| `fab886c` | T1 + T2 + T3 (ölü importlar, kopya CSS, ikiz koruması) |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
-iki türlü hesaplanıyordu, 41 test toplanmıyordu ama ekranda "OK" yazıyordu.
-Bu yüzden eklenen testler tek tek hataları değil, **hata sınıflarını** kapatır.
+iki türlü hesaplanıyordu, 41 test toplanmıyordu ama ekranda "OK" yazıyordu, şantiye
+seçilmeden kayıt başka şantiyeye düşüyordu, iki ikiz şablon aynı bileşeni farklı
+gösteriyordu. Bu yüzden eklenen testler tek tek hataları değil, **hata sınıflarını**
+kapatır.
