@@ -290,18 +290,47 @@ class GorunurlukTest(TestCase):
 
         self.assertNotContains(r, 'VELI CIMER')
 
+    def _kisim_sefi_istemcisi(self):
+        """Dışa aktarabilen ama kapsamı SINIRLI bir kullanıcı: Ali'nin kısım şefi.
+
+        G7'den beri usta hiç dışa aktaramıyor (bkz. test_usta_ekrani), bu yüzden
+        "çıktı rol kapsamına uyuyor mu" sorusu artık dışa aktarabilen en dar
+        kapsamlı rol üzerinden sorulur. Korunan hata sınıfı aynı: dosya çıktısı,
+        kullanıcının ekranda göremediği kaydı içermemeli.
+        """
+        sef = User.objects.create_user('kisim_v', password='Sifre12345!')
+        sp = sef.userprofile
+        sp.role = SantiyeRolu.objects.create(name='Kısım Şefi', can_view_defects=True)
+        sp.santiye = self.santiye
+        sp.save()
+        sp.santiyeler.add(self.santiye)
+
+        self.ali.userprofile.parent_manager = sef
+        self.ali.userprofile.save()
+
+        c = Client()
+        c.login(username='kisim_v', password='Sifre12345!')
+        return c
+
     def test_kusur_csv_baskasinin_isini_sizdirmaz(self):
-        r = self.client.get(reverse('kusur_export_csv'))
+        c = self._kisim_sefi_istemcisi()
+        r = c.get(reverse('kusur_export_csv'))
 
         icerik = b''.join(r).decode('utf-8')
-        self.assertIn('ALI isi', icerik)
-        self.assertNotIn('VELI isi', icerik, "usta başkasının işini indiremez")
+        self.assertIn('ALI isi', icerik, 'kendi ustasının işi çıktıda olmalı')
+        self.assertNotIn('VELI isi', icerik, 'bağlı olmadığı ustanın işini indiremez')
 
     def test_yazdirma_raporu_baskasinin_isini_sizdirmaz(self):
-        r = self.client.get(reverse('kusur_rapor'))
+        c = self._kisim_sefi_istemcisi()
+        r = c.get(reverse('kusur_rapor'))
 
         self.assertContains(r, 'ALI isi')
         self.assertNotContains(r, 'VELI isi')
+
+    def test_usta_hic_disa_aktaramaz(self):
+        """G7: usta kendi işini bile indiremez — dışa aktarım saha çalışanına kapalı."""
+        self.assertEqual(self.client.get(reverse('kusur_export_csv')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('kusur_rapor')).status_code, 302)
 
     def test_puantaj_csv_baskasinin_kaydini_sizdirmaz(self):
         giris = timezone.now() - timedelta(hours=8)

@@ -153,6 +153,36 @@ def gorunur_cimerler(user, qs=None):
     return apply_santiye_scope(qs, user)
 
 
+def yalnizca_kendi_isleri(user):
+    """Saha çalışanı mı — yalnızca kendine atanan işleri gören usta/personel?
+
+    Rol ADINA göre değil yetkiye göre karar verir (roller ekrandan düzenlenebilir):
+    yönetici değil, "tümünü gör" yetkisi yok ve kısım şefi değilse bu kişi
+    yalnızca kendi işlerini görüyordur — gorunur_kusurlar'daki `assigned_to=user`
+    dalıyla AYNI koşul, bilerek tek yerde.
+
+    Panelin sadeleşmesi (metrik kartları, filtreler, CİMER şeridi) ve dışa
+    aktarımın kapatılması bu yardımcıya bakar.
+    """
+    if is_admin(user):
+        return False
+    profile = getattr(user, 'userprofile', None)
+    if not profile:
+        return False
+    if profile.can_view_all_defects or _kisim_sefi_mi(profile):
+        return False
+    return True
+
+
+def disa_aktarabilir(user):
+    """Excel/CSV/PDF/yazdırma çıktısı alabilir mi?
+
+    Saha çalışanı ALAMAZ. Butonu gizlemek yetmez — gizli adres elle yazılabilir,
+    bu yüzden view'ların kendisi de bu yardımcıyı çağırır (bkz. raporlar.py).
+    """
+    return kusur_ekranlari_gorur(user) and not yalnizca_kendi_isleri(user)
+
+
 def apply_santiye_scope(qs, user):
     """Kusur/CimerSikayet/Puantaj queryset'ini kullanıcının şantiye(ler)ine göre süzer.
     Admin tümünü görür; şantiyesi olmayan kullanıcı hiçbir şey görmez."""
@@ -230,6 +260,24 @@ class KusurEkraniMixin(UserPassesTestMixin):
         if self.request.user.is_authenticated:
             return redirect('puantaj')
         return redirect('login')
+
+
+class DisaAktarimMixin(UserPassesTestMixin):
+    """Yazdırılabilir/indirilebilir çıktı view'ları için: saha çalışanını engeller.
+    Şablonda butonu gizlemek yetmez, adres elle yazılabilir (bkz. disa_aktarabilir)."""
+
+    def test_func(self):
+        return self.request.user.is_authenticated and disa_aktarabilir(self.request.user)
+
+    def handle_no_permission(self):
+        if not self.request.user.is_authenticated:
+            return redirect('login')
+        # Personel (yalnızca puantaj) kusur ekranlarını hiç görmez; onu panele
+        # atmak KusurEkraniMixin'in sözleşmesini bozardı — puantaja gider.
+        if not kusur_ekranlari_gorur(self.request.user):
+            return redirect('puantaj')
+        messages.error(self.request, "Dışa aktarma yetkiniz bulunmuyor.")
+        return redirect('dashboard')
 
 
 class DenetciRequiredMixin(UserPassesTestMixin):

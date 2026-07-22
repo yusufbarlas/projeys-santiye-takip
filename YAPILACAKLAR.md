@@ -16,17 +16,24 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `422963a` — 22 Tem akşamı deploy edildi |
-| **Yerel `main`** | **G10a commit'i deploy BEKLİYOR — migration var (`0025`)** |
+| **Canlıdaki uygulama** | `cb989fc` (G10a) — 22 Tem gecesi deploy edildi, yerel `main` ile **aynı** |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **277 test**, iki turda da yeşil |
 | **Uzak depo** | **YOK** — kod yalnızca bu diskte (madde 3) |
 
-### 🔴 SIRADAKİ İLK İŞ: G10a'yı deploy et, sonra G7
+### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
 
-G10a kodda bitti ama **canlıda veri kaybı hâlâ sürüyor** — deploy edilene kadar
-her red ustanın fotoğraflarını silmeye devam eder. `0025` migration'ı var,
-`tum_firmalar_migrate` şart.
+Kullanıcının 22 Tem'deki sözü: canlıdaki veri şu an **sunum amaçlı**. Gerçek
+veriye geçildiğinde **kendisi haber verecek** ("artık veriler gerçek ve güvenlik
+hat safhada olmalı"). O cümle duyulunca aşağıdaki kapı açılır.
+
+**Gerçek veri kapısı — o an ZORUNLU olanlar:** Sentry (madde 4) · G7'nin
+güvenlik yarısı (Excel/PDF sunucuda kapansın) · `/security-review` bir kez ·
+yedeğin kullanıcı diskine indirilmesi · Gizlilik Politikası (D3).
+
+**Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
+
+### 🔵 SIRADAKİ İŞ: madde 3 — uzak depo (15 dk, canlıya dokunmaz)
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -102,6 +109,35 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | T2 | ~425 satır kopya CSS `styles.css`'e taşındı | `fab886c` |
 | T3 | İkiz ayrışma koruması (test) | `fab886c` |
 | G10a | **Kanamayı durdur** — red artık kanıt silmiyor, turlar korunuyor | aşağıda |
+| G7 | Usta ekranı sadeleşti + dışa aktarım saha çalışanına kapandı | aşağıda |
+
+### G7 nasıl çözüldü (deploy bekliyor)
+
+`views/kapsam.py`'ye iki yardımcı: **`yalnizca_kendi_isleri(user)`** (rol adına
+değil yetkiye bakar — `gorunur_kusurlar`'daki `assigned_to=user` dalıyla aynı
+koşul) ve **`disa_aktarabilir(user)`**, artı `DisaAktarimMixin`.
+
+- Panelde saha çalışanına metrik kartları, CİMER sayaç şeridi, ada ve durum
+  filtreleri gösterilmez. **İşleri listede kalır** (CİMER işleri dahil) —
+  bildirimi kaçıran usta işini oradan bulmalı.
+- Excel/CSV/PDF/yazdırma **sunucuda da** kapalı: `kusur_export_csv`,
+  `is_arsivi_excel`, `is_arsivi_pdf` → 403; `kusur_rapor`, `is_arsivi_yazdir`
+  → yönlendirme. Buton gizlemek tek başına koruma sayılmadı.
+- 6 yeni test: `tests/test_usta_ekrani.py`.
+
+**Yol boyunca çıkan iki sessiz hata (ikisini de testler yakaladı):**
+1. `KusurRaporView`'da `DisaAktarimMixin`, `KusurEkraniMixin`'den SONRA
+   yazılmıştı. İkisi de `UserPassesTestMixin` ve Django yalnız MRO'daki **ilk**
+   `test_func`'ı çalıştırır — denetim hiç çalışmıyordu, usta raporu açabiliyordu.
+2. Panel testi `cimer-serit` **sınıf adını** arıyordu; o ad şablonun kendi
+   `<style>` bloğunda da geçtiği için blok gizlenmiş olmasına rağmen eşleşiyordu.
+   Kontroller artık görünen metne bakıyor.
+
+**Bulgu:** "usta panelde göremediğini indirebiliyor" açığı zaten kapalıymış —
+dışa aktarma uçları `gorunur_kusurlar` kullanıyordu. G7'de değişen politikaydı:
+usta artık **kendi işini bile** indiremez. Kapsam testleri bu yüzden dışa
+aktarabilen en dar rollere (kısım şefi / şantiye şefi) taşındı; korunan hata
+sınıfı aynı kaldı.
 
 ### G10a nasıl çözüldü (deploy bekliyor)
 
@@ -124,10 +160,10 @@ artık yalnız hiç red almamış kayıtlarda yedek olarak gösteriliyor.
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G7** | Usta ekranı sadeleşsin + Excel/PDF kapansın | 45 dk | ⬅️ sıradaki |
+| **G6** | Silme (onaylı, gerçek silme) | 45 dk | ⬅️ sıradaki |
 | **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
 | **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | |
-| **G9** | Bir göreve çoklu usta | 2,5–3 saat | |
+| **G9** | Bir göreve çoklu usta | 2,5–3 saat | sahada ÇİFT usta gidiyor — zorunlu |
 | **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | |
 | **G6** | Silme (onaylı, gerçek silme) | 45 dk | |
 

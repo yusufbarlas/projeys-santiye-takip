@@ -10,9 +10,14 @@
             <h1 class="page-title"><i class="fa-solid fa-box-archive"></i> İş Arşivi</h1>
             <p class="page-subtitle">
                 Tamamlanmış tüm işler: <strong>kapatılan kusurlar</strong> ve <strong>çözülen CİMER şikayetleri</strong>.
-                Filtreleyip yazdırabilir, Excel veya PDF olarak indirebilirsiniz.
+                {% if disa_aktarabilir %}Filtreleyip yazdırabilir, Excel veya PDF olarak indirebilirsiniz.{% endif %}
             </p>
         </div>
+        {% comment %}
+        G7: saha çalışanı dışa aktaramaz — butonlar gizli, view'lar da korumalı
+        (bkz. views/kapsam.py:disa_aktarabilir).
+        {% endcomment %}
+        {% if disa_aktarabilir %}
         <div class="ar-header-actions">
             <a href="{% url 'is_arsivi_yazdir' %}{% if sorgu %}?{{ sorgu }}{% endif %}" target="_blank" class="btn-print">
                 <i class="fa-solid fa-print"></i> Yazdır
@@ -24,6 +29,7 @@
                 <i class="fa-solid fa-file-pdf"></i> PDF
             </a>
         </div>
+        {% endif %}
     </div>
 
     <!-- Özet -->

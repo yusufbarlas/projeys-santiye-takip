@@ -7,7 +7,7 @@ from django.shortcuts import redirect
 import csv
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.views.generic import ListView, TemplateView
 from django.contrib.auth.models import User
 from django.db.models import Q
@@ -17,7 +17,7 @@ from reportlab.platypus import Paragraph, Spacer
 from ..models import Kusur, Santiye, Puantaj, CimerSikayet
 from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 
-from .kapsam import KusurEkraniMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
+from .kapsam import DisaAktarimMixin, KusurEkraniMixin, apply_santiye_scope, disa_aktarabilir, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
 from .ortak import GORSEL_ILISKILERI, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _gorsel_kaynaklari, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
 
 
@@ -48,6 +48,9 @@ def _puantaj_scope(request):
 def kusur_export_csv(request):
     if not kusur_ekranlari_gorur(request.user):
         return redirect('puantaj')
+    # G7: saha çalışanı hiç dışa aktaramaz — buton gizli olsa da adres yazılabilir
+    if not disa_aktarabilir(request.user):
+        return HttpResponseForbidden("Dışa aktarma yetkiniz bulunmuyor.")
     # Rol kapsamı şart: usta, panelde göremediği işleri dosya olarak da indirememeli
     qs = gorunur_kusurlar(
         request.user, Kusur.objects.select_related('santiye', 'assigned_to', 'ada', 'blok', 'daire', 'mahal')
@@ -79,7 +82,11 @@ def puantaj_export_csv(request):
                          rows)
 
 
-class KusurRaporView(LoginRequiredMixin, KusurEkraniMixin, ListView):
+# DİKKAT: DisaAktarimMixin, KusurEkraniMixin'den ÖNCE gelmeli. İkisi de
+# UserPassesTestMixin'dir ve Django yalnızca MRO'daki İLK test_func'ı çalıştırır —
+# sıra ters olsaydı dışa aktarma denetimi hiç çalışmaz, usta rapor ekranını
+# açabilirdi. Bu sessiz bir hataydı, testle yakalandı (tests/test_usta_ekrani.py).
+class KusurRaporView(LoginRequiredMixin, DisaAktarimMixin, ListView):
     """Yazdırılabilir (PDF olarak kaydedilebilir) kusur raporu."""
     template_name = 'rapor_kusur.html'
     context_object_name = 'kusurlar'
@@ -275,10 +282,12 @@ class IsArsiviView(LoginRequiredMixin, KusurEkraniMixin, TemplateView):
         ctx['arama_temiz'] = _arama_temiz_baglantisi(self.request)
         ctx['sorgu'] = self.request.GET.urlencode()
         ctx['now'] = timezone.now()
+        # G7: dışa aktarma butonları saha çalışanına gösterilmez
+        ctx['disa_aktarabilir'] = disa_aktarabilir(self.request.user)
         return ctx
 
 
-class IsArsiviYazdirView(IsArsiviView):
+class IsArsiviYazdirView(DisaAktarimMixin, IsArsiviView):
     """Arşivin yazdırılabilir (temiz) sürümü. Kâğıda TÜM kayıtlar basılır."""
     template_name = 'is_arsivi_yazdir.html'
     sayfalanir = False
@@ -288,6 +297,8 @@ class IsArsiviYazdirView(IsArsiviView):
 def is_arsivi_excel(request):
     if not kusur_ekranlari_gorur(request.user):
         return redirect('puantaj')
+    if not disa_aktarabilir(request.user):
+        return HttpResponseForbidden("Dışa aktarma yetkiniz bulunmuyor.")
     kusur_qs, cimer_qs, f, _ = _arsiv_filtreleri(request)
     kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
     satirlar = [[
@@ -353,6 +364,8 @@ def _arsiv_fotograf_bolumu(kalemler, s):
 def is_arsivi_pdf(request):
     if not kusur_ekranlari_gorur(request.user):
         return redirect('puantaj')
+    if not disa_aktarabilir(request.user):
+        return HttpResponseForbidden("Dışa aktarma yetkiniz bulunmuyor.")
     kusur_qs, cimer_qs, f, _ = _arsiv_filtreleri(request)
     # Görseller PDF'e gömülecek: ilişkileri önden çek, yoksa kayıt başına dört
     # ayrı sorgu açılır (50 kayıtta 200 sorgu). Ekran tarafı bunu ISTEMEZ, o

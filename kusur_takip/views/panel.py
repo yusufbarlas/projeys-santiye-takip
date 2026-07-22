@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.db.models import Min
 from ..models import Kusur, KusurGecmisi, Santiye, CimerSikayet, CimerSikayetGecmisi
 
-from .kapsam import KusurEkraniMixin, RoleRequiredMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, secilebilir_santiyeler, user_santiye
+from .kapsam import KusurEkraniMixin, RoleRequiredMixin, apply_santiye_scope, disa_aktarabilir, gorunur_cimerler, gorunur_kusurlar, is_admin, secilebilir_santiyeler, user_santiye, yalnizca_kendi_isleri
 from .ortak import _ada_filtresi, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no
 
 
@@ -52,6 +52,12 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         context['active_santiye_id'] = active_santiye_id
         context['is_admin'] = is_admin(user)
         context['current_santiye'] = user_santiye(user)
+        # G7: saha çalışanının paneli sadeleşir — metrik kartları, durum/ada
+        # filtreleri ve CİMER şeridi gizlenir; kendi işlerinin listesi kalır
+        # (bildirimi kaçıran usta işini oradan bulur). Dışa aktarma hem burada
+        # hem view'da kapalı — buton gizlemek tek başına koruma değildir.
+        context['sade_ekran'] = yalnizca_kendi_isleri(user)
+        context['disa_aktarabilir'] = disa_aktarabilir(user)
 
         # 1d. Dinamik ada listesi (filtre butonları için) — kapsamdaki adalar.
         # Değer ada KİMLİĞİDİR, adı değil (bkz. _ada_secenekleri: aynı adlı

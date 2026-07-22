@@ -81,15 +81,38 @@ class IsArsiviTest(TestCase):
         r = self.client.get(reverse('is_arsivi_pdf'))
         self.assertEqual(b''.join(r)[:5], b'%PDF-')
 
-    def test_ustanin_excel_indirmesi_kapsamla_sinirli(self):
-        c = Client()
-        c.login(username='ali_ar', password='Sifre12345!')
+    def test_sefin_excel_indirmesi_kapsamla_sinirli(self):
+        """Dışa aktarım rol/şantiye kapsamına uyar.
 
+        G7'den beri usta hiç indiremiyor (aşağıdaki teste bak), bu yüzden kapsam
+        sorusu yalnız A şantiyesinde yetkili bir şefe soruluyor. Korunan hata
+        sınıfı aynı: dosya, ekranda görünmeyen kaydı içermemeli.
+        """
+        sef = User.objects.create_user('sef_ar', password='Sifre12345!')
+        sp = sef.userprofile
+        sp.role = SantiyeRolu.objects.create(
+            name='Şantiye Şefi', can_view_defects=True, can_view_all_defects=True)
+        sp.santiye = self.a
+        sp.save()
+        sp.santiyeler.add(self.a)
+
+        c = Client()
+        c.login(username='sef_ar', password='Sifre12345!')
         r = c.get(reverse('is_arsivi_excel'))
 
         wb = load_workbook(io.BytesIO(b''.join(r)))
         basliklar = [s[1] for s in wb['İş Arşivi'].iter_rows(min_row=2, values_only=True)]
-        self.assertNotIn('Kapali B isi', basliklar)
+        self.assertIn('Kapali A isi', basliklar)
+        self.assertNotIn('Kapali B isi', basliklar, 'başka şantiyenin işi sızmamalı')
+
+    def test_usta_arsivi_goruyor_ama_indiremiyor(self):
+        """G7: usta arşiv ekranını görmeye devam eder, dosya olarak indiremez."""
+        c = Client()
+        c.login(username='ali_ar', password='Sifre12345!')
+
+        self.assertContains(c.get(reverse('is_arsivi')), 'Kapali A isi')
+        self.assertEqual(c.get(reverse('is_arsivi_excel')).status_code, 403)
+        self.assertEqual(c.get(reverse('is_arsivi_pdf')).status_code, 403)
 
     def test_yazdirilabilir_sayfa_aciliyor(self):
         r = self.client.get(reverse('is_arsivi_yazdir'))

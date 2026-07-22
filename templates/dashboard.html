@@ -33,8 +33,15 @@
             {% endif %}
         </div>
         <div class="header-actions">
+            {% comment %}
+            G7: saha çalışanı dışa aktaramaz. Butonu gizlemek TEK BAŞINA yetmez —
+            adres elle yazılabilir; view'lar da disa_aktarabilir() ile korunuyor
+            (bkz. views/kapsam.py, views/raporlar.py).
+            {% endcomment %}
+            {% if disa_aktarabilir %}
             <a href="{% url 'kusur_export_csv' %}" class="btn-secondary" title="Excel/CSV olarak indir"><i class="fa-solid fa-file-excel"></i> Excel</a>
             <a href="{% url 'kusur_rapor' %}" target="_blank" class="btn-secondary" title="Yazdır / PDF"><i class="fa-solid fa-print"></i> PDF</a>
+            {% endif %}
             {% if user.userprofile.can_create_defect %}
             <a href="{% url 'kusur_ekle' %}" class="btn-primary">
                 <i class="fa-solid fa-plus"></i> Yeni Kusur Bildir
@@ -42,6 +49,14 @@
             {% endif %}
         </div>
     </div>
+
+    {% comment %}
+    G7: buradan filtre şeritlerinin sonuna kadar olan blok (metrik kartları,
+    CİMER şeridi, ada ve durum filtreleri) SAHA ÇALIŞANINA GÖSTERİLMEZ.
+    Usta şantiyenin genel tablosunu yönetmiyor; kendisine atanan işi arıyor.
+    Kendi işleri aşağıdaki listede — CİMER işleri de dahil — yerinde duruyor.
+    {% endcomment %}
+    {% if not sade_ekran %}
 
     <!-- Metrik Özet Kartları (sırayla belirir, rakamlar sayarak yükselir) -->
     <div class="metrics-grid">
@@ -125,6 +140,8 @@
             {% endif %}
         </div>
     </div>
+
+    {% endif %}{# /sade_ekran değilse: metrikler + CİMER şeridi + filtreler #}
 
     <!-- Ada Seçiliyse: Sorunlu Daireler Bağlam Başlığı -->
     {% if active_ada and active_ada != 'all' %}
