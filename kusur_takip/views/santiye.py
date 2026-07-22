@@ -19,7 +19,7 @@ from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kun
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, EkipEkleForm, EkipDuzenleForm, SantiyeRoluForm, SantiyeForm, KusurKontrolForm, CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, GorevAtaForm, PersonelAyrilForm, KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 from .kapsam import AdminRequiredMixin, is_admin, santiye_calisanlari
-from .ortak import _admin_kullanicilar, _tarih_ayikla
+from .ortak import _admin_kullanicilar, _gorsel_kaynaklari, _tarih_ayikla
 from .personel import _dosya_adi
 
 
@@ -437,30 +437,6 @@ def santiye_arsiv_excel(request, pk):
          ['Ad Soyad', 'Kullanıcı Adı', 'Rol', 'Telefon', 'E-posta', 'Birincil Şantiye mi'],
          personel_satirlari),
     ])
-
-
-def _gorsel_kaynaklari(kalem):
-    """Bir kusur/CİMER kaydının tüm görsellerini (kaynak, altyazı) olarak sırayla verir.
-    Dosyası okunamayanlar export tarafında sessizce atlanır."""
-    seri = []
-    for g in kalem.ilk_gorseller.all():
-        seri.append((g.image, 'İlk durum'))
-    # İşe başlama (1. aşama) foto kanıtları — video PDF'e gömülemez, atlanır.
-    for k in kalem.baslangic_kanitlari.all():
-        if k.image:
-            seri.append((k.image, 'İşe başlama'))
-    for g in kalem.onarim_gorselleri.all():
-        seri.append((g.image, 'Onarım / yapılan iş'))
-    for g in kalem.kontrol_gorselleri.all():
-        seri.append((g.image, 'Kontrol'))
-    kaynaklar = []
-    for alan, altyazi in seri:
-        try:
-            yol = alan.path
-        except Exception:
-            continue
-        kaynaklar.append((yol, altyazi))
-    return kaynaklar
 
 
 def _arsiv_kusur_akisi(kusur, s):

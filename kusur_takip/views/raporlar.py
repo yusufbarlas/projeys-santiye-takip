@@ -19,7 +19,7 @@ from ..models import Kusur, KusurGecmisi, UserProfile, SantiyeRolu, Santiye, Pua
 from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kunye_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 
 from .kapsam import KusurEkraniMixin, apply_santiye_scope, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
-from .ortak import _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
+from .ortak import GORSEL_ILISKILERI, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _gorsel_kaynaklari, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
 
 
 # --- DIŞA AKTARMA (EXCEL/CSV + YAZDIRILABİLİR PDF RAPORU) ---
@@ -303,11 +303,63 @@ def is_arsivi_excel(request):
     ])
 
 
+#: Arşiv PDF'ine fotoğraf gömülen en fazla kayıt sayısı.
+#:
+#: Sınır dosya boyutu içindir, estetik için değil: her kaydın 3-4 fotoğrafı var
+#: ve 500 kayıtlık bir arşiv yüzlerce MB'lık, açılamayan bir PDF üretir. Sınır
+#: aşıldığında fotoğraflar SESSİZCE atlanmaz — PDF'in başına neden atlandığını
+#: ve ne yapılacağını söyleyen bir not düşülür.
+ARSIV_PDF_FOTOGRAF_SINIRI = 50
+
+
+def _arsiv_fotograf_bolumu(kalemler, s):
+    """Arşiv PDF'inin sonuna eklenen 'Kayıt Fotoğrafları' bölümü.
+
+    Özet tablo olduğu gibi KALIR (kullanıcılar ona alışkın); fotoğraflar onun
+    ARDINDAN, kayıt kayıt eklenir. Böylece tablo hâlâ hızlı taranabilir bir
+    dizin, fotoğraflar ise kanıt eki olur.
+
+    Görseli olmayan kayıt hiç başlık açmaz — boş "Fotoğraflar" başlıkları
+    sayfayı şişirirdi.
+    """
+    if len(kalemler) > ARSIV_PDF_FOTOGRAF_SINIRI:
+        return [
+            Spacer(1, 6 * mm),
+            Paragraph(
+                f"<b>Fotoğraflar eklenmedi.</b> Bu çıktıda {len(kalemler)} kayıt var; "
+                f"fotoğraflı sürüm en fazla {ARSIV_PDF_FOTOGRAF_SINIRI} kayıt içindir "
+                "(daha fazlası açılamayacak kadar büyük bir dosya üretir). "
+                "Fotoğrafları görmek için şantiye, ada, kişi ya da tarih filtresiyle "
+                "listeyi daraltıp yeniden indirin.",
+                s['metin']),
+        ]
+
+    akis = []
+    for k in kalemler:
+        izgara = pdf_gorsel_izgarasi(_gorsel_kaynaklari(k['obj']))
+        if izgara is None:
+            continue
+        if not akis:
+            akis += [Spacer(1, 8 * mm), Paragraph("KAYIT FOTOĞRAFLARI", s['baslik'])]
+        akis += [
+            Spacer(1, 4 * mm),
+            Paragraph(f"<b>{k['tur']} · {k['baslik']}</b> — {k['konum']} "
+                      f"({k['kapanis']:%d.%m.%Y})", s['metin']),
+            izgara,
+        ]
+    return akis
+
+
 @login_required
 def is_arsivi_pdf(request):
     if not kusur_ekranlari_gorur(request.user):
         return redirect('puantaj')
     kusur_qs, cimer_qs, f, _ = _arsiv_filtreleri(request)
+    # Görseller PDF'e gömülecek: ilişkileri önden çek, yoksa kayıt başına dört
+    # ayrı sorgu açılır (50 kayıtta 200 sorgu). Ekran tarafı bunu ISTEMEZ, o
+    # yüzden prefetch ortak filtreye değil YALNIZCA buraya konuldu.
+    kusur_qs = kusur_qs.prefetch_related(*GORSEL_ILISKILERI)
+    cimer_qs = cimer_qs.prefetch_related(*GORSEL_ILISKILERI)
     kalemler = _arsiv_kalemleri(kusur_qs, cimer_qs)
     kusur_sayisi = sum(1 for k in kalemler if k['tur'] == 'Kusur')
     cimer_sayisi = len(kalemler) - kusur_sayisi
@@ -352,6 +404,7 @@ def is_arsivi_pdf(request):
             satirlar,
             genislikler=[16 * mm, 42 * mm, 26 * mm, 38 * mm, 28 * mm, 20 * mm],
         ))
+        akis += _arsiv_fotograf_bolumu(kalemler, s)
     else:
         akis.append(Paragraph("Seçilen ölçütlere uyan tamamlanmış iş bulunmuyor.", s['metin']))
 

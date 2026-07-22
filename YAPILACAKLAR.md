@@ -23,28 +23,20 @@ kullanıcının **canlı testi**. Liste bu gerçeğe göre sıralandı.
 Kural: ertelenen bölüm her oturum başında bir kez hatırlatılır. Unutulmaları
 listeden düşürülmeleri anlamına gelmez.
 
+**NUMARALAR SABİTTİR.** Bir iş bitince numarası boşalır, kalanlar KAYDIRILMAZ.
+Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar değişti
+("5'i yaptın ama 4 nerede?"). Numara bir kimliktir, sıra değil.
+
 ---
 
 # ŞİMDİ — canlı testten önce
 
-## 1. Uzak depo (private GitHub) — ~15 dk
+## 3. Uzak depo (private GitHub) — ~15 dk
 Kod **yalnızca kullanıcının diskinde**. Disk giderse 7 aylık iş gider. Sunucudaki kopya
 bir yedek değildir: git geçmişi yok, sadece son hâli var.
+**Kullanıcı bunu bilerek günün sonuna bıraktı** — canlı test için hazır olunduğunda.
 
-## 2. Sentry (hata izleme) — ~1 saat
-Canlı test **tam olarak** bunun için var. Sahada bir sayfa patlarsa, Sentry olmadan
-elde yalnız "bir şey oldu" kalır; Sentry ile hangi satır, hangi kullanıcı, hangi veriyle
-patladığı e-postaya düşer. Test döneminde değeri normalden yüksek.
-Kurulumda dikkat: DSN `local_settings.py`'ye yazılır, git'e girmez.
-*Hesap açmak için kullanıcı gerekli.*
-
-## 3. Excel'de hücreler şişiyor — (B1)
-Satır yükseklikleri düz olmalı. `export.py` · `xlsx_response`.
-
-## 4. PDF ve Excel'de fotoğraf yok — (B2)
-Kayıtların fotoğrafları çıktılara hiç basılmıyor. `export.py`.
-Not: `pdf_gorsel_izgarasi` yardımcısı var ama iş arşivi çıktısında kullanılmıyor —
-önce oradan bak.
+*(6 ve 7 bitti — aşağıdaki "Kapananlar" tablosuna bak.)*
 
 ---
 
@@ -73,6 +65,7 @@ Yanlarında geri gelme koşulları yazılı.
 
 | İş | Neden değerli | Ne zaman geri gelir |
 |---|---|---|
+| **4. Sentry (hata izleme)** | Canlıda bir sayfa patladığında hangi satır, hangi kullanıcı, hangi veriyle patladığı e-postaya düşer. Şu an bir kullanıcı hata alsa, söylemedikçe öğrenemeyiz. DSN `local_settings.py`'ye yazılır, git'e girmez | **Kullanıcı erteledi** (22 Tem): "çok acil değilse sonra". Tek başına bitirilemez — sentry.io'da hesap açıp DSN alınması gerekiyor. Canlı testte ilk gerçek hata yaşandığında değeri anlaşılacak; **canlı test başlamadan önce yapılması en mantıklısı** |
 | **CI — GitHub Actions** | 233 test her push'ta otomatik; "çalıştırmayı unuttuk" biter | Uzak repo kurulduktan sonra, ikinci geliştirici ya da ikinci firma gelince |
 | **PostgreSQL yavaş sorgu logu** (`log_min_duration_statement=500ms`) | Hangi sayfanın yavaşladığını tahmin etmeyi bırakırız. Tek satır ayar | Canlı testte "yavaş" şikayeti gelirse hemen |
 | **django-debug-toolbar** (yalnız `DEBUG=True`) | N+1'i yazarken görürüz. İş Analizi'nin ~12.000 sorgusu bununla ilk gün yakalanırdı | Bir sonraki büyük ekran/sorgu işinden önce |
@@ -155,7 +148,8 @@ Silme — neyin neden yapıldığının kaydı.
 | `bca845a` | Yapılacaklar kalıcı belgeye alındı |
 | `d101346` | Yapılacaklar canlı teste göre yeniden sıralandı |
 | `b1f2b9a` | Yedek: geri yükleme kanıtlandı · sessiz başarısızlık kapatıldı · tetikleyici bulunup belgelendi |
-| `6d6a0dc` | Arama sunucuya taşındı (C1) + çok satırlı `{# #}` yorumu hatası (2 şablon) |
+| `6d6a0dc` | **5.** Arama sunucuya taşındı (C1) + çok satırlı `{# #}` yorumu hatası (2 şablon) |
+| — | **6.** Excel satır yükseklikleri düzleşti (B1) · **7.** Arşiv PDF'ine fotoğraflar (B2) |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı

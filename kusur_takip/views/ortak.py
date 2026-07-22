@@ -216,6 +216,43 @@ class TekModelSayfalamaMixin:
 
 
 
+#: Bir kaydın görsellerini toplarken kullanılan ilişkiler — `prefetch_related`
+#: ile birlikte verilirse çıktı başına kayıt × 4 sorgu yerine sabit sayıda kalır.
+GORSEL_ILISKILERI = ('ilk_gorseller', 'baslangic_kanitlari',
+                     'onarim_gorselleri', 'kontrol_gorselleri')
+
+
+def _gorsel_kaynaklari(kalem):
+    """Bir kusur/CİMER kaydının tüm görselleri: [(dosya_yolu, altyazı), ...].
+
+    Kusur ve CİMER'de ilişki adları AYNI olduğu için tek yardımcı ikisine de
+    yeter. Dosyası okunamayanlar export tarafında sessizce atlanır.
+
+    santiye.py'deki tutanak çıktılarıyla iş arşivi PDF'i bunu paylaşır; ikisi
+    ayrı kopya olsaydı bir kayıt türüne eklenen yeni görsel alanı diğerinde
+    sessizce eksik kalırdı.
+    """
+    seri = []
+    for g in kalem.ilk_gorseller.all():
+        seri.append((g.image, 'İlk durum'))
+    # İşe başlama (1. aşama) foto kanıtları — video PDF'e gömülemez, atlanır.
+    for k in kalem.baslangic_kanitlari.all():
+        if k.image:
+            seri.append((k.image, 'İşe başlama'))
+    for g in kalem.onarim_gorselleri.all():
+        seri.append((g.image, 'Onarım / yapılan iş'))
+    for g in kalem.kontrol_gorselleri.all():
+        seri.append((g.image, 'Kontrol'))
+    kaynaklar = []
+    for alan, altyazi in seri:
+        try:
+            yol = alan.path
+        except Exception:
+            continue
+        kaynaklar.append((yol, altyazi))
+    return kaynaklar
+
+
 def _admin_kullanicilar():
     """Aktif yönetici (superuser/staff) kullanıcıları."""
     return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(is_staff=True)))

@@ -1,13 +1,18 @@
 # -*- coding: utf-8 -*-
 """İş arşivi ve Excel/PDF çıktı biçimi."""
+from PIL import Image
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, RequestFactory, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim
+from kusur_takip.models import Santiye, SantiyeRolu, Kusur, CimerSikayet, Puantaj, Mola, AyrilanPersonel, AtamaSuresi, Ada, Blok, Daire, Mahal, KusurGecmisi, CimerSikayetGecmisi, Bildirim, KusurIlkGorseli, KusurOnarimGorseli
+from kusur_takip.views.raporlar import ARSIV_PDF_FOTOGRAF_SINIRI
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 import io
+import shutil
+import tempfile
 
 from .ortak import _konum, _usta_rol
 
@@ -94,6 +99,110 @@ class IsArsiviTest(TestCase):
 
 
 
+class ArsivPdfFotografTest(TestCase):
+    """B2: iş arşivi PDF'ine kayıt fotoğrafları gömülüyor.
+
+    Tek kayıt tutanaklarında (kusur/CİMER) fotoğraflar zaten vardı; TOPLU
+    çıktıda hiç basılmıyordu — `pdf_gorsel_izgarasi` yardımcısı duruyor ama
+    arşiv onu çağırmıyordu.
+
+    Sınır dosya boyutu içindir: her kaydın 3-4 fotoğrafı var, 500 kayıtlık bir
+    arşiv açılamayacak kadar büyük bir PDF üretir. Sınır aşıldığında fotoğraflar
+    SESSİZCE atlanmaz; PDF nedenini ve ne yapılacağını yazar.
+    """
+
+    def setUp(self):
+        self.gecici_medya = tempfile.mkdtemp()
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_pf', 'a@a.com', 'Sifre12345!')
+        self.client.login(username='admin_pf', password='Sifre12345!')
+
+        self.santiye = Santiye.objects.create(name='Fotoğraf Şantiyesi')
+        self.usta = User.objects.create_user('usta_pf', password='Sifre12345!',
+                                             first_name='Ali', last_name='Demir')
+        self.usta.userprofile.role = _usta_rol()
+        self.usta.userprofile.santiye = self.santiye
+        self.usta.userprofile.save()
+        self.usta.userprofile.santiyeler.add(self.santiye)
+        self.konum = _konum(self.santiye)
+
+    def tearDown(self):
+        shutil.rmtree(self.gecici_medya, ignore_errors=True)
+
+    @staticmethod
+    def _foto(ad='foto.jpg'):
+        img = Image.new('RGB', (400, 300), (120, 90, 60))
+        tampon = io.BytesIO()
+        img.save(tampon, format='JPEG')
+        return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
+
+    def _kapali_kusur(self, baslik='Kapali is', fotografli=True):
+        k = Kusur.objects.create(
+            santiye=self.santiye, title=baslik, description='x', **self.konum,
+            created_by=self.admin, assigned_to=self.usta, status='CLOSED')
+        if fotografli:
+            KusurIlkGorseli.objects.create(defect=k, image=self._foto('ilk.jpg'))
+            KusurOnarimGorseli.objects.create(defect=k, image=self._foto('onarim.jpg'))
+        return k
+
+    def _gomulu_fotograf_sayisi(self):
+        """Arşiv PDF'ine gerçekten gömülmüş JPEG sayısı.
+
+        Ölçüt `/DCTDecode` (JPEG akışı) — `/Image` İŞE YARAMAZ: PDF şablonunun
+        kendi görselleri yüzünden fotoğrafsız çıktıda bile 3 tane bulunur.
+        Ölçülerek saptandı: fotoğrafsız 0, iki fotoğraflı 2 `/DCTDecode`.
+        """
+        r = self.client.get(reverse('is_arsivi_pdf'))
+        self.assertEqual(r.status_code, 200)
+        icerik = b''.join(r)
+        self.assertTrue(icerik.startswith(b'%PDF'))
+        return icerik.count(b'/DCTDecode'), len(icerik)
+
+    def test_fotograf_pdfe_gomuluyor(self):
+        """Eski hâlde PDF de üretiliyordu — sadece içinde hiç resim yoktu.
+        Bu yüzden iddia 'PDF geldi' değil, 'iki JPEG gömüldü'dür."""
+        with self.settings(MEDIA_ROOT=self.gecici_medya):
+            self._kapali_kusur('Fotografsiz is', fotografli=False)
+            fotosuz_sayi, fotosuz_boyut = self._gomulu_fotograf_sayisi()
+
+            self._kapali_kusur('Fotografli is', fotografli=True)
+            fotolu_sayi, fotolu_boyut = self._gomulu_fotograf_sayisi()
+
+        self.assertEqual(fotosuz_sayi, 0)
+        self.assertEqual(fotolu_sayi, 2, "ilk durum + onarım görseli gömülmeli")
+        self.assertGreater(fotolu_boyut, fotosuz_boyut + 2000)
+
+    def test_gorseli_olmayan_kayit_bos_baslik_acmaz(self):
+        """Görseli olmayan kayıtlar için boş 'Fotoğraflar' başlığı basılmamalı."""
+        with self.settings(MEDIA_ROOT=self.gecici_medya):
+            self._kapali_kusur('Fotografsiz is', fotografli=False)
+            sayi, _ = self._gomulu_fotograf_sayisi()
+        self.assertEqual(sayi, 0)
+
+    def test_cok_kayitta_fotograf_atlanir(self):
+        """Sınır aşılınca fotoğraf gömülmez (dosya boyutu); PDF yine üretilir."""
+        with self.settings(MEDIA_ROOT=self.gecici_medya):
+            # Sınırın bir fazlası kadar kayıt; yalnızca biri fotoğraflı olsun
+            # (amaç sınırı aşmak, testi yavaşlatmak değil).
+            self._kapali_kusur('Fotografli is', fotografli=True)
+            for i in range(ARSIV_PDF_FOTOGRAF_SINIRI):
+                self._kapali_kusur(f'Doldurma {i}', fotografli=False)
+            sayi, _ = self._gomulu_fotograf_sayisi()
+
+        self.assertEqual(sayi, 0, "sınır aşıldığında görsel gömülmemeli")
+
+    def test_sinirin_altinda_fotograf_gomuluyor(self):
+        """Üstteki testin gerçekten SINIRI ölçtüğünü, fotoğrafın her durumda
+        atlandığını değil — aynı kurulum, yalnızca kayıt sayısı az."""
+        with self.settings(MEDIA_ROOT=self.gecici_medya):
+            self._kapali_kusur('Fotografli is', fotografli=True)
+            for i in range(3):
+                self._kapali_kusur(f'Doldurma {i}', fotografli=False)
+            sayi, _ = self._gomulu_fotograf_sayisi()
+
+        self.assertEqual(sayi, 2)
+
+
 class ExcelBicimTest(TestCase):
     """Excel çıktıları: uzun metin taşmaz, sütunlar makul, sayılar gerçek sayı."""
 
@@ -138,17 +247,44 @@ class ExcelBicimTest(TestCase):
             self.assertLessEqual(genislik, 46, "sütun aşırı geniş olmamalı")
             self.assertGreaterEqual(genislik, 10, "sütun aşırı dar olmamalı")
 
-    def test_uzun_metin_satiri_yukseltilir(self):
-        """Kaydırılan uzun metin yarım görünmesin diye satır yüksekliği artırılır."""
+    def test_veri_satirlari_esit_yukseklikte(self):
+        """B1: satır yükseklikleri DÜZ olmalı.
+
+        Eskiden yükseklik metin uzunluğuna göre hesaplanıyordu (en fazla 12
+        metin satırı = 180 punto). Arşivde neredeyse her kaydın uzun bir
+        açıklaması olduğu için neredeyse her satır tavana çarpıyor, tablo göz
+        gezdirilemeyen dev kutucuklara dönüşüyordu. Kullanıcının bildirdiği
+        kusur budur; bu test eski davranışta kırmızıdır.
+        """
+        # Kısa ve uzun açıklamalı kayıtlar bir arada olsun ki "eşit" iddiası
+        # gerçekten sınansın.
+        Kusur.objects.create(santiye=self.santiye, title='Kisa aciklamali is',
+                             description='Kisa.', **_konum(),
+                             created_by=self.admin, assigned_to=self.ali, status='CLOSED')
+
         ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
 
-        uzun_satirlar = [h.row for satir in ws.iter_rows(min_row=2) for h in satir
-                         if isinstance(h.value, str) and len(h.value) > 60]
-        self.assertTrue(uzun_satirlar, "test verisi uzun metin içermeli")
-        for satir_no in set(uzun_satirlar):
-            yukseklik = ws.row_dimensions[satir_no].height
-            self.assertIsNotNone(yukseklik, "uzun metinli satırın yüksekliği ayarlanmalı")
-            self.assertGreater(yukseklik, 15, "tek satırdan yüksek olmalı (metin yarım kalmasın)")
+        yukseklikler = {ws.row_dimensions[no].height
+                        for no in range(2, ws.max_row + 1)}
+        self.assertEqual(
+            len(yukseklikler), 1,
+            f"tüm veri satırları aynı yükseklikte olmalı, bulunan: {yukseklikler}")
+
+        (tek,) = yukseklikler
+        self.assertIsNotNone(
+            tek, "yükseklik açıkça verilmeli — verilmezse Excel kendiliğinden büyütür")
+        self.assertLessEqual(tek, 20, "veri satırı tek satırlık kalmalı")
+
+    def test_uzun_metin_hucrede_kalir(self):
+        """Satırlar düzleşti diye metin kaybolmuyor: değer hücrede TAM durur,
+        yalnızca ekranda bir satırı görünür."""
+        ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')
+
+        hucreler = [h for satir in ws.iter_rows(min_row=2) for h in satir
+                    if isinstance(h.value, str) and h.value.startswith('Salon duvarında')]
+        self.assertTrue(hucreler, "uzun açıklama hücresi bulunmalı")
+        self.assertIn(self.UZUN, [h.value for h in hucreler],
+                      "metin kırpılmamalı, hücrede tamamı durmalı")
 
     def test_baslik_satiri_sabit_ve_filtreli(self):
         ws = self._sayfa(reverse('is_arsivi_excel'), 'İş Arşivi')

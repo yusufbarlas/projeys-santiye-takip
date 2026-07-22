@@ -5,7 +5,6 @@ WinAnsi ile sınırlıdır ve 'ş / ğ / ı / İ' harflerini basamaz. reportlab 
 birlikte gelen Vera.ttf bu harfleri içerir ve her platformda (Windows + Linux
 sunucu) bulunur — dışarıdan font kurmaya gerek kalmaz.
 """
-import math
 import os
 from urllib.parse import quote
 
@@ -61,9 +60,20 @@ GENIS_SUTUN_GENISLIGI = 45
 EN_DAR = 10
 EN_GENIS = 32   # normal sütunlar için üst sınır
 
-# Kaydırılan hücrelerin satır yüksekliği (yarım görünmesini önler)
-_SATIR_PUANI = 15          # bir metin satırının yaklaşık punto yüksekliği
-_EN_FAZLA_METIN_SATIRI = 12  # aşırı uzun metinlerde yükseklik üst sınırı
+# Veri satırlarının yüksekliği — HEPSİ AYNI.
+#
+# Eskiden yükseklik metin uzunluğuna göre hesaplanıyordu (en fazla 12 metin
+# satırı = 180 punto). Ama arşivde neredeyse HER kaydın uzun bir açıklaması var,
+# yani neredeyse her satır tavana çarpıyordu: tablo dev kutucuklardan oluşan,
+# göz gezdirilemeyen bir şeye dönüşüyordu. Kullanıcının bildirdiği kusur budur.
+#
+# Artık tüm veri satırları eşit yükseklikte. Metin hücrede TAM DURUR (kaydırma
+# açık, yani yandaki hücreye taşmaz); kullanıcı hücreye tıklayınca tamamını
+# görür, satır yüksekliğini kendisi de açabilir. Tablo taranabilir kalır.
+#
+# Yükseklik AÇIKÇA verilmelidir: değer atanmazsa Excel kaydırılan metne göre
+# kendiliğinden büyütür ve eski şişme geri gelir.
+_VERI_SATIR_YUKSEKLIGI = 16
 
 
 def _en_uzun_parca(deger):
@@ -96,18 +106,6 @@ def _sutun_plani(basliklar, satirlar):
         else:
             genislikler.append(max(EN_DAR, min(en_uzun + 3, EN_GENIS)))
     return kaydir, genislikler
-
-
-def _satir_yuksekligi(satir, kaydir, genislikler):
-    """Kaydırılan sütunlardaki metne göre satırın kaç metin-satırı gerektirdiği."""
-    en_cok = 1
-    for i, deger in enumerate(satir):
-        if i < len(kaydir) and kaydir[i] and deger not in (None, ''):
-            genislik = max(genislikler[i] - 2, 1)  # kenar payı
-            gereken = sum(max(1, math.ceil(len(parca) / genislik))
-                          for parca in str(deger).split('\n'))
-            en_cok = max(en_cok, gereken)
-    return en_cok
 
 
 def _hucre_degeri(deger):
@@ -156,9 +154,8 @@ def xlsx_response(filename, sayfalar):
                 wrap = kaydir[i - 1] if i - 1 < len(kaydir) else False
                 # Sayılar sağa (Excel varsayılanı korunur), metin sola; kaydırılanlar üstten
                 hucre.alignment = Alignment(vertical='top', wrap_text=wrap)
-            metin_satiri = _satir_yuksekligi(satir, kaydir, genislikler)
-            if metin_satiri > 1:
-                ws.row_dimensions[son].height = min(metin_satiri, _EN_FAZLA_METIN_SATIRI) * _SATIR_PUANI
+            # Tüm veri satırları eşit yükseklikte (bkz. _VERI_SATIR_YUKSEKLIGI).
+            ws.row_dimensions[son].height = _VERI_SATIR_YUKSEKLIGI
 
         # Sütun genişlikleri
         for i, genislik in enumerate(genislikler, start=1):
