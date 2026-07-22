@@ -89,7 +89,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | 5 | Arama sunucuya | ✅ Kodda — deploy bekliyor |
 | 6 | Excel'de şişen hücreler | ✅ Kodda — deploy bekliyor |
 | 7 | PDF/Excel'de fotoğraf | ✅ Kodda — deploy bekliyor |
-| 8 | **DEPLOY** | 🔴 **SIRADAKİ İLK İŞ** — yukarı bak |
+| 8 | DEPLOY | ✅ Bitti — 22 Tem gecesi (`cb989fc` canlıda) |
 
 ---
 
@@ -157,8 +157,6 @@ artık yalnız hiç red almamış kayıtlarda yedek olarak gösteriliyor.
 
 ## Sıradakiler
 
-| # | İş | Süre | Not |
-|---|---|---|---|
 Sıra 22 Tem gecesi kullanıcıyla kararlaştırıldı ve **onaylandı**:
 
 | # | İş | Süre | Not |
