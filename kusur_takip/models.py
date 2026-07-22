@@ -341,13 +341,26 @@ class Kusur(models.Model):
     )
     
     # Atama bekleyen (kurum bildirimi) kayıtta usta henüz yoktur.
+    # G9: Bir göreve BİRDEN FAZLA usta atanabilir (sahada çift usta gidiyor).
+    # `assigned_to` "temsilci usta"dır (ilk atanan) ve HER ZAMAN `atanan_ustalar`
+    # içindedir; kısım şefi onay/red mantığı (parent_manager) bu FK üzerinden
+    # değişmeden çalışır — tüm atanan ustalar aynı kısım şefine bağlıdır.
     assigned_to = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='assigned_kusurlar',
-        verbose_name="Taşeron Usta"
+        verbose_name="Taşeron Usta (temsilci)"
+    )
+
+    # G9: göreve atanan tüm ustalar. "Biri bitirince yeter" — atananlardan biri
+    # işe başlayıp bitirir, kayıt kısım şefine gider (tek kayıt, ortak akış).
+    atanan_ustalar = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name='atanan_kusurlar',
+        verbose_name="Atanan Ustalar"
     )
 
     approved_by = models.ForeignKey(
@@ -605,13 +618,23 @@ class CimerSikayet(models.Model):
     mahal = models.ForeignKey('Mahal', on_delete=models.PROTECT, related_name='cimer_sikayetleri', verbose_name="Mahal")
     
     # Atama bekleyen (kurum bildirimi) kayıtta usta henüz yoktur.
+    # G9 (Kusur ikizi): `atanan_usta` "temsilci usta"dır (ilk atanan) ve HER ZAMAN
+    # `atanan_ustalar` içindedir; bkz. Kusur.assigned_to açıklaması.
     atanan_usta = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='assigned_cimer_sikayetleri',
-        verbose_name="Taşeron Usta"
+        verbose_name="Taşeron Usta (temsilci)"
+    )
+
+    # G9: göreve atanan tüm ustalar (Kusur.atanan_ustalar ikizi).
+    atanan_ustalar = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name='atanan_cimerler',
+        verbose_name="Atanan Ustalar"
     )
     bildiren_sef = models.ForeignKey(
         User,
