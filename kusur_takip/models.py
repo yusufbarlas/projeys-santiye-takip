@@ -380,6 +380,11 @@ class Kusur(models.Model):
     giris_notu = models.TextField(blank=True, default='', verbose_name="İşe Başlama (Giriş) Notu")
     kapanis_notu = models.TextField(blank=True, default='', verbose_name="İş Bitirme (Kapanış) Notu")
 
+    # Kaçıncı düzeltme turundayız. Her redde bir artar; yüklenen onarım/kontrol
+    # medyası o anki tur numarasıyla damgalanır. Eskiden red, ustanın fotoğraflarını
+    # SİLİYORDU — artık hiçbir şey silinmez, turlar yan yana durur.
+    revizyon_no = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Oluşturulma Tarihi")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme Tarihi")
 
@@ -419,6 +424,8 @@ class KusurOnarimGorseli(models.Model):
     # foto, video ya da ikisini birden yükleyebilir.
     image = models.ImageField(upload_to='kusurlar/tamamlanan/', blank=True, null=True, verbose_name="Onarım Fotoğrafı")
     video = models.FileField(upload_to='kusurlar/tamamlanan_video/', blank=True, null=True, verbose_name="Onarım Videosu")
+    # Hangi düzeltme turunda yüklendi (bkz. Kusur.revizyon_no).
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
 
     @property
@@ -442,6 +449,8 @@ class KusurKontrolGorseli(models.Model):
         verbose_name="Kusur"
     )
     image = models.ImageField(upload_to='kusurlar/kontrol/', verbose_name="Kontrol Fotoğrafı")
+    # Hangi düzeltme turunda yüklendi (bkz. Kusur.revizyon_no).
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
 
     def __str__(self):
@@ -523,11 +532,17 @@ class KusurGecmisi(models.Model):
     )
     
     rejection_reason = models.TextField(
-        blank=True, 
-        null=True, 
+        blank=True,
+        null=True,
         verbose_name="Reddedilme Gerekçesi"
     )
-    
+
+    # Red anında ustanın kapanış notu buraya kopyalanır: not bir sonraki
+    # tamamlamada üzerine yazılır, ama o turun notu burada kalıcıdır.
+    kapanis_notu = models.TextField(blank=True, default='', verbose_name="O Turdaki Kapanış Notu")
+    # İşlemin hangi turda yapıldığı — detay ekranı turları buna göre gruplar.
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="İşlem Tarihi")
 
     def __str__(self):
@@ -624,6 +639,8 @@ class CimerSikayet(models.Model):
     # İki aşamalı kanıt akışı (Kusur ile ikiz): işe başlarken giriş notu, bitirirken kapanış notu.
     giris_notu = models.TextField(blank=True, default='', verbose_name="İşe Başlama (Giriş) Notu")
     kapanis_notu = models.TextField(blank=True, default='', verbose_name="İş Bitirme (Kapanış) Notu")
+    # İkizi Kusur.revizyon_no ile aynı: her redde artar, medya o turla damgalanır.
+    revizyon_no = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Kayıt Tarihi")
 
     @property
@@ -699,6 +716,8 @@ class CimerSikayetOnarimGorseli(models.Model):
     # İkizi KusurOnarimGorseli ile aynı: image VEYA video dolu olur.
     image = models.ImageField(upload_to='cimer/tamamlanan/', blank=True, null=True, verbose_name="Onarım Fotoğrafı")
     video = models.FileField(upload_to='cimer/tamamlanan_video/', blank=True, null=True, verbose_name="Onarım Videosu")
+    # Hangi düzeltme turunda yüklendi (bkz. CimerSikayet.revizyon_no).
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
 
     @property
@@ -719,6 +738,8 @@ class CimerSikayetKontrolGorseli(models.Model):
         verbose_name="CİMER Şikayeti"
     )
     image = models.ImageField(upload_to='cimer/kontrol/', verbose_name="Kontrol Fotoğrafı")
+    # Hangi düzeltme turunda yüklendi (bkz. CimerSikayet.revizyon_no).
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Yüklenme Tarihi")
 
     class Meta:
@@ -738,6 +759,9 @@ class CimerSikayetGecmisi(models.Model):
     new_status = models.CharField(max_length=30, choices=CimerSikayet.CIMER_STATUS_CHOICES, verbose_name="Yeni Durum")
     changed_by = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="Değiştiren Kullanıcı")
     rejection_reason = models.TextField(blank=True, null=True, verbose_name="Açıklama / İşlem Gerekçesi")
+    # İkizi KusurGecmisi.kapanis_notu ile aynı: redde ustanın o turdaki notu saklanır.
+    kapanis_notu = models.TextField(blank=True, default='', verbose_name="O Turdaki Kapanış Notu")
+    revizyon = models.PositiveSmallIntegerField(default=0, verbose_name="Revizyon Turu")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="İşlem Tarihi")
 
     def __str__(self):

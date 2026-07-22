@@ -14,7 +14,7 @@ from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorsel
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
-from .ortak import _bildir_sonuc, _bildir_yeni_is
+from .ortak import _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami
 
 
 class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
@@ -142,6 +142,8 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['tamamla_form'] = KusurTamamlaForm()
         context['red_form'] = KusurRedForm()
         context['kontrol_form'] = KusurKontrolForm()
+        # Güncel tur / önceki turlar ayrımı (red artık medya silmiyor)
+        context.update(_revizyon_baglami(self.object))
         return context
 
 
@@ -159,6 +161,9 @@ def kusur_durum_guncelle(request, pk):
     old_status = kusur.status
     new_status = old_status
     rejection_reason = None
+    # Red anında ustanın o turdaki kapanış notu geçmişe kopyalanır (aşağıda).
+    kapanis_notu_turu = ''
+    revizyon_turu = kusur.revizyon_no
 
     # 1a. USTANIN İŞE BAŞLAMASI (OPEN -> IN_PROGRESS): giriş notu + foto/video zorunlu
     if action == 'basla':
@@ -211,11 +216,12 @@ def kusur_durum_guncelle(request, pk):
                 kusur.completed_image = files[0] # Geriye dönük uyumluluk için ilk görseli tamamlanma fotoğrafı olarak kaydet
             kusur.save()
 
-            # Tüm dosyaları KusurOnarimGorseli olarak kaydet (her satır tek medya)
+            # Tüm dosyaları KusurOnarimGorseli olarak kaydet (her satır tek medya).
+            # revizyon damgası: hangi düzeltme turuna ait olduğu kalıcı olarak yazılır.
             for f in files:
-                KusurOnarimGorseli.objects.create(defect=kusur, image=f)
+                KusurOnarimGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no)
             for v in videos:
-                KusurOnarimGorseli.objects.create(defect=kusur, video=v)
+                KusurOnarimGorseli.objects.create(defect=kusur, video=v, revizyon=kusur.revizyon_no)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kısım şefi kontrolüne gönderildi.")
         else:
@@ -238,7 +244,7 @@ def kusur_durum_guncelle(request, pk):
                 # Onay görsellerini kaydet
                 files = request.FILES.getlist('kontrol_gorseli')
                 for f in files:
-                    KusurKontrolGorseli.objects.create(defect=kusur, image=f)
+                    KusurKontrolGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no)
                 
                 new_status = 'AWAITING_APPROVAL'
                 kusur.status = new_status
@@ -274,30 +280,30 @@ def kusur_durum_guncelle(request, pk):
                 
                 # İki aşamalı akış: iş zaten başlamış olduğundan IN_PROGRESS'e döner
                 # (giriş notu + başlangıç kanıtı korunur, usta yalnızca tamamlamayı yineler).
+                # HİÇBİR ŞEY SİLİNMEZ: ustanın fotoğrafları, videoları ve kapanış notu
+                # o turun kanıtı olarak kalır; yeni tur numarasıyla üstüne yenisi eklenir.
                 new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
+                kapanis_notu_turu = kusur.kapanis_notu
                 kusur.status = new_status
-                kusur.completed_image = None
-                kusur.kapanis_notu = ''
+                kusur.revizyon_no += 1
                 kusur.save()
-                kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
-                kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
                 messages.success(request, "İş reddedildi ve ustaya revizyon talebi gönderildi.")
-                
+
+
             elif old_status == 'AWAITING_APPROVAL':
                 # Şantiye Şefi/Yetkili red yetkisi
                 is_authorized = profile.can_close_defect or (profile.role and profile.role.name == 'Şantiye Şefi')
                 if not is_authorized:
                     return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
                 
+                # Kanıtlar korunur (yukarıdaki MASTER_CONTROL dalıyla aynı gerekçe).
                 new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
+                kapanis_notu_turu = kusur.kapanis_notu
                 kusur.status = new_status
-                kusur.completed_image = None
-                kusur.kapanis_notu = ''
+                kusur.revizyon_no += 1
                 kusur.save()
-                kusur.onarim_gorselleri.all().delete() # Galeriyi temizle
-                kusur.kontrol_gorselleri.all().delete() # Kontrol fotoğraflarını temizle
                 messages.success(request, "İş reddedildi ve tekrar düzeltilmesi için ustaya gönderildi.")
             else:
                 messages.error(request, "Bu aşamada red işlemi yapılamaz.")
@@ -332,7 +338,9 @@ def kusur_durum_guncelle(request, pk):
             old_status=old_status,
             new_status=new_status,
             changed_by=user,
-            rejection_reason=rejection_reason
+            rejection_reason=rejection_reason,
+            kapanis_notu=kapanis_notu_turu,
+            revizyon=revizyon_turu
         )
         # İş kapandıysa, bildirimi yapan kurum yetkilisine olumlu sonuç bildirimi
         if new_status == 'CLOSED':

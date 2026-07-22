@@ -266,6 +266,50 @@ def _gorsel_kaynaklari(kalem):
     return kaynaklar
 
 
+def _revizyon_baglami(kayit):
+    """Detay ekranı için tur ayrımı: {güncel tur, önceki turlar}.
+
+    Kusur ve CİMER'de ilişki adları AYNI (`onarim_gorselleri`, `kontrol_gorselleri`,
+    `history`, `revizyon_no`), bu yüzden tek yardımcı ikisine de yeter — ikizler
+    ayrışmasın diye bilerek tek kopya.
+
+    Eskiden red işlemi bu medyayı SİLİYORDU; artık her satır `revizyon` damgası
+    taşıyor ve geçmiş turlar ekranda ayrı bloklarda gösteriliyor.
+    """
+    guncel = kayit.revizyon_no
+    onarim, kontrol = {}, {}
+    for g in kayit.onarim_gorselleri.all():
+        onarim.setdefault(g.revizyon, []).append(g)
+    for g in kayit.kontrol_gorselleri.all():
+        kontrol.setdefault(g.revizyon, []).append(g)
+
+    # Redde ustanın o turdaki kapanış notu geçmişe kopyalanmıştı; turla eşleştir.
+    notlar, gerekceler = {}, {}
+    for h in kayit.history.all():
+        if h.new_status == 'IN_PROGRESS' and h.rejection_reason:
+            gerekceler[h.revizyon] = h.rejection_reason
+            if h.kapanis_notu:
+                notlar[h.revizyon] = h.kapanis_notu
+
+    onceki = []
+    for no in range(guncel):
+        if not (onarim.get(no) or kontrol.get(no)):
+            continue
+        onceki.append({
+            'no': no + 1,  # kullanıcıya 1'den başlayarak gösterilir
+            'onarim': onarim.get(no, []),
+            'kontrol': kontrol.get(no, []),
+            'kapanis_notu': notlar.get(no, ''),
+            'red_gerekcesi': gerekceler.get(no, ''),
+        })
+
+    return {
+        'onarim_guncel': onarim.get(guncel, []),
+        'kontrol_guncel': kontrol.get(guncel, []),
+        'onceki_turlar': onceki,
+    }
+
+
 def _admin_kullanicilar():
     """Aktif yönetici (superuser/staff) kullanıcıları."""
     return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(is_staff=True)))

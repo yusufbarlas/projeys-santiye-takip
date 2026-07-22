@@ -1,0 +1,59 @@
+{% comment %}
+Önceki düzeltme turları — kusur_detay ve cimer_detay ORTAK kullanır.
+İkizlerin ayrışmaması için tek kopya; bağlam değişkeni `onceki_turlar`
+views/ortak.py:_revizyon_baglami() tarafından ikisine de aynı biçimde verilir.
+Red işlemi eskiden bu medyayı siliyordu; artık tur tur saklanıyor.
+{% endcomment %}
+{% if onceki_turlar %}
+<div class="glass-card onceki-turlar">
+    <h3><i class="fa-solid fa-clock-rotate-left"></i> Önceki Denemeler ({{ onceki_turlar|length }})</h3>
+    <p class="onceki-turlar-aciklama">
+        Reddedilen turların kanıtları silinmez; aşağıda tur tur saklanır.
+    </p>
+
+    {% for tur in onceki_turlar %}
+        <details class="tur-blogu">
+            <summary>{{ tur.no }}. deneme</summary>
+
+            {% if tur.kapanis_notu %}
+                <div class="tur-not">
+                    <span class="tur-not-baslik">Ustanın kapanış notu:</span>
+                    <p>{{ tur.kapanis_notu|linebreaksbr }}</p>
+                </div>
+            {% endif %}
+            {% if tur.red_gerekcesi %}
+                <div class="tur-not tur-not-red">
+                    <span class="tur-not-baslik">Red gerekçesi:</span>
+                    <p>{{ tur.red_gerekcesi|linebreaksbr }}</p>
+                </div>
+            {% endif %}
+
+            {% if tur.onarim %}
+                <span class="tur-not-baslik">Onarım kanıtları</span>
+                <div class="image-thumbnails-grid">
+                    {% for gorsel in tur.onarim %}
+                        {% if gorsel.is_video %}
+                            <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                        {% else %}
+                            <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="{{ tur.no }}. deneme — onarım" class="thumbnail-wrapper">
+                                <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if tur.kontrol %}
+                <span class="tur-not-baslik">Kontrol fotoğrafları</span>
+                <div class="image-thumbnails-grid">
+                    {% for gorsel in tur.kontrol %}
+                        <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="{{ tur.no }}. deneme — kontrol" class="thumbnail-wrapper">
+                            <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
+                        </a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </details>
+    {% endfor %}
+</div>
+{% endif %}

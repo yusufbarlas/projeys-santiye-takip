@@ -139,9 +139,9 @@
                         <i class="fa-solid fa-circle-check"></i> Onarım (Son Hali)
                     </div>
                     <div class="image-gallery-wrapper">
-                        {% if kusur.onarim_gorselleri.exists %}
+                        {% if onarim_guncel %}
                             <div class="image-thumbnails-grid">
-                                {% for gorsel in kusur.onarim_gorselleri.all %}
+                                {% for gorsel in onarim_guncel %}
                                     {% if gorsel.is_video %}
                                         <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
                                     {% else %}
@@ -151,7 +151,7 @@
                                     {% endif %}
                                 {% endfor %}
                             </div>
-                        {% elif kusur.completed_image %}
+                        {% elif kusur.completed_image and not kusur.revizyon_no %}
                             <a href="{{ kusur.completed_image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="image-wrapper" style="width: 100%;">
                                 <img src="{{ kusur.completed_image.url }}" alt="Onarım Görseli">
                             </a>
@@ -165,15 +165,15 @@
                 </div>
 
                 <!-- Kontrol Resimleri (Sağ) -->
-                {% if kusur.status == 'AWAITING_APPROVAL' or kusur.status == 'CLOSED' or kusur.kontrol_gorselleri.exists %}
+                {% if kusur.status == 'AWAITING_APPROVAL' or kusur.status == 'CLOSED' or kontrol_guncel %}
                 <div class="image-box glass-card">
                     <div class="image-title label-awaiting">
                         <i class="fa-solid fa-microscope"></i> Mühendis Kontrolü (İnceleme)
                     </div>
                     <div class="image-gallery-wrapper">
-                        {% if kusur.kontrol_gorselleri.exists %}
+                        {% if kontrol_guncel %}
                             <div class="image-thumbnails-grid">
-                                {% for gorsel in kusur.kontrol_gorselleri.all %}
+                                {% for gorsel in kontrol_guncel %}
                                     <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Kontrol Görseli (Mühendis İncelemesi)" class="thumbnail-wrapper">
                                         <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
                                     </a>
@@ -189,6 +189,8 @@
                 </div>
                 {% endif %}
             </div>
+
+            {% include "_onceki_turlar.html" %}
 
         </div>
 

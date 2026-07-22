@@ -150,9 +150,9 @@
                         <i class="fa-solid fa-circle-check"></i> Onarım (Son Hali)
                     </div>
                     <div class="image-gallery-wrapper">
-                        {% if sikayet.onarim_gorselleri.exists %}
+                        {% if onarim_guncel %}
                             <div class="image-thumbnails-grid">
-                                {% for gorsel in sikayet.onarim_gorselleri.all %}
+                                {% for gorsel in onarim_guncel %}
                                     {% if gorsel.is_video %}
                                         <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
                                     {% else %}
@@ -172,15 +172,15 @@
                 </div>
 
                 <!-- Kontrol Resimleri (Sağ) -->
-                {% if sikayet.durum == 'CLOSED' or sikayet.kontrol_gorselleri.exists %}
+                {% if sikayet.durum == 'CLOSED' or kontrol_guncel %}
                 <div class="image-box glass-card">
                     <div class="image-title label-awaiting">
                         <i class="fa-solid fa-microscope"></i> Mühendis Kontrolü (İnceleme)
                     </div>
                     <div class="image-gallery-wrapper">
-                        {% if sikayet.kontrol_gorselleri.exists %}
+                        {% if kontrol_guncel %}
                             <div class="image-thumbnails-grid">
-                                {% for gorsel in sikayet.kontrol_gorselleri.all %}
+                                {% for gorsel in kontrol_guncel %}
                                     <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Kontrol Görseli (Mühendis İncelemesi)" class="thumbnail-wrapper">
                                         <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
                                     </a>
@@ -196,6 +196,8 @@
                 </div>
                 {% endif %}
             </div>
+
+            {% include "_onceki_turlar.html" %}
 
         </div>
 

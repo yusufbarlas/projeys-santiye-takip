@@ -2216,3 +2216,44 @@ a.santiye-sekme, a.metric-card, a.sidebar-logo, .menu-item a, .sidebar a {
 .status-tag.status-CLOSED { background: var(--status-closed-bg); color: var(--status-closed); }
 .status-tag.status-PENDING_ASSIGN { background: var(--status-pending-bg); color: var(--status-pending); }
 .status-tag.status-TALEP_RED { background: var(--status-red-bg); color: var(--status-red); }
+
+/* ---- Önceki düzeltme turları (_onceki_turlar.html — kusur + CİMER ortak) ----
+   Red işlemi artık ustanın kanıtlarını silmiyor; geçmiş turlar burada,
+   varsayılan olarak kapalı <details> blokları hâlinde durur. */
+.onceki-turlar { margin-top: var(--sp-6); }
+
+.onceki-turlar-aciklama {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    margin: 0 0 var(--sp-4);
+}
+
+.tur-blogu {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: var(--sp-3) var(--sp-4);
+    margin-bottom: var(--sp-3);
+    background: var(--bg-subtle);
+}
+
+.tur-blogu > summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.tur-blogu[open] > summary { margin-bottom: var(--sp-3); }
+
+.tur-not { margin-bottom: var(--sp-3); }
+.tur-not p { margin: var(--sp-1) 0 0; color: var(--text-secondary); }
+.tur-not-red p { color: var(--status-open); }
+
+.tur-not-baslik {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    margin-bottom: var(--sp-1);
+}

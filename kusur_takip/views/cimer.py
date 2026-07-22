@@ -11,7 +11,7 @@ from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGor
 from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
-from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is
+from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami
 
 
 class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
@@ -116,6 +116,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['tamamla_form'] = CimerSikayetTamamlaForm()
         context['red_form'] = CimerSikayetRedForm()
         context['kontrol_form'] = CimerSikayetKontrolForm()
+        # Güncel tur / önceki turlar ayrımı (red artık medya silmiyor)
+        context.update(_revizyon_baglami(self.object))
         return context
 
 
@@ -133,6 +135,9 @@ def cimer_durum_guncelle(request, pk):
     old_status = sikayet.durum
     new_status = old_status
     rejection_reason = None
+    # İkizi kusur_durum_guncelle ile aynı: red anında o turun notu geçmişe kopyalanır.
+    kapanis_notu_turu = ''
+    revizyon_turu = sikayet.revizyon_no
 
     # 1a. USTANIN İŞE BAŞLAMASI (OPEN -> IN_PROGRESS): giriş notu + foto/video zorunlu
     if action == 'basla':
@@ -178,10 +183,11 @@ def cimer_durum_guncelle(request, pk):
             sikayet.save()
 
             # Kanıt foto ve/veya video olabilir; form en az birini garanti eder.
+            # revizyon damgası: hangi düzeltme turuna ait olduğu kalıcı olarak yazılır.
             for f in request.FILES.getlist('completed_image'):
-                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, image=f)
+                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no)
             for v in request.FILES.getlist('completed_video'):
-                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v)
+                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v, revizyon=sikayet.revizyon_no)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
         else:
@@ -203,7 +209,7 @@ def cimer_durum_guncelle(request, pk):
             if form.is_valid():
                 files = request.FILES.getlist('kontrol_gorseli')
                 for f in files:
-                    CimerSikayetKontrolGorseli.objects.create(defect=sikayet, image=f)
+                    CimerSikayetKontrolGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no)
 
                 new_status = 'CLOSED'
                 sikayet.durum = new_status
@@ -228,14 +234,14 @@ def cimer_durum_guncelle(request, pk):
                 if not (is_site_manager or is_part_manager or is_admin):
                     return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
 
+                # HİÇBİR ŞEY SİLİNMEZ (ikizi kusur_durum_guncelle ile aynı gerekçe):
+                # ustanın kanıtları ve kapanış notu o turun kaydı olarak kalır.
                 new_status = 'IN_PROGRESS'
                 rejection_reason = form.cleaned_data['rejection_reason']
+                kapanis_notu_turu = sikayet.kapanis_notu
                 sikayet.durum = new_status
-                sikayet.kapanis_notu = ''
+                sikayet.revizyon_no += 1
                 sikayet.save()
-                # Görselleri temizle
-                sikayet.onarim_gorselleri.all().delete()
-                sikayet.kontrol_gorselleri.all().delete()
                 messages.success(request, "CİMER şikayeti reddedildi ve düzeltilmesi için ustaya geri gönderildi.")
             else:
                 messages.error(request, "Bu aşamada red işlemi yapılamaz.")
@@ -271,7 +277,9 @@ def cimer_durum_guncelle(request, pk):
             old_status=old_status,
             new_status=new_status,
             changed_by=user,
-            rejection_reason=rejection_reason
+            rejection_reason=rejection_reason,
+            kapanis_notu=kapanis_notu_turu,
+            revizyon=revizyon_turu
         )
         # İş kapandıysa, bildirimi yapan kurum yetkilisine olumlu sonuç bildirimi
         if new_status == 'CLOSED':

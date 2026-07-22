@@ -16,16 +16,21 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `bca845a` — 22 Tem sabahı deploy edildi |
-| **Yerel `main`** | `fab886c` — **10 commit deploy EDİLMEDİ** |
+| **Canlıdaki uygulama** | `422963a` — 22 Tem akşamı deploy edildi |
+| **Yerel `main`** | **G10a commit'i deploy BEKLİYOR — migration var (`0025`)** |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **272 test**, iki turda da yeşil |
+| **Testler** | **277 test**, iki turda da yeşil |
 | **Uzak depo** | **YOK** — kod yalnızca bu diskte (madde 3) |
 
-### 🔴 SIRADAKİ İLK İŞ: DEPLOY (madde 8)
+### 🔴 SIRADAKİ İLK İŞ: G10a'yı deploy et, sonra G7
 
-10 commit birikti ve içlerinde **migration var** (`0024`), o yüzden
-`tum_firmalar_migrate` şart — o komut default + master + tüm firma
+G10a kodda bitti ama **canlıda veri kaybı hâlâ sürüyor** — deploy edilene kadar
+her red ustanın fotoğraflarını silmeye devam eder. `0025` migration'ı var,
+`tum_firmalar_migrate` şart.
+
+### Deploy komutları (referans — 22 Tem akşamı çalıştı)
+
+Migration varsa `tum_firmalar_migrate` şart — o komut default + master + tüm firma
 veritabanlarını tek seferde günceller.
 
 Claude'un deploy komutu izin sınıflandırıcısınca **bloklanır**; kullanıcı `!` ile
@@ -96,13 +101,30 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | T1 | 642 ölü import silindi | `fab886c` |
 | T2 | ~425 satır kopya CSS `styles.css`'e taşındı | `fab886c` |
 | T3 | İkiz ayrışma koruması (test) | `fab886c` |
+| G10a | **Kanamayı durdur** — red artık kanıt silmiyor, turlar korunuyor | aşağıda |
+
+### G10a nasıl çözüldü (deploy bekliyor)
+
+Red işlemi `onarim_gorselleri` / `kontrol_gorselleri` satırlarını siliyor,
+`kapanis_notu`'nu boşaltıyordu. Artık **hiçbir şey silinmez**:
+
+- `Kusur.revizyon_no` / `CimerSikayet.revizyon_no` — her redde bir artar
+- 4 medya modelinde `revizyon` damgası — hangi turda yüklendiği kalıcı
+- `KusurGecmisi.kapanis_notu` — ustanın o turdaki notu redde geçmişe kopyalanır
+- Detay ekranında galeri yalnız güncel turu gösterir; eskiler
+  **"Önceki Denemeler"** bloğunda açılır (`templates/_onceki_turlar.html`,
+  kusur + CİMER **ortak** parça)
+- `views/ortak.py:_revizyon_baglami()` — tur ayrımı tek yerde, ikizler ortak kullanır
+- 5 regresyon testi: `tests/test_red_kanit.py`
+
+Eski `completed_image` alanına dokunulmadı (geriye dönük uyumluluk); şablonda
+artık yalnız hiç red almamış kayıtlarda yedek olarak gösteriliyor.
 
 ## Sıradakiler
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G10a** | **Kanamayı durdur** | 30 dk | ⬅️ deploy'dan sonra ilk iş |
-| **G7** | Usta ekranı sadeleşsin + Excel/PDF kapansın | 45 dk | |
+| **G7** | Usta ekranı sadeleşsin + Excel/PDF kapansın | 45 dk | ⬅️ sıradaki |
 | **G8** | Aynı konuma tekrar giriş uyarısı | 1 saat | |
 | **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | |
 | **G9** | Bir göreve çoklu usta | 2,5–3 saat | |
@@ -112,25 +134,6 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 Toplam ~10 saat. Sıra tesadüfi değil, gerekçeleri aşağıda.
 
 ---
-
-### G10a — Kanamayı durdur (ÖNCELİKLİ)
-
-**Şu anda canlıda veri kaybı yaşanıyor.** `views/kusur.py`'de red işlemi:
-
-```python
-kusur.completed_image = None
-kusur.kapanis_notu = ''
-kusur.onarim_gorselleri.all().delete()
-kusur.kontrol_gorselleri.all().delete()
-```
-
-Kısım şefi her "reddet" dediğinde ustanın fotoğrafları ve kapanış notu gidiyor.
-**Üstelik `.delete()` yalnızca veritabanı satırlarını siliyor — dosyalar diskte
-öksüz kalıyor**, yani hem veri kaybı hem çöp birikmesi. CİMER ikizinde de aynı.
-
-Yapılacak: silme kalkar, medya satırları `revizyon` numarasıyla korunur, detay
-sayfası revizyona göre gruplar. Küçük ve tek başına deploy edilebilir —
-**canlı test başlamadan önce bitmeli.**
 
 ### G7 — Usta ekranı (kullanıcının 2 + 3 numaralı isteği)
 
