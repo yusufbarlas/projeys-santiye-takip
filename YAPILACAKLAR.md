@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 23 Temmuz 2026 (G9 deploy sonrası)
+**Son güncelleme:** 23 Temmuz 2026 (yavaşlık incelemesi — C5 açıldı, BEKLEMEDE)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -33,18 +33,129 @@ hat safhada olmalı"). O cümle duyulunca aşağıdaki kapı açılır.
 `/security-review` bir kez · yedeğin kullanıcı diskine indirilmesi ·
 `SECRET_KEY` döndürülüp `local_settings.py`'ye taşınsın (şu an
 `settings.py:24`'te gömülü, `django-insecure-` varsayılanı) ·
-Gizlilik Politikası (D3).
+Gizlilik Politikası (D3) ·
+**`/media/` yetkilendirmesi (aşağıda, 23 Tem'de bulundu)**.
 G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
+
+**⚠️ `/media/` HERKESE AÇIK — 23 Tem'de bulundu, düzeltilmedi.** `urls.py:20`
+yüklenen TÜM fotoğraf ve videoları **hiçbir yetki kontrolü olmadan** sunuyor:
+adresi bilen giriş yapmadan açabilir. Çok kiracılı yapıda tek `MEDIA_ROOT`
+paylaşıldığı için firmalar arası da geçerli. Bugünkü yavaşlıkla ilgisi yok;
+C5'te statikleri nginx'e taşımak bunu **değiştirmez** (bugünkü durumla birebir aynı
+kalır). "Veriler artık gerçek" denildiği gün kapatılması ZORUNLU.
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
-### 🔵 SIRADAKİ İŞ: G5 — düzenleme (şef + kısım şefi) (~1,5 saat)
+### ⏸️ SIRADAKİ İŞ: ÖNCE C5 KARARI, SONRA G5 — düzenleme (şef + kısım şefi) (~1,5 saat)
+
+23 Tem'de kullanıcı "önce hız" dedi ve C5 açıldı (aşağıda), **G5 duraklatıldı**.
+Sonra "başka iPhone'da sorun yok" bulgusu geldi ve kullanıcı **"onay bekle"** dedi.
+Yani şu an **hiçbir iş aktif değil** — C5 telefon testinin sonucunu bekliyor.
+Telefon testi service worker'ı işaret ederse C5 küçülür ve G5'e dönülür.
 
 **G9 (çoklu usta) BİTTİ ve CANLIDA** — 9 adım, 321 test, `/security-review` temiz,
 23 Tem deploy edildi ve doğrulandı. G9 bilerek G5'ten önce yapıldı çünkü düzenleme
 formunda usta seçimi var. Sıradaki iş G5.
 
 **Canlıda gözle denenmedi:** G7, G6, G8, **G9** — dördü de canlıda, hiçbiri denenmedi.
+
+### ⏸️ C5 — Yavaşlık incelemesi (23 Tem, ONAY BEKLİYOR, canlıya HİÇBİR ŞEY İNMEDİ)
+
+Kullanıcı "uygulama 5-6 sn'de açılıyor, çıkış da yavaş" dedi. İnceleme yapıldı,
+**hiçbir değişiklik uygulanmadı.**
+
+**⚠️ Sonradan gelen bulgu — teşhis daraldı:** kullanıcı **başka bir iPhone'da denedi,
+site anında açıldı.** Yani aşağıdaki eksikler o 5-6 saniyenin SEBEBİ değil. Sağlıklı
+ağda site zaten hızlı (ölçüldü). Bunlar sebep değil **kırılganlık** — yavaş ağda acıyı
+katlarlar, iyi ağda görünmezler. Tek cihazda olan yavaşlık cihaza bakmayı gerektirir.
+
+**En güçlü şüpheli: service worker.** Uygulama PWA, kullanıcının telefonunda ana ekrana
+eklenmiş; SW **her gezinmeyi** araya girip yakalıyor. Eski sürüm takılı kaldıysa hem
+panelin hem çıkışın yavaş olmasını açıklar — ve "çıkış hiç sorgu yapmıyor ama yine de
+yavaş" gözlemini ağ teorisinden **daha iyi** açıklar. Sonra: operatör/DNS/VPN, Safari
+depolama durumu.
+
+**Sıradaki ayrıştırma adımı (kullanıcı yapacak):** sorunlu telefonda ana ekrandaki
+uygulamayı sil + Safari'de site verilerini temizle + tekrar gir.
+→ Hızlandıysa **service worker**, çözüm kodda.
+→ Hâlâ yavaşsa o telefonun **ağı**, o zaman aşağıdaki gzip/önbellek işi gerçekten
+değerli olur (çünkü tam da yavaş ağda fark yaratır).
+
+#### Ölçülenler (23 Tem, canlıdan — bunlar gerçek ve hâlâ geçerli)
+
+| Ne | Sonuç |
+|---|---|
+| Kök sayfa HTML | 0,15 sn, gzip'li — **sunucu hızlı** |
+| `styles.css` | 70 KB, **gzip YOK**, **Cache-Control YOK**, ETag yok |
+| Font Awesome (cdnjs) | 102 KB CSS + 150 KB font, **dış sunucu**, render'ı bloke ediyor |
+| Statikler | nginx değil **Django/gunicorn** sunuyor |
+
+Toplam: her gezinmede ~322 KB, çoğu render-bloke, hiçbiri önbelleğe alınmıyor.
+
+**Üç ayrı neden:**
+1. nginx'in varsayılan `gzip_types` listesi yalnız `text/html` içerir → HTML sıkışıyor,
+   CSS/JS sıkışmıyor. 70 KB → ~12 KB olurdu.
+2. Statiklerde önbellek başlığı yok; üstelik URL'de `?v=` var ve sorgu dizisi olup
+   `Cache-Control` göndermeyen adresleri tarayıcıların çoğu **hiç** önbelleğe almaz
+   → her gezinmede yeniden iner.
+3. Font Awesome dışarıdan: ayrı DNS+TLS, bizim kurallarımıza tabi değil, o sunucu
+   yavaşlarsa uygulama açılmıyor. (`jsdelivr` = fancybox + chart.js, daha az kritik.)
+
+Ayrıca: her statik dosya isteği TÜM middleware zincirinden geçiyor —
+`SubdomainFirmaMiddleware` dahil, yani **dosya başına master DB'ye bir `Firma` sorgusu**,
+sayfa başına ~5 kez.
+
+#### Kararlaştırılan yaklaşım — "sınıfı ortadan kaldır"
+
+Kullanıcı **yamayı reddetti**: sunucuda elle dosya düzenlenmez, depo kaynaktır.
+Asıl sorun zaten `/etc/nginx/sites-available/santiye` dosyasının **iki sahibi olması** —
+depo da yazmak istiyor, certbot da yazıyor. İkisi aynı dosyada durdukça her nginx
+değişikliğinde aynı çıkmaz tekrarlanır.
+
+1. **Depo dosyanın TAMAMINA sahip olur** — SSL satırları dahil, canlının birebir eşi.
+2. **certbot config yazmayı bırakır** — `--nginx` yerine `certonly --webroot` +
+   yenileme sonrası `systemctl reload nginx` kancası. Certbot yalnız sertifika
+   dosyalarını yazar, config'e bir daha dokunmaz.
+3. Ardından **hemen** `certbot renew --dry-run` — yoksa yenileme SESSİZCE bozulur ve
+   sertifika 19 Eki'de düşer. Bu projenin en çok yandığı hata tipi.
+
+**Bedeli dürüstçe:** tek seferlik risk (çalışan SSL'e dokunmak) + sürüklenmeyi hiçbir
+mekanizma engellemiyor, yalnız alışkanlık korur.
+**G5/G10b'ye etkisi sıfır. Uygulama koduna etkisi yok.**
+
+**Neden Django tarafında çözmüyoruz:** `GZipMiddleware` + Django'dan önbellek başlığı
+mümkündü (hepsi depoda, test edilebilir, sunucuya dokunmadan). Elendi — yanlış katman.
+Asıl kusur 70 KB CSS'in bir Python worker'ından geçmesi; Django'ya sıkıştırma eklemek
+bunu ucuzlatır, **ortadan kaldırmaz**. Statik dosya Python'a hiç uğramamalı.
+
+#### Yapılanlar / yapılmayanlar
+
+- ✅ `deploy/nginx-santiye.conf` güncellendi: gzip_types, `/static/` + `/media/`
+  nginx'ten, önbellek başlıkları, `try_files … @django` yedeği.
+  **`alias` DEĞİL `root` kullanıldı** — `alias` + `try_files` nginx'te `$uri`'yi takma
+  ada göre çözmez ve sessizce yanlış dosyaya bakar.
+  `@django` yedeği sayesinde Django admin'in paket içi statikleri bozulmaz ve
+  **`collectstatic` gerekmez** (CLAUDE.md kuralı korunur).
+- ❌ **Canlıya İNMEDİ.** Şablon canlının eşi DEĞİL (certbot'un SSL satırları eksik),
+  olduğu gibi indirilirse **site HTTPS'ten düşer**.
+- ⛔ **ÖN KOŞUL:** canlıdaki dosya bir kez OKUNMALI, yoksa depo kopyası onun eşi
+  yapılamaz (sertifika yolu tahmin edilirse sessizce yanlış yola yazılır).
+  Claude'un `ssh` çağrısı izin sınıflandırıcısınca **bloklandı**; kullanıcı `!` ile
+  Git Bash'ten çalıştırmalı:
+  ```
+  ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "cat /etc/nginx/sites-available/santiye; echo '=== SERTIFIKALAR ==='; certbot certificates 2>/dev/null | grep -E 'Certificate Name|Domains|Path'"
+  ```
+
+#### Sonraki adımlar (C5 onaylanırsa, normal kod işi — deploy'la iner)
+
+- **Sürümlemeyi her yere yay.** `?v=<mtime>` şu an yalnız `styles.css` ve `push.js`'te
+  (`static_v`); ikonlar sürümsüz. Hepsi geçirilirse önbellek 30 gün değil **1 yıl
+  `immutable`** yapılabilir — URL değiştiği için bayat kalma riski sıfır. Şu an
+  ikonlar yüzünden 30 günle sınırlı.
+- **Font Awesome'ı içeri al** (`base.html:24`) — dış bağımlılık biter, gzip+önbellek
+  bizim kurallarımıza girer, cdnjs erişilemese bile uygulama açılır.
+- **Deploy doğrulaması başlıklara baksın:** `curl -I` ile `Content-Encoding: gzip` ve
+  `Cache-Control` görülmeli. 302 yetmez ([[deploy-dogrulama]] dersinin aynısı).
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
