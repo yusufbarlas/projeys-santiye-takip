@@ -108,11 +108,19 @@ sayfa başına ~5 kez.
 #### Kararlaştırılan yaklaşım — nginx ayarı düzeltilir, o kadar
 
 **⚠️ Bu bölüm bir kez YANLIŞ yazıldı, düzeltildi — eski hâline dönme.**
-Kullanıcı "yama kabul etmiyoruz" dedi, ben bunu "sunucuda elle dosya düzenlenmez,
-depo kaynaktır" sandım ve buraya certbot'u yeniden yapılandıran ağır bir plan yazdım.
-Kullanıcı netleştirdi: **"yama"dan kastı sorunu geçici olarak kapatmaktı.** nginx
-ayarını düzeltmek geçici bir çözüm değil, doğru katmandaki kalıcı düzeltmedir —
-dosyalar sıkışmadan ve önbelleklenmeden gidiyor, ayar tam olarak bunu düzelten yer.
+
+Yanlış anlaşılan şey tek bir sözcüktü. Kullanıcı "yama kabul etmiyoruz" dedi;
+Claude bunu "sunucuda elle dosya düzenlenmez, depo kaynaktır" sanıp buraya
+certbot'u yeniden yapılandıran ağır bir plan yazdı.
+
+Kullanıcının **"yama" sözcüğüyle kastettiği "sorunun üstünü geçici olarak örten
+çözüm"dü ve REDDETTİĞİ ŞEY BUDUR** — kalıcı çözüm istiyor. Sunucudaki bir
+yapılandırma dosyasını düzenlemeye ise bir itirazı yok; kendi sözü:
+*"yamadan kastın sorunu geçici kapatmak değilse yama sorun olmaz."*
+
+nginx ayarını düzeltmek geçici bir çözüm DEĞİL, doğru katmandaki kalıcı
+düzeltmedir — dosyalar sıkışmadan ve önbelleklenmeden gidiyor, ayar tam olarak
+bunu düzelten yer.
 
 Yani yapılacak iş sade: **canlıdaki nginx ayarına gzip_types + `/static/` ve
 `/media/` için nginx servisi + önbellek başlıkları eklenir.**
