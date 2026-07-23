@@ -113,6 +113,55 @@ class AtanacakKisiSelect(forms.Select):
         return option
 
 
+class CokluUstaSelect(forms.CheckboxSelectMultiple):
+    """G9 — bir göreve BİRDEN FAZLA usta seçimi (AtanacakKisiSelect'in çoklu
+    karşılığı). Her checkbox'a çalıştığı şantiye id'lerini `data-santiyeler`
+    olarak ekler; şablon JS'i seçilen şantiyeye göre listeyi daraltır. Checkbox
+    listesi bilerek: mobilde `<select multiple>`'dan çok daha kullanışlıdır."""
+    santiye_haritasi = {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        try:
+            uid = int(str(value))
+        except (TypeError, ValueError):
+            uid = None
+        if uid is not None:
+            ids = self.santiye_haritasi.get(uid, [])
+            option['attrs']['data-santiyeler'] = ','.join(str(i) for i in ids)
+        return option
+
+
+def coklu_usta_dogrula(ustalar, santiye):
+    """G9 — atama formlarının ortak kuralı. Seçilen ustaların HEPSİ (a) verilen
+    şantiyede çalışmalı, (b) AYNI kısım şefine (parent_manager) bağlı olmalı —
+    sahada birlikte giden ustalar aynı kısım şefine raporlar; farklı kısım
+    şeflerinin ustaları tek göreve karışamaz (kullanıcı kararı).
+
+    Döner: hata mesajı (str) — sorun yoksa ''. Çağıran uygun alana ekler.
+    Boş liste burada SORUN DEĞİLDİR: "en az bir usta" zorunluluğu alanın
+    `required` bayrağına bırakılır (GorevAta'da zorunlu, KusurEkle'de opsiyonel).
+    """
+    ustalar = list(ustalar or [])
+    if not ustalar:
+        return ""
+    if santiye is not None:
+        for u in ustalar:
+            prof = getattr(u, 'userprofile', None)
+            if prof and santiye.id not in prof.santiye_ids:
+                ad = u.get_full_name() or u.username
+                return (f"{ad} bu şantiyede çalışmıyor. Önce Şantiye Yönetimi'nden "
+                        "bu şantiyeye atayın ya da listeden çıkarın.")
+    kisim_sefleri = set()
+    for u in ustalar:
+        prof = getattr(u, 'userprofile', None)
+        kisim_sefleri.add(prof.parent_manager_id if prof else None)
+    if len(kisim_sefleri) > 1:
+        return ("Seçilen ustalar farklı kısım şeflerine bağlı. Aynı göreve yalnız "
+                "aynı kısım şefine bağlı ustalar birlikte atanabilir.")
+    return ""
+
+
 class MultipleFileInput(forms.FileInput):
     allow_multiple_selected = True
 

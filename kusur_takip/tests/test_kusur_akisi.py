@@ -383,7 +383,7 @@ class GorevAtamaTest(TestCase):
     def test_havuz_yalnizca_ustalari_icerir(self):
         """Görev sahada işi yapan ustaya verilir; personel/şef/denetçi havuzda olmaz."""
         form = GorevAtaForm(request_user=self.admin)
-        havuz = list(form.fields['assigned_to'].queryset)
+        havuz = list(form.fields['atanan_ustalar'].queryset)
         self.assertIn(self.usta_a, havuz)
         self.assertIn(self.usta_b, havuz)
         self.assertNotIn(self.personel_a, havuz, "personel görev havuzunda olmamalı")
@@ -402,8 +402,8 @@ class GorevAtamaTest(TestCase):
         santiye_qs = Santiye.objects.filter(id=self.a.id)
         kusur_form = KusurEkleForm(santiye_qs=santiye_qs)
         cimer_form = CimerSikayetEkleForm(santiye_qs=santiye_qs)
-        self.assertIn(self.usta_a, kusur_form.fields['assigned_to'].queryset)
-        self.assertNotIn(self.personel_a, kusur_form.fields['assigned_to'].queryset)
+        self.assertIn(self.usta_a, kusur_form.fields['atanan_ustalar'].queryset)
+        self.assertNotIn(self.personel_a, kusur_form.fields['atanan_ustalar'].queryset)
         self.assertIn(self.usta_a, cimer_form.fields['atanan_usta'].queryset)
         self.assertNotIn(self.personel_a, cimer_form.fields['atanan_usta'].queryset)
 
@@ -414,14 +414,15 @@ class GorevAtamaTest(TestCase):
         return {
             'title': 'GOREV', 'description': 'x',
             'ada': kn['ada'].id, 'blok': kn['blok'].id, 'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
-            'assigned_to': kisi.id, 'santiye': santiye.id,
+            'atanan_ustalar': [kisi.id], 'santiye': santiye.id,
         }
 
     def test_capraz_santiye_atama_reddedilir(self):
+        # G9: çapraz şantiye ustası çoklu-usta doğrulamasında yakalanır (atanan_ustalar alanı).
         form = GorevAtaForm(data=self._form_veri(self.usta_a, self.b), request_user=self.admin)
         self.assertFalse(form.is_valid())
-        self.assertIn('santiye', form.errors)
-        self.assertIn('bu şantiyede değil', ' '.join(form.errors['santiye']).lower())
+        self.assertIn('atanan_ustalar', form.errors)
+        self.assertIn('bu şantiyede çalışmıyor', ' '.join(form.errors['atanan_ustalar']).lower())
 
     def test_ayni_santiye_atama_gecerli(self):
         form = GorevAtaForm(data=self._form_veri(self.usta_a, self.a), request_user=self.admin)
@@ -430,7 +431,7 @@ class GorevAtamaTest(TestCase):
     def test_secenege_santiye_id_gomulur(self):
         """JS'in daraltma yapabilmesi için her seçeneğe data-santiyeler eklenir."""
         form = GorevAtaForm(request_user=self.admin)
-        html = str(form['assigned_to'])
+        html = str(form['atanan_ustalar'])
         self.assertIn('data-santiyeler', html)
         self.assertIn(str(self.a.id), html)
 
@@ -452,7 +453,7 @@ class GorevAtamaTest(TestCase):
                  'daire': kn['daire'].id, 'mahal': kn['mahal'].id}
 
         kusur_form = KusurEkleForm(data={
-            'title': 'K', 'description': 'x', 'assigned_to': self.usta_a.id, **ortak,
+            'title': 'K', 'description': 'x', 'atanan_ustalar': [self.usta_a.id], **ortak,
         }, santiye_qs=santiye_qs)
         self.assertFalse(kusur_form.is_valid())
         self.assertIn('santiye', kusur_form.errors)
@@ -478,7 +479,7 @@ class GorevAtamaTest(TestCase):
         kn = _konum(self.a)
         form = KusurEkleForm(data={
             'title': 'K', 'description': 'x', 'santiye': self.a.id,
-            'assigned_to': self.usta_a.id,
+            'atanan_ustalar': [self.usta_a.id],
             'ada': kn['ada'].id, 'blok': kn['blok'].id,
             'daire': kn['daire'].id, 'mahal': kn['mahal'].id,
         }, santiye_qs=Santiye.objects.filter(id=self.a.id))

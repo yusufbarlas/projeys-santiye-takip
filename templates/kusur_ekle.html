@@ -98,13 +98,21 @@
                 </div>
             </div>
 
-            <!-- Taşeron Usta Atama -->
+            <!-- Taşeron Usta Atama (çoklu, opsiyonel) -->
             <div class="form-group">
-                <label for="{{ form.assigned_to.id_for_label }}">
-                    <i class="fa-solid fa-user-gear"></i> Atanacak Taşeron Usta <span class="required">*</span>
+                <label>
+                    <i class="fa-solid fa-user-gear"></i> Atanacak Taşeron Ustalar
                 </label>
-                {{ form.assigned_to }}
-                <small class="form-help">Bu kusurun giderilmesinden sorumlu olacak kayıtlı ustayı seçiniz.</small>
+                <div id="usta-listesi" class="usta-secim">
+                    {% for secenek in form.atanan_ustalar %}
+                    <label class="usta-secenek">
+                        {{ secenek.tag }}
+                        <span class="usta-ad">{{ secenek.choice_label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <small class="form-help">Bu kusurun giderilmesinden sorumlu bir veya birden fazla ustayı işaretleyin. Boş bırakabilirsiniz; ustayı sonra da atayabilirsiniz. Birden çok usta aynı kısım şefine bağlı olmalıdır.</small>
+                {% if form.atanan_ustalar.errors %}<div class="form-error">{{ form.atanan_ustalar.errors }}</div>{% endif %}
             </div>
 
             <!-- Kusur Görseli (İlk Görsel) -->
@@ -252,7 +260,44 @@
         flex-direction: column;
         gap: 0.25rem;
     }
+
+    /* G9: çoklu usta seçimi (checkbox listesi) */
+    .usta-secim { display: flex; flex-direction: column; gap: 0.5rem; }
+    .usta-secenek { display: flex; align-items: center; gap: 0.65rem; padding: 0.7rem 0.9rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+    .usta-secenek:hover { border-color: var(--primary-border); background: var(--primary-soft); }
+    .usta-secenek input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); flex-shrink: 0; margin: 0; }
+    .usta-secenek:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+    .usta-ad { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.35; }
+    .usta-secenek:has(input:checked) .usta-ad { color: var(--text-primary); font-weight: 500; }
 </style>
+
+<script>
+// G9: Şantiye seçilince "Atanacak Ustalar" listesini yalnızca o şantiyede
+// çalışanlara daraltır (çoklu seçim / checkbox). Gizlenen usta işaretliyse
+// işareti kalkar. Sunucu tarafı (coklu_usta_dogrula) son güvencedir.
+(function () {
+    var santiyeSel = document.getElementById('id_santiye');
+    var kutu = document.getElementById('usta-listesi');
+    if (!kutu) return;
+    var secenekler = kutu.querySelectorAll('.usta-secenek');
+
+    function daralt() {
+        var sid = santiyeSel ? santiyeSel.value : '';
+        secenekler.forEach(function (label) {
+            var input = label.querySelector('input[type=checkbox]');
+            if (!input) return;
+            var ham = input.getAttribute('data-santiyeler') || '';
+            var ids = ham ? ham.split(',') : [];
+            var uygun = !sid || ids.indexOf(sid) !== -1;
+            label.hidden = !uygun;
+            if (!uygun) input.checked = false;
+        });
+    }
+
+    if (santiyeSel) santiyeSel.addEventListener('change', daralt);
+    daralt();
+})();
+</script>
 
 {% include 'parts/konum_cascading.html' %}
 

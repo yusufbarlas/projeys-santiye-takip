@@ -15,9 +15,11 @@
     <div class="glass-card form-card">
         <p class="gorev-intro">
             <i class="fa-solid fa-circle-info"></i>
-            Bir daire sakininden gelen sorunu doğrudan bir ustaya iletin. Şantiye seçtiğinizde
-            liste yalnızca <strong>o şantiyede çalışan ustalara</strong> daralır; kişi seçilince görev
-            onun şantiyesine bağlanır ve kişiye <strong>anında bildirim</strong> gider.
+            Bir daire sakininden gelen sorunu doğrudan bir <strong>veya birden fazla ustaya</strong> iletin
+            (sahaya çift usta gidebilir). Şantiye seçtiğinizde liste yalnızca
+            <strong>o şantiyede çalışan ustalara</strong> daralır; ustalar seçilince görev onların
+            şantiyesine bağlanır ve her birine <strong>anında bildirim</strong> gider. Birden çok usta
+            seçerseniz hepsi <strong>aynı kısım şefine bağlı</strong> olmalıdır.
         </p>
 
         <form method="post" enctype="multipart/form-data" class="defect-form">
@@ -39,13 +41,21 @@
             </div>
             {% endif %}
 
-            <!-- Atanacak Kişi -->
+            <!-- Atanacak Ustalar (çoklu) -->
             <div class="form-group">
-                <label for="{{ form.assigned_to.id_for_label }}">
-                    <i class="fa-solid fa-user-gear"></i> Atanacak Kişi (Usta) <span class="required">*</span>
+                <label>
+                    <i class="fa-solid fa-user-gear"></i> Atanacak Ustalar <span class="required">*</span>
                 </label>
-                {{ form.assigned_to }}
-                <small class="form-help">Görevi yapacak kişiyi seçin. Yanında rolü ve çalıştığı şantiye(ler) yazar.</small>
+                <div id="usta-listesi" class="usta-secim">
+                    {% for secenek in form.atanan_ustalar %}
+                    <label class="usta-secenek">
+                        {{ secenek.tag }}
+                        <span class="usta-ad">{{ secenek.choice_label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <small class="form-help">Görevi yapacak bir veya birden fazla ustayı işaretleyin. Yanında rolü ve çalıştığı şantiye(ler) yazar. Boşsa "seçili şantiyede usta yok" demektir.</small>
+                {% if form.atanan_ustalar.errors %}<div class="form-error">{{ form.atanan_ustalar.errors }}</div>{% endif %}
             </div>
 
             <!-- Şantiye (kişi birden fazla şantiyede çalışıyorsa hangisi için açıldığını belirler) -->
@@ -142,31 +152,37 @@
     .form-errors-box ul { list-style-type: disc; padding-left: 1.5rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
     .kisi-uyari { display: none; margin-top: 0.35rem; color: var(--status-open); font-size: 0.8rem; }
     .kisi-uyari.goster { display: block; }
+    /* G9: çoklu usta seçimi (checkbox listesi) */
+    .usta-secim { display: flex; flex-direction: column; gap: 0.5rem; }
+    .usta-secenek { display: flex; align-items: center; gap: 0.65rem; padding: 0.7rem 0.9rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+    .usta-secenek:hover { border-color: var(--primary-border); background: var(--primary-soft); }
+    .usta-secenek input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); flex-shrink: 0; margin: 0; }
+    .usta-secenek:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+    .usta-ad { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.35; }
+    .usta-secenek:has(input:checked) .usta-ad { color: var(--text-primary); font-weight: 500; }
 </style>
 
 <script>
-// Şantiye seçildiğinde "Atanacak Kişi" listesini yalnızca o şantiyede çalışan ustalara daraltır.
-// Sunucu tarafı doğrulama (usta bu şantiyede değil) yine de son güvencedir.
+// Şantiye seçildiğinde "Atanacak Ustalar" listesini yalnızca o şantiyede çalışan
+// ustalara daraltır (çoklu seçim / checkbox). Gizlenen usta işaretliyse işareti
+// kalkar. Sunucu tarafı doğrulama (coklu_usta_dogrula) yine de son güvencedir.
 (function () {
     var santiyeSel = document.getElementById('id_santiye');
-    var kisiSel = document.getElementById('id_assigned_to');
-    if (!kisiSel) return;
+    var kutu = document.getElementById('usta-listesi');
+    if (!kutu) return;
+    var secenekler = kutu.querySelectorAll('.usta-secenek');
 
     function daralt() {
         var sid = santiyeSel ? santiyeSel.value : '';
-        var gorunen = 0;
-        Array.prototype.forEach.call(kisiSel.options, function (opt) {
-            if (!opt.value) { opt.hidden = false; return; }  // boş seçenek
-            var ham = opt.getAttribute('data-santiyeler') || '';
+        secenekler.forEach(function (label) {
+            var input = label.querySelector('input[type=checkbox]');
+            if (!input) return;
+            var ham = input.getAttribute('data-santiyeler') || '';
             var ids = ham ? ham.split(',') : [];
             var uygun = !sid || ids.indexOf(sid) !== -1;
-            opt.hidden = !uygun;
-            opt.disabled = !uygun;
-            if (uygun) gorunen++;
+            label.hidden = !uygun;
+            if (!uygun) input.checked = false;  // gizlenen usta seçili kalmasın
         });
-        // Seçili kişi artık gizlendiyse seçimi temizle
-        var secili = kisiSel.selectedOptions[0];
-        if (secili && secili.value && secili.hidden) kisiSel.value = '';
     }
 
     if (santiyeSel) santiyeSel.addEventListener('change', daralt);

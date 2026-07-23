@@ -101,8 +101,8 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, Cr
         # Atanan kişiye + şef(ler)e anlık bildirim
         _bildir_yeni_is(self.object, self.request.user)
 
-        kisi = self.object.assigned_to.get_full_name() or self.object.assigned_to.username
-        messages.success(self.request, f"Görev oluşturuldu ve {kisi} kişisine atandı. Bildirim gönderildi.")
+        adlar = ", ".join(u.get_full_name() or u.username for u in self.object.atanan_ustalar.all())
+        messages.success(self.request, f"Görev oluşturuldu ve şu ustalara atandı: {adlar}. Bildirim gönderildi.")
         return response
 
 

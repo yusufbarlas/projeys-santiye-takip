@@ -8,9 +8,9 @@ from django import forms
 from django.db.models import Q
 
 from ..models import Kusur, Santiye
-from .ortak import (AtanacakKisiSelect, KonumAlanlariMixin, MultipleImageField,
-                    MultipleVideoField, en_az_bir_medya, kullanici_santiye_adlari,
-                    santiyelere_gore_filtrele, usta_havuzu)
+from .ortak import (CokluUstaSelect, KonumAlanlariMixin, MultipleImageField,
+                    MultipleVideoField, coklu_usta_dogrula, en_az_bir_medya,
+                    kullanici_santiye_adlari, santiyelere_gore_filtrele, usta_havuzu)
 
 
 class KusurEkleForm(KonumAlanlariMixin, forms.ModelForm):
@@ -30,11 +30,11 @@ class KusurEkleForm(KonumAlanlariMixin, forms.ModelForm):
 
     class Meta:
         model = Kusur
-        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'assigned_to', 'initial_image']
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'atanan_ustalar', 'initial_image']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Kusur başlığı giriniz'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Kusurun detaylı açıklamasını giriniz'}),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'atanan_ustalar': CokluUstaSelect(),
         }
 
     def __init__(self, *args, santiye_qs=None, **kwargs):
@@ -52,17 +52,36 @@ class KusurEkleForm(KonumAlanlariMixin, forms.ModelForm):
             if len(ids) == 1:
                 self.fields['santiye'].initial = santiye_qs.first()
         # Kurum bildirimi formunda usta alanı yoktur (atamayı admin/şef yapar).
-        if 'assigned_to' in self.fields:
-            self.fields['assigned_to'].queryset = usta_qs
-            self.fields['assigned_to'].label = "Taşeron Usta"
+        # G9: çoklu usta. KusurEkle'de usta seçimi OPSİYONELDİR — şef kaydı açıp
+        # ustayı sonra atayabilir (GorevAta'dan farkı; orada en az bir usta zorunlu).
+        if 'atanan_ustalar' in self.fields:
+            self.fields['atanan_ustalar'].queryset = usta_qs
+            self.fields['atanan_ustalar'].required = False
+            self.fields['atanan_ustalar'].label = "Taşeron Ustalar"
+            self.fields['atanan_ustalar'].widget.santiye_haritasi = {
+                u.id: sorted(u.userprofile.santiye_ids) if getattr(u, 'userprofile', None) else []
+                for u in usta_qs
+            }
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'atanan_ustalar' in self.fields:
+            hata = coklu_usta_dogrula(cleaned.get('atanan_ustalar'), cleaned.get('santiye'))
+            if hata:
+                self.add_error('atanan_ustalar', hata)
+        return cleaned
 
     def save(self, commit=True):
         instance = super().save(commit=False)
+        # G9: temsilci usta = seçilenlerin ilki (varsa). Boş bırakılabilir (opsiyonel).
+        ustalar = list(self.cleaned_data.get('atanan_ustalar') or [])
+        instance.assigned_to = ustalar[0] if ustalar else None
         files = self.cleaned_data.get('initial_image')
         if files and isinstance(files, list):
             instance.initial_image = files[0]
         if commit:
             instance.save()
+            self.save_m2m()  # atanan_ustalar M2M'ini yaz
         return instance
 
 
@@ -94,11 +113,11 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
 
     class Meta:
         model = Kusur
-        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'assigned_to', 'initial_image']
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal', 'atanan_ustalar', 'initial_image']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Görev başlığı (Örn: Su kaçağı kontrolü)'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Ne yapılması gerektiğini yazınız (Örn: Daire sakini su kaçağı bildirdi, gidip kontrol et)'}),
-            'assigned_to': AtanacakKisiSelect(attrs={'class': 'form-select'}),
+            'atanan_ustalar': CokluUstaSelect(),
         }
 
     def __init__(self, *args, request_user=None, **kwargs):
@@ -126,11 +145,13 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
         if santiyeler.count() == 1:
             self.fields['santiye'].initial = santiyeler.first()
         self._konum_kur(santiyeler)
-        self.fields['assigned_to'].queryset = kisiler
-        self.fields['assigned_to'].label = "Atanacak Kişi (Usta)"
-        self.fields['assigned_to'].label_from_instance = self._kisi_etiketi
+        # G9: çoklu usta seçimi. En az bir usta zorunlu (clean'de doğrulanır).
+        self.fields['atanan_ustalar'].queryset = kisiler
+        self.fields['atanan_ustalar'].required = True
+        self.fields['atanan_ustalar'].label = "Atanacak Ustalar"
+        self.fields['atanan_ustalar'].label_from_instance = self._kisi_etiketi
         # Seçilen şantiyeye göre daraltma için her kişinin şantiye id'leri (JS okur)
-        self.fields['assigned_to'].widget.santiye_haritasi = {
+        self.fields['atanan_ustalar'].widget.santiye_haritasi = {
             u.id: sorted(u.userprofile.santiye_ids) if getattr(u, 'userprofile', None) else []
             for u in kisiler
         }
@@ -144,21 +165,20 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        kisi = cleaned.get('assigned_to')
+        ustalar = cleaned.get('atanan_ustalar')
         santiye = cleaned.get('santiye')
-        if kisi and santiye:
-            prof = getattr(kisi, 'userprofile', None)
-            if prof and santiye.id not in prof.santiye_ids:
-                self.add_error('santiye', "Usta bu şantiyede değil — seçilen şantiyede çalışmıyor. "
-                                           "Önce Şantiye Yönetimi'nden bu şantiyeye atayın.")
+        # G9: hepsi aynı şantiyede + aynı kısım şefine bağlı olmalı (tek yerde).
+        hata = coklu_usta_dogrula(ustalar, santiye)
+        if hata:
+            self.add_error('atanan_ustalar', hata)
         return cleaned
 
-    def _hedef_santiye(self, kisi):
+    def _hedef_santiye(self, temsilci):
         """Görevin açılacağı şantiye. Alan zorunlu olduğu için normalde seçilendir;
         kalan dallar yalnızca savunma amaçlıdır."""
         if self.cleaned_data.get('santiye'):
             return self.cleaned_data['santiye']
-        prof = getattr(kisi, 'userprofile', None)
+        prof = getattr(temsilci, 'userprofile', None)
         if not prof:
             return None
         if prof.santiye_id:
@@ -167,6 +187,10 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
 
     def save(self, commit=True):
         instance = super().save(commit=False)
+        # G9: temsilci usta = seçilenlerin ilki (her zaman M2M içinde; kısım şefi
+        # onay/red mantığı bu FK üzerinden çalışır — hepsi aynı kısım şefine bağlı).
+        ustalar = list(self.cleaned_data.get('atanan_ustalar') or [])
+        instance.assigned_to = ustalar[0] if ustalar else None
         # Şantiye, atanan kişinin bağlı olduğu şantiyeden belirlenir (izolasyon doğru çalışsın)
         instance.santiye = self._hedef_santiye(instance.assigned_to)
         files = self.cleaned_data.get('initial_image')
@@ -174,6 +198,7 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
             instance.initial_image = files[0]
         if commit:
             instance.save()
+            self.save_m2m()  # atanan_ustalar M2M'ini yaz (ModelForm alanı)
         return instance
 
 

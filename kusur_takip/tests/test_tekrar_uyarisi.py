@@ -43,7 +43,7 @@ class TekrarUyarisiTest(TestCase):
     def _gonderi(self, baslik='Yeni kusur', **ekstra):
         veri = {
             'title': baslik, 'description': 'x', 'santiye': self.santiye.pk,
-            'assigned_to': self.usta.pk,
+            'atanan_ustalar': [self.usta.pk],   # G9: çoklu usta (kusur_ekle + gorev_ata ortak)
             **{ad: nesne.pk for ad, nesne in self.konum.items()},
         }
         veri.update(ekstra)
