@@ -8,8 +8,9 @@ from django import forms
 from django.contrib.auth.models import User
 
 from ..models import CimerSikayet, Santiye
-from .ortak import (KonumAlanlariMixin, MultipleImageField, MultipleVideoField,
-                    en_az_bir_medya, santiyelere_gore_filtrele, usta_havuzu)
+from .ortak import (CokluUstaSelect, KonumAlanlariMixin, MultipleImageField,
+                    MultipleVideoField, coklu_usta_dogrula, en_az_bir_medya,
+                    santiyelere_gore_filtrele, usta_havuzu)
 
 
 class CimerSikayetEkleForm(KonumAlanlariMixin, forms.ModelForm):
@@ -31,14 +32,14 @@ class CimerSikayetEkleForm(KonumAlanlariMixin, forms.ModelForm):
 
     class Meta:
         model = CimerSikayet
-        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay', 'ada', 'blok', 'daire', 'mahal', 'atanan_usta', 'resmi_sure_sonu']
+        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay', 'ada', 'blok', 'daire', 'mahal', 'atanan_ustalar', 'resmi_sure_sonu']
         widgets = {
             'baslik': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'CİMER Başvuru No / Şikayet Konusu'}),
             'sikayet_no': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'CİMER Başvuru ID (Örn: 24001234)'}),
             'hak_sahibi': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Hak Sahibi Adı Soyadı'}),
             'telefon': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'İletişim Telefon Numarası'}),
             'detay': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'CİMER şikayet metnini giriniz'}),
-            'atanan_usta': forms.Select(attrs={'class': 'form-select'}),
+            'atanan_ustalar': CokluUstaSelect(),
         }
 
     def __init__(self, *args, santiye_qs=None, **kwargs):
@@ -54,9 +55,33 @@ class CimerSikayetEkleForm(KonumAlanlariMixin, forms.ModelForm):
                 self.fields['santiye'].initial = santiye_qs.first()
         self._konum_kur(santiye_qs)
         # Kurum bildirimi formunda usta alanı yoktur (atamayı admin/şef yapar).
-        if 'atanan_usta' in self.fields:
-            self.fields['atanan_usta'].queryset = usta_qs
-            self.fields['atanan_usta'].label = "Atanacak Taşeron Usta"
+        # G9 (KusurEkle ikizi): çoklu usta, OPSİYONEL — usta sonra da atanabilir.
+        if 'atanan_ustalar' in self.fields:
+            self.fields['atanan_ustalar'].queryset = usta_qs
+            self.fields['atanan_ustalar'].required = False
+            self.fields['atanan_ustalar'].label = "Atanacak Taşeron Ustalar"
+            self.fields['atanan_ustalar'].widget.santiye_haritasi = {
+                u.id: sorted(u.userprofile.santiye_ids) if getattr(u, 'userprofile', None) else []
+                for u in usta_qs
+            }
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'atanan_ustalar' in self.fields:
+            hata = coklu_usta_dogrula(cleaned.get('atanan_ustalar'), cleaned.get('santiye'))
+            if hata:
+                self.add_error('atanan_ustalar', hata)
+        return cleaned
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        # G9: temsilci usta = seçilenlerin ilki (varsa); M2M ile senkron (bkz. KusurEkleForm).
+        ustalar = list(self.cleaned_data.get('atanan_ustalar') or [])
+        instance.atanan_usta = ustalar[0] if ustalar else None
+        if commit:
+            instance.save()
+            self.save_m2m()  # atanan_ustalar M2M'ini yaz
+        return instance
 
 
 class KurumCimerBildirimForm(CimerSikayetEkleForm):

@@ -404,8 +404,8 @@ class GorevAtamaTest(TestCase):
         cimer_form = CimerSikayetEkleForm(santiye_qs=santiye_qs)
         self.assertIn(self.usta_a, kusur_form.fields['atanan_ustalar'].queryset)
         self.assertNotIn(self.personel_a, kusur_form.fields['atanan_ustalar'].queryset)
-        self.assertIn(self.usta_a, cimer_form.fields['atanan_usta'].queryset)
-        self.assertNotIn(self.personel_a, cimer_form.fields['atanan_usta'].queryset)
+        self.assertIn(self.usta_a, cimer_form.fields['atanan_ustalar'].queryset)
+        self.assertNotIn(self.personel_a, cimer_form.fields['atanan_ustalar'].queryset)
 
     # --- Şantiye uyumu ---
 
@@ -460,7 +460,7 @@ class GorevAtamaTest(TestCase):
 
         cimer_form = CimerSikayetEkleForm(data={
             'baslik': 'C', 'sikayet_no': '1', 'hak_sahibi': 'A', 'telefon': '5',
-            'detay': 'x', 'atanan_usta': self.usta_a.id,
+            'detay': 'x', 'atanan_ustalar': [self.usta_a.id],
             'resmi_sure_sonu': '2026-12-31', **ortak,
         }, santiye_qs=santiye_qs)
         self.assertFalse(cimer_form.is_valid())
