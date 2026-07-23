@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 22 Temmuz 2026 (gece, G8 deploy sonrası)
+**Son güncelleme:** 23 Temmuz 2026 (G9 deploy sonrası)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -16,9 +16,9 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `164ec04` (G8) — 22 Tem gecesi deploy edildi (G7+G6+G8) |
-| **Yerel `main`** | `7f34115` (G9) — **G9 DEPLOY BEKLİYOR, MIGRATION'LI** (0027+0028) |
-| **⚠️ Deploy** | G9 canlıya GİTMEDİ. Migration var → canlıda `tum_firmalar_migrate` ŞART |
+| **Canlıdaki uygulama** | `31ebbae` (G9 dahil) — 23 Tem deploy edildi, migration'lar uygulandı |
+| **Yerel `main`** | `31ebbae` — **canlı ile aynı**, bekleyen deploy yok |
+| **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **321 test** (18'i yeni `test_coklu_usta`), iki turda da yeşil |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
@@ -40,11 +40,11 @@ G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
 ### 🔵 SIRADAKİ İŞ: G5 — düzenleme (şef + kısım şefi) (~1,5 saat)
 
-**G9 (çoklu usta) KOD OLARAK BİTTİ** — 9 adım, 321 test, `/security-review` temiz,
-yerel migrate uygulandı (`7f34115`). **AMA CANLIYA DEPLOY EDİLMEDİ.** G9 bilerek
-G5'ten önce yapıldı çünkü düzenleme formunda usta seçimi var. Sıradaki iş G5.
+**G9 (çoklu usta) BİTTİ ve CANLIDA** — 9 adım, 321 test, `/security-review` temiz,
+23 Tem deploy edildi ve doğrulandı. G9 bilerek G5'ten önce yapıldı çünkü düzenleme
+formunda usta seçimi var. Sıradaki iş G5.
 
-**Canlıda gözle denenmedi:** G7, G6, G8 (eski deploy) + **G9 (deploy bekliyor)**.
+**Canlıda gözle denenmedi:** G7, G6, G8, **G9** — dördü de canlıda, hiçbiri denenmedi.
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -66,7 +66,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://intek.projeys.com/
 
 Beklenen: `active` ve `302`.
 
-**Deploy sonrası gözle bakılacak (bekleyen G7 için):** usta hesabıyla gir —
+**Gözle bakılacak (G7):** usta hesabıyla gir —
 panelde metrik kartları, CİMER şeridi ve filtreler görünmemeli, kendi işleri
 listede durmalı, Excel/PDF butonları olmamalı. Şef hesabında hepsi yerinde
 olmalı.
@@ -93,9 +93,9 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | 2 | Yedeği kim tetikliyor, bul | ✅ Bitti — canlıda |
 | 3 | Uzak depo (private GitHub) | ❌ **KULLANICI İSTEMEDİ** — o istemeden açma |
 | 4 | Sentry (hata izleme) | ⏸️ ERTELENDİ — kullanıcı erteledi |
-| 5 | Arama sunucuya | ✅ Kodda — deploy bekliyor |
-| 6 | Excel'de şişen hücreler | ✅ Kodda — deploy bekliyor |
-| 7 | PDF/Excel'de fotoğraf | ✅ Kodda — deploy bekliyor |
+| 5 | Arama sunucuya | ✅ Bitti — canlıda |
+| 6 | Excel'de şişen hücreler | ✅ Bitti — canlıda |
+| 7 | PDF/Excel'de fotoğraf | ✅ Bitti — canlıda |
 | 8 | DEPLOY | ✅ Bitti — 22 Tem gecesi (`cb989fc` canlıda) |
 
 ---
@@ -109,7 +109,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | G1 | Şantiye seçimi zorunlu (kusur + CİMER + görev atama) | `49ed78f` |
 | G2a | Kayıt açarken fotoğraf zorunlu DEĞİL (isteyen yükler) | `49ed78f` |
 | G2b | Usta işi bitirirken foto, video ya da ikisi birden | `49ed78f` |
-| G3 | Platform girişindeki "telefon klavyesi…" yazısı | Zaten `6d6a0dc`'de düzelmiş, deploy bekliyor |
+| G3 | Platform girişindeki "telefon klavyesi…" yazısı | Zaten `6d6a0dc`'de düzelmiş, canlıda |
 | G4 | Panel + CİMER listesinde **ilk giren en üstte** (F1) | `097436a` |
 | T1 | 642 ölü import silindi | `fab886c` |
 | T2 | ~425 satır kopya CSS `styles.css`'e taşındı | `fab886c` |
@@ -118,9 +118,9 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | G7 | Usta ekranı sadeleşti + dışa aktarım saha çalışanına kapandı | aşağıda |
 | G6 | Kayıt silme (onaylı, gerçek silme, dosyalar da gider) | aşağıda |
 | G8 | Aynı konuma tekrar giriş uyarısı (uyarır, engellemez) | `164ec04` |
-| G9 | Bir göreve çoklu usta (9 adım, deploy bekliyor, migration'lı) | `94d8f13`→`7f34115` |
+| G9 | Bir göreve çoklu usta (9 adım, **canlıda** — 23 Tem, migration'lı) | `94d8f13`→`7f34115` |
 
-### G6 nasıl çözüldü (deploy bekliyor)
+### G6 nasıl çözüldü (canlıda)
 
 Yetki **koda sabit yazılmadı**: `SantiyeRolu.can_delete_defect` alanı eklendi,
 rol ekranından açılıp kapanıyor. Tohumlarda yalnız **Şantiye Şefi**'nde açık
@@ -141,7 +141,7 @@ rol ekranından açılıp kapanıyor. Tohumlarda yalnız **Şantiye Şefi**'nde 
 `_dosyayi_sil` / `_medyalari_sil` `views/santiye.py`'den `views/ortak.py`'ye
 taşındı — artık iki silme yolu (şantiye silme, kayıt silme) aynı kopyayı kullanıyor.
 
-### G7 nasıl çözüldü (deploy bekliyor)
+### G7 nasıl çözüldü (canlıda)
 
 `views/kapsam.py`'ye iki yardımcı: **`yalnizca_kendi_isleri(user)`** (rol adına
 değil yetkiye bakar — `gorunur_kusurlar`'daki `assigned_to=user` dalıyla aynı
@@ -169,7 +169,7 @@ usta artık **kendi işini bile** indiremez. Kapsam testleri bu yüzden dışa
 aktarabilen en dar rollere (kısım şefi / şantiye şefi) taşındı; korunan hata
 sınıfı aynı kaldı.
 
-### G10a nasıl çözüldü (deploy bekliyor)
+### G10a nasıl çözüldü (canlıda)
 
 Red işlemi `onarim_gorselleri` / `kontrol_gorselleri` satırlarını siliyor,
 `kapanis_notu`'nu boşaltıyordu. Artık **hiçbir şey silinmez**:
@@ -304,7 +304,11 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 
 # Kullanıcının yapacakları
 
-- **CANLIDA GÖZLE BAK** — G7 + G6 + G8 deploy edildi, hiçbiri canlıda denenmedi:
+- **CANLIDA GÖZLE BAK** — G7 + G6 + G8 + G9 canlıda, hiçbiri denenmedi:
+  - **G9:** göreve birden fazla usta ata (aynı kısım şefine bağlı olmalı, değilse
+    uyarmalı) → ustalardan **biri** bitirince kayıt kısım şefine gitmeli; açık
+    görevde sonradan usta ekle/çıkar çalışmalı; liste ve dosya çıktılarında
+    usta adlarının hepsi görünmeli
   - **G8:** aynı ada-blok-daire-mahal'e ikinci kayıt aç → uyarı çıkmalı, eski
     kayıtlar bağlantılı listelenmeli, fotoğraf notu görünmeli, "Yine de kaydet" geçmeli
   - **G7:** usta hesabıyla gir → metrik kartları, CİMER şeridi, filtreler,
@@ -370,7 +374,7 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 | `bc2e9e0` | G7 — usta ekranı sadeleşti, dışa aktarım saha çalışanına kapandı |
 | `4b935a2` | G6 — kayıt silme (onaylı, gerçek silme, dosyalar da gider) |
 | `164ec04` | G8 — aynı konuma tekrar giriş uyarısı |
-| `94d8f13`→`7f34115` | **G9 — bir göreve çoklu usta (9 adım, deploy bekliyor)** |
+| `94d8f13`→`7f34115` | **G9 — bir göreve çoklu usta (9 adım, 23 Tem canlıda)** |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
