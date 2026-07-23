@@ -474,6 +474,27 @@ def _admin_kullanicilar():
     return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(is_staff=True)))
 
 
+def atanan_usta_mi(kayit, user):
+    """G9 — kullanıcı bu göreve atanmış ustalardan biri mi?
+
+    "Biri bitirince yeter": göreve birden fazla usta atanabilir, hepsi tek kayıt
+    üzerinde çalışır. Yetki, temsilci FK (assigned_to/atanan_usta) YA DA M2M
+    (atanan_ustalar) üyeliğiyle verilir — böylece hem eski tekli kayıtlar hem yeni
+    çoklu atamalar tek koşuldan geçer. İkizler (kusur ↔ CİMER) bu yardımcıyı paylaşır.
+    """
+    if not (user and user.is_authenticated):
+        return False
+    temsilci = kayit.atanan_usta if isinstance(kayit, CimerSikayet) else kayit.assigned_to
+    if temsilci_id_esit(temsilci, user):
+        return True
+    return kayit.atanan_ustalar.filter(pk=user.pk).exists()
+
+
+def temsilci_id_esit(temsilci, user):
+    """FK karşılaştırması (None güvenli)."""
+    return temsilci is not None and temsilci.pk == user.pk
+
+
 # Kusur ve CimerSikayet'in alan adları farklı (title/baslik, assigned_to/atanan_usta) ama
 # bildirim akışı aynı; bu fark tek yerde, aşağıdaki yardımcıda çözülür.
 def _kayit_bilgi(kayit):

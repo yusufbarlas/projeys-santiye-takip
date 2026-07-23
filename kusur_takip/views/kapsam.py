@@ -127,8 +127,10 @@ def gorunur_kusurlar(user, qs=None):
         if _kisim_sefi_mi(profile):
             qs = qs.filter(assigned_to__userprofile__parent_manager=user)
         elif not (profile and profile.can_view_all_defects):
-            # Usta / personel: yalnızca kendi işleri
-            qs = qs.filter(assigned_to=user)
+            # Usta / personel: yalnızca kendi işleri. G9: bir göreve birden fazla
+            # usta atanabilir; temsilci FK YA DA M2M üyeliği yeterli. M2M join
+            # satır çoğaltır → distinct() ŞART (projede yaşanmış hata sınıfı).
+            qs = qs.filter(Q(assigned_to=user) | Q(atanan_ustalar=user)).distinct()
 
     return apply_santiye_scope(qs, user)
 
@@ -148,7 +150,8 @@ def gorunur_cimerler(user, qs=None):
             if _kisim_sefi_mi(profile):
                 qs = qs.filter(atanan_usta__userprofile__parent_manager=user)
             else:
-                qs = qs.filter(atanan_usta=user)
+                # G9 ikizi: temsilci FK YA DA M2M üyeliği (bkz. gorunur_kusurlar).
+                qs = qs.filter(Q(atanan_usta=user) | Q(atanan_ustalar=user)).distinct()
 
     return apply_santiye_scope(qs, user)
 
@@ -158,8 +161,8 @@ def yalnizca_kendi_isleri(user):
 
     Rol ADINA göre değil yetkiye göre karar verir (roller ekrandan düzenlenebilir):
     yönetici değil, "tümünü gör" yetkisi yok ve kısım şefi değilse bu kişi
-    yalnızca kendi işlerini görüyordur — gorunur_kusurlar'daki `assigned_to=user`
-    dalıyla AYNI koşul, bilerek tek yerde.
+    yalnızca kendi işlerini görüyordur — gorunur_kusurlar'daki "temsilci FK ya da
+    M2M üyeliği" (G9) dalıyla AYNI rol koşulu, bilerek tek yerde.
 
     Panelin sadeleşmesi (metrik kartları, filtreler, CİMER şeridi) ve dışa
     aktarımın kapatılması bu yardımcıya bakar.

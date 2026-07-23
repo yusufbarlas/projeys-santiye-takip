@@ -14,7 +14,7 @@ from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorsel
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
-from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek
+from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek
 
 
 class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, CreateView):
@@ -131,11 +131,11 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
 
         # 2. Kısım şefi (kendi ustalarının kusurlarını görebilir)
         if profile.role and profile.role.name == 'Kısım Şefi':
-            if kusur.assigned_to.userprofile.parent_manager == user:
+            if kusur.assigned_to and kusur.assigned_to.userprofile.parent_manager == user:
                 return super().dispatch(request, *args, **kwargs)
 
-        # 3. Taşeron usta (kendisine atanan kusurları görebilir)
-        if kusur.assigned_to == user:
+        # 3. Taşeron usta (kendisine atanan kusurları görebilir) — G9: çoklu usta
+        if atanan_usta_mi(kusur, user):
             return super().dispatch(request, *args, **kwargs)
 
         messages.error(request, "Bu kusur kaydını görüntüleme yetkiniz yok.")
@@ -182,7 +182,7 @@ def kusur_durum_guncelle(request, pk):
             return HttpResponseForbidden("Bu kusur şu anda başlama aşamasında değil.")
         if not profile.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if kusur.assigned_to != user:
+        if not atanan_usta_mi(kusur, user):
             return HttpResponseForbidden("Bu kusur size atanmamış.")
 
         form = KusurBaslaForm(request.POST, request.FILES)
@@ -211,7 +211,7 @@ def kusur_durum_guncelle(request, pk):
         # Kullanıcının completed image yükleme yetkisi var mı ve kusur ona mı atanmış?
         if not profile.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if kusur.assigned_to != user:
+        if not atanan_usta_mi(kusur, user):
             return HttpResponseForbidden("Bu kusur size atanmamış.")
 
         form = KusurTamamlaForm(request.POST, request.FILES)

@@ -11,7 +11,7 @@ from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGor
 from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
-from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, kayit_sil_akisi, silebilir_mi
+from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi
 
 
 class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
@@ -101,8 +101,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
             user.is_staff or
             profile.can_view_all_defects or
             (profile.role and profile.role.name == 'Şantiye Şefi') or
-            (profile.role and profile.role.name == 'Kısım Şefi' and sikayet.atanan_usta.userprofile.parent_manager == user) or
-            sikayet.atanan_usta == user or
+            (profile.role and profile.role.name == 'Kısım Şefi' and sikayet.atanan_usta and sikayet.atanan_usta.userprofile.parent_manager == user) or
+            atanan_usta_mi(sikayet, user) or
             sikayet.bildiren_sef == user
         )
         if not is_authorized:
@@ -147,7 +147,7 @@ def cimer_durum_guncelle(request, pk):
             return HttpResponseForbidden("Bu şikayet şu anda başlama aşamasında değil.")
         if not profile.role or not profile.role.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if sikayet.atanan_usta != user:
+        if not atanan_usta_mi(sikayet, user):
             return HttpResponseForbidden("Bu şikayet size atanmamış.")
 
         form = CimerSikayetBaslaForm(request.POST, request.FILES)
@@ -174,7 +174,7 @@ def cimer_durum_guncelle(request, pk):
             return HttpResponseForbidden("İşi bitirebilmek için önce 'İşe Başla' adımını tamamlamalısınız.")
         if not profile.role or not profile.role.can_upload_completed_image:
             return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if sikayet.atanan_usta != user:
+        if not atanan_usta_mi(sikayet, user):
             return HttpResponseForbidden("Bu şikayet size atanmamış.")
 
         form = CimerSikayetTamamlaForm(request.POST, request.FILES)
@@ -318,8 +318,8 @@ class CimerSikayetTutanakView(LoginRequiredMixin, DetailView):
             user.is_staff or
             profile.can_view_all_defects or
             (profile.role and profile.role.name == 'Şantiye Şefi') or
-            (profile.role and profile.role.name == 'Kısım Şefi' and sikayet.atanan_usta.userprofile.parent_manager == user) or
-            sikayet.atanan_usta == user or
+            (profile.role and profile.role.name == 'Kısım Şefi' and sikayet.atanan_usta and sikayet.atanan_usta.userprofile.parent_manager == user) or
+            atanan_usta_mi(sikayet, user) or
             sikayet.bildiren_sef == user
         )
         if not is_authorized:
