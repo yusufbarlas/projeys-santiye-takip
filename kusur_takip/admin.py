@@ -56,6 +56,7 @@ class KusurAdmin(admin.ModelAdmin):
     list_filter = ('santiye', 'status', 'assigned_to', 'ada')
     search_fields = ('title', 'description', 'ada__ad', 'blok__ad', 'daire__ad', 'mahal__ad')
     autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'assigned_to')
+    filter_horizontal = ('atanan_ustalar',)  # G9: çoklu usta
     readonly_fields = ('created_at', 'updated_at')
     inlines = [KusurBaslangicKanitiInline, KusurOnarimGorseliInline, KusurKontrolGorseliInline]
 
@@ -78,6 +79,7 @@ class CimerSikayetAdmin(admin.ModelAdmin):
     list_filter = ('santiye', 'durum', 'atanan_usta')
     search_fields = ('baslik', 'sikayet_no', 'hak_sahibi', 'detay')
     autocomplete_fields = ('santiye', 'ada', 'blok', 'daire', 'mahal', 'atanan_usta')
+    filter_horizontal = ('atanan_ustalar',)  # G9: çoklu usta
     inlines = [CimerSikayetBaslangicKanitiInline]
 
 
