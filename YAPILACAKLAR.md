@@ -105,22 +105,19 @@ Ayrıca: her statik dosya isteği TÜM middleware zincirinden geçiyor —
 `SubdomainFirmaMiddleware` dahil, yani **dosya başına master DB'ye bir `Firma` sorgusu**,
 sayfa başına ~5 kez.
 
-#### Kararlaştırılan yaklaşım — "sınıfı ortadan kaldır"
+#### Kararlaştırılan yaklaşım — nginx ayarı düzeltilir, o kadar
 
-Kullanıcı **yamayı reddetti**: sunucuda elle dosya düzenlenmez, depo kaynaktır.
-Asıl sorun zaten `/etc/nginx/sites-available/santiye` dosyasının **iki sahibi olması** —
-depo da yazmak istiyor, certbot da yazıyor. İkisi aynı dosyada durdukça her nginx
-değişikliğinde aynı çıkmaz tekrarlanır.
+**⚠️ Bu bölüm bir kez YANLIŞ yazıldı, düzeltildi — eski hâline dönme.**
+Kullanıcı "yama kabul etmiyoruz" dedi, ben bunu "sunucuda elle dosya düzenlenmez,
+depo kaynaktır" sandım ve buraya certbot'u yeniden yapılandıran ağır bir plan yazdım.
+Kullanıcı netleştirdi: **"yama"dan kastı sorunu geçici olarak kapatmaktı.** nginx
+ayarını düzeltmek geçici bir çözüm değil, doğru katmandaki kalıcı düzeltmedir —
+dosyalar sıkışmadan ve önbelleklenmeden gidiyor, ayar tam olarak bunu düzelten yer.
 
-1. **Depo dosyanın TAMAMINA sahip olur** — SSL satırları dahil, canlının birebir eşi.
-2. **certbot config yazmayı bırakır** — `--nginx` yerine `certonly --webroot` +
-   yenileme sonrası `systemctl reload nginx` kancası. Certbot yalnız sertifika
-   dosyalarını yazar, config'e bir daha dokunmaz.
-3. Ardından **hemen** `certbot renew --dry-run` — yoksa yenileme SESSİZCE bozulur ve
-   sertifika 19 Eki'de düşer. Bu projenin en çok yandığı hata tipi.
+Yani yapılacak iş sade: **canlıdaki nginx ayarına gzip_types + `/static/` ve
+`/media/` için nginx servisi + önbellek başlıkları eklenir.**
+**certbot'a ve SSL bloklarına DOKUNULMAZ** — `certonly --webroot`'a geçmek gerekmiyor.
 
-**Bedeli dürüstçe:** tek seferlik risk (çalışan SSL'e dokunmak) + sürüklenmeyi hiçbir
-mekanizma engellemiyor, yalnız alışkanlık korur.
 **G5/G10b'ye etkisi sıfır. Uygulama koduna etkisi yok.**
 
 **Neden Django tarafında çözmüyoruz:** `GZipMiddleware` + Django'dan önbellek başlığı
@@ -138,8 +135,8 @@ bunu ucuzlatır, **ortadan kaldırmaz**. Statik dosya Python'a hiç uğramamalı
   **`collectstatic` gerekmez** (CLAUDE.md kuralı korunur).
 - ❌ **Canlıya İNMEDİ.** Şablon canlının eşi DEĞİL (certbot'un SSL satırları eksik),
   olduğu gibi indirilirse **site HTTPS'ten düşer**.
-- ⛔ **ÖN KOŞUL:** canlıdaki dosya bir kez OKUNMALI, yoksa depo kopyası onun eşi
-  yapılamaz (sertifika yolu tahmin edilirse sessizce yanlış yola yazılır).
+- ⛔ **ÖN KOŞUL:** canlıdaki dosya bir kez OKUNMALI. certbot onu değiştirdi, içinde ne
+  olduğunu kimse bilmiyor; görmeden düzenlemek çalışan SSL'i sessizce bozar.
   Claude'un `ssh` çağrısı izin sınıflandırıcısınca **bloklandı**; kullanıcı `!` ile
   Git Bash'ten çalıştırmalı:
   ```
