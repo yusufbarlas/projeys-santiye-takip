@@ -14,7 +14,7 @@ from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorsel
 from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
-from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek
+from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek, usta_yonet_akisi, usta_yonetilebilir_mi
 
 
 class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, CreateView):
@@ -158,6 +158,8 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli
         # (yalnız temsilciye değil) — durum akışıyla aynı koşul (atanan_usta_mi).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
+        # G9: "Ustaları Düzenle" butonu — yetkili + açık görevde
+        context['usta_yonetebilir'] = usta_yonetilebilir_mi(self.request.user, self.object)
         return context
 
 
@@ -368,3 +370,10 @@ def kusur_sil(request, pk):
     """G6 — kusur kaydını kalıcı olarak siler (ikizi: cimer_sil).
     Yetki, izolasyon ve dosya temizliği ortak akışta (bkz. ortak.kayit_sil_akisi)."""
     return kayit_sil_akisi(request, get_object_or_404(Kusur, pk=pk), 'dashboard')
+
+
+@login_required
+def kusur_usta_yonet(request, pk):
+    """G9 — açık bir kusur görevine sonradan usta ekle/çıkar (ikizi: cimer_usta_yonet).
+    Yetki, izolasyon, durum ve temsilci senkronu ortak akışta (bkz. usta_yonet_akisi)."""
+    return usta_yonet_akisi(request, get_object_or_404(Kusur, pk=pk), 'dashboard')

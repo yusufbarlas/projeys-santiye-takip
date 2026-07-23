@@ -51,7 +51,7 @@
                 <div class="info-row-grid">
                     <div class="info-row-item">
                         <span class="label">Atanan Ustalar:</span>
-                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% for u in kusur.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% for u in kusur.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}{% if usta_yonetebilir %} <a href="{% url 'kusur_usta_yonet' kusur.pk %}" class="usta-duzenle-link"><i class="fa-solid fa-user-pen"></i> Düzenle</a>{% endif %}</span>
                     </div>
                     <div class="info-row-item">
                         <span class="label">Bildiren Şef:</span>

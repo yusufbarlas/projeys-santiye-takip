@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Ustaları Düzenle - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-bar">
+        <a href="{{ detay_url }}" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i> Geri Dön
+        </a>
+        <h1 class="page-title">Ustaları Düzenle</h1>
+    </div>
+
+    <div class="glass-card form-card">
+        <p class="gorev-intro">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>
+                <strong>{{ baslik }}</strong> — {{ kayit.location }}<br>
+                Bu göreve atanan ustaları ekleyip çıkarabilirsiniz. En az bir usta kalmalıdır;
+                birden çok usta <strong>aynı kısım şefine bağlı</strong> olmalıdır. Yeni eklenen
+                ustalara <strong>anında bildirim</strong> gider.
+            </span>
+        </p>
+
+        <form method="post" class="defect-form">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="form-errors-box">
+                <h4><i class="fa-solid fa-circle-exclamation"></i> Lütfen hataları düzeltin:</h4>
+                <ul>
+                    {% for field in form %}{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}{% endfor %}
+                    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label><i class="fa-solid fa-user-gear"></i> Atanan Ustalar <span class="required">*</span></label>
+                <div class="usta-secim">
+                    {% for secenek in form.ustalar %}
+                    <label class="usta-secenek">
+                        {{ secenek.tag }}
+                        <span class="usta-ad">{{ secenek.choice_label }}</span>
+                    </label>
+                    {% empty %}
+                    <p class="form-help">Bu şantiyede atanabilir usta bulunamadı.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i> Güncelle
+                </button>
+                <a href="{{ detay_url }}" class="btn-secondary">İptal Et</a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+<style>
+    .form-container { width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
+    .form-header-bar { display: flex; align-items: center; gap: 1.5rem; }
+    .btn-back { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: var(--radius); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: all 0.2s; }
+    .btn-back:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .form-card { padding: 2.5rem; }
+    .gorev-intro { display: flex; align-items: flex-start; gap: 0.6rem; background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--text-secondary); padding: 0.9rem 1rem; border-radius: var(--radius); font-size: 0.88rem; line-height: 1.5; margin-bottom: 1.5rem; }
+    .gorev-intro i { color: var(--primary); margin-top: 0.15rem; }
+    .defect-form { display: flex; flex-direction: column; gap: 1.5rem; }
+    .form-help { display: block; margin-top: 0.35rem; color: var(--text-muted); font-size: 0.8rem; }
+    .required { color: var(--status-open); font-weight: 700; margin-left: 2px; }
+    .form-actions { display: flex; gap: 1rem; margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem; }
+    .form-errors-box { background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.2); padding: 1rem; border-radius: var(--radius); color: #fb7185; }
+    .form-errors-box h4 { font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+    .form-errors-box ul { list-style-type: disc; padding-left: 1.5rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem; }
+    /* G9: çoklu usta seçimi (checkbox listesi) */
+    .usta-secim { display: flex; flex-direction: column; gap: 0.5rem; }
+    .usta-secenek { display: flex; align-items: center; gap: 0.65rem; padding: 0.7rem 0.9rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+    .usta-secenek:hover { border-color: var(--primary-border); background: var(--primary-soft); }
+    .usta-secenek input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); flex-shrink: 0; margin: 0; }
+    .usta-secenek:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+    .usta-ad { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.35; }
+    .usta-secenek:has(input:checked) .usta-ad { color: var(--text-primary); font-weight: 500; }
+</style>
+{% endblock %}

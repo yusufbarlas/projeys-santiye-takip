@@ -41,6 +41,7 @@ urlpatterns = [
     path('kusur/<int:pk>/', views.KusurDetailView.as_view(), name='kusur_detay'),
     path('kusur/<int:pk>/sil/', views.kusur_sil, name='kusur_sil'),
     path('kusur/<int:pk>/guncelle/', views.kusur_durum_guncelle, name='kusur_durum_guncelle'),
+    path('kusur/<int:pk>/usta-yonet/', views.kusur_usta_yonet, name='kusur_usta_yonet'),
 
     # Kurum Bildirimi (TOKİ / UBM) — bildir, takip et; atamayı admin/şef yapar
     path('bildirim/kusur/', views.KurumKusurBildirView.as_view(), name='kurum_kusur_bildir'),
@@ -128,5 +129,6 @@ urlpatterns = [
     path('cimer/<int:pk>/', views.CimerSikayetDetailView.as_view(), name='cimer_detay'),
     path('cimer/<int:pk>/sil/', views.cimer_sil, name='cimer_sil'),
     path('cimer/<int:pk>/guncelle/', views.cimer_durum_guncelle, name='cimer_durum_guncelle'),
+    path('cimer/<int:pk>/usta-yonet/', views.cimer_usta_yonet, name='cimer_usta_yonet'),
     path('cimer/<int:pk>/tutanak/', views.CimerSikayetTutanakView.as_view(), name='cimer_tutanak'),
 ]

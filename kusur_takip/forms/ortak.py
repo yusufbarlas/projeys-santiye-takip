@@ -162,6 +162,31 @@ def coklu_usta_dogrula(ustalar, santiye):
     return ""
 
 
+class UstaYonetForm(forms.Form):
+    """G9 — açık bir göreve sonradan usta ekle/çıkar. Kusur ve CİMER ikizi
+    ortak kullanır; kayıt tek şantiyeye bağlı olduğundan daraltma JS'i gerekmez.
+    En az bir usta kalmalıdır (atamayı düzenlemek içindir, tamamen kaldırmak için değil)."""
+    ustalar = forms.ModelMultipleChoiceField(
+        queryset=User.objects.none(),
+        widget=CokluUstaSelect(),
+        label="Atanan Ustalar",
+    )
+
+    def __init__(self, *args, santiye=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._santiye = santiye
+        self.fields['ustalar'].queryset = santiyelere_gore_filtrele(
+            usta_havuzu(), [santiye.id] if santiye else [])
+        self.fields['ustalar'].label_from_instance = lambda u: u.get_full_name() or u.username
+
+    def clean(self):
+        cleaned = super().clean()
+        hata = coklu_usta_dogrula(cleaned.get('ustalar'), self._santiye)
+        if hata:
+            self.add_error('ustalar', hata)
+        return cleaned
+
+
 class MultipleFileInput(forms.FileInput):
     allow_multiple_selected = True
 

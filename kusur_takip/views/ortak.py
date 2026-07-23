@@ -459,6 +459,75 @@ def _revizyon_baglami(kayit):
     }
 
 
+def _acik_durum(kayit):
+    """Kaydın durumu (kusur.status / cimer.durum) — ikiz erişim."""
+    return kayit.durum if isinstance(kayit, CimerSikayet) else kayit.status
+
+
+def usta_yonetilebilir_mi(user, kayit):
+    """G9 — bu kullanıcı bu görevin ustalarını sonradan düzenleyebilir mi?
+
+    Koşullar (usta_yonet_akisi ile AYNI; ayrışırsa buton görünür ama işlem
+    reddedilir): atama yetkisi (can_manage_team / admin) + şantiye erişimi +
+    kayıt hâlâ açık (OPEN/IN_PROGRESS). İş kısım şefine gittikten sonra
+    (MASTER_CONTROL+) usta değiştirilmez — akış bozulmasın.
+    """
+    from .kapsam import can_access_record, is_admin
+    profile = getattr(user, 'userprofile', None)
+    yetkili = is_admin(user) or bool(profile and profile.can_manage_team)
+    return (yetkili and can_access_record(user, kayit)
+            and _acik_durum(kayit) in ('OPEN', 'IN_PROGRESS'))
+
+
+def usta_yonet_akisi(request, kayit, liste_url):
+    """G9 — açık bir göreve sonradan usta ekle/çıkar. İkizler ortak kullanır.
+
+    GET yönetim ekranını gösterir (mevcut ustalar işaretli), POST günceller.
+    Yetki + şantiye izolasyonu + durum kontrolü usta_yonetilebilir_mi ile aynı.
+    Temsilci (assigned_to/atanan_usta) yeni kümenin ilkine senkronlanır; yeni
+    eklenen ustalara 'git bak' bildirimi gider.
+    """
+    from django.shortcuts import redirect, render
+    from django.contrib import messages
+    from ..forms import UstaYonetForm
+
+    _cimer, detay_url, baslik, _usta = _kayit_bilgi(kayit)
+
+    if not usta_yonetilebilir_mi(request.user, kayit):
+        messages.error(request, "Bu görevin ustalarını düzenleme yetkiniz yok "
+                                "ya da görev artık kontrol aşamasında.")
+        return redirect(liste_url)
+
+    if request.method == 'POST':
+        form = UstaYonetForm(request.POST, santiye=kayit.santiye)
+        if form.is_valid():
+            ustalar = list(form.cleaned_data['ustalar'])
+            onceki = set(kayit.atanan_ustalar.values_list('id', flat=True))
+            kayit.atanan_ustalar.set(ustalar)
+            temsilci = ustalar[0]  # form en az bir usta garanti eder
+            if isinstance(kayit, CimerSikayet):
+                kayit.atanan_usta = temsilci
+            else:
+                kayit.assigned_to = temsilci
+            kayit.save()
+
+            yeni = [u for u in ustalar if u.id not in onceki and u != request.user]
+            if yeni:
+                bildirim_gonder_coklu(
+                    yeni,
+                    f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
+                    detay_url, 'GOREV')
+            messages.success(request, "Atanan ustalar güncellendi.")
+            return redirect(detay_url)
+    else:
+        form = UstaYonetForm(santiye=kayit.santiye,
+                             initial={'ustalar': kayit.atanan_ustalar.all()})
+
+    return render(request, 'gorev_usta_yonet.html', {
+        'form': form, 'kayit': kayit, 'baslik': baslik, 'detay_url': detay_url,
+    })
+
+
 def silebilir_mi(user, kayit):
     """G6 — bu kullanıcı bu kaydı silebilir mi? Detay ekranı butonu buna bakar.
     Kayıt SİLEN görünümle aynı koşul (bkz. kayit_sil_akisi); ikisi ayrışırsa

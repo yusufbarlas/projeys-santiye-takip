@@ -11,7 +11,7 @@ from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGor
 from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm
 
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
-from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi
+from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, usta_yonet_akisi, usta_yonetilebilir_mi
 
 
 class CimerSikayetListView(LoginRequiredMixin, KusurEkraniMixin,
@@ -122,6 +122,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['silebilir'] = silebilir_mi(self.request.user, self.object)
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli (ikiz).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
+        # G9: "Ustaları Düzenle" butonu — yetkili + açık görevde
+        context['usta_yonetebilir'] = usta_yonetilebilir_mi(self.request.user, self.object)
         return context
 
 
@@ -334,3 +336,10 @@ def cimer_sil(request, pk):
     """G6 — CİMER şikayetini kalıcı olarak siler (ikizi: kusur_sil).
     Yetki, izolasyon ve dosya temizliği ortak akışta (bkz. ortak.kayit_sil_akisi)."""
     return kayit_sil_akisi(request, get_object_or_404(CimerSikayet, pk=pk), 'cimer_listesi')
+
+
+@login_required
+def cimer_usta_yonet(request, pk):
+    """G9 — açık bir CİMER görevine sonradan usta ekle/çıkar (ikizi: kusur_usta_yonet).
+    Yetki, izolasyon, durum ve temsilci senkronu ortak akışta (bkz. usta_yonet_akisi)."""
+    return usta_yonet_akisi(request, get_object_or_404(CimerSikayet, pk=pk), 'cimer_listesi')
