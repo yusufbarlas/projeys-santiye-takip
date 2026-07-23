@@ -34,7 +34,7 @@
                 <td>{{ k.ada.ad }}</td>
                 <td>{{ k.blok.ad }}</td>
                 <td>{{ k.daire.ad }} / {{ k.mahal.ad }}</td>
-                <td>{% if k.assigned_to %}{{ k.assigned_to.get_full_name|default:k.assigned_to.username }}{% else %}Atanmadı{% endif %}</td>
+                <td>{% for u in k.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}</td>
                 <td>{{ k.get_status_display }}</td>
                 <td>{{ k.created_at|date:"d.m.Y" }}</td>
             </tr>

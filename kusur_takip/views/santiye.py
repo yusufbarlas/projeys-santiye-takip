@@ -19,7 +19,7 @@ from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, kun
 from ..forms import SantiyeForm
 
 from .kapsam import AdminRequiredMixin, is_admin, santiye_calisanlari
-from .ortak import _admin_kullanicilar, _dosyayi_sil, _gorsel_kaynaklari, _medyalari_sil, _tarih_ayikla
+from .ortak import _admin_kullanicilar, _dosyayi_sil, _gorsel_kaynaklari, _medyalari_sil, _tarih_ayikla, usta_adlari
 from .personel import _dosya_adi
 
 
@@ -345,12 +345,12 @@ def _santiye_kalemleri(santiye):
     kusurlar = (Kusur.objects.filter(santiye=santiye)
                 .select_related('assigned_to', 'created_by', 'approved_by', 'talep_eden')
                 .prefetch_related('ilk_gorseller', 'onarim_gorselleri', 'kontrol_gorselleri',
-                                  'history__changed_by')
+                                  'history__changed_by', 'atanan_ustalar')
                 .order_by('created_at'))
     cimerler = (CimerSikayet.objects.filter(santiye=santiye)
                 .select_related('atanan_usta', 'bildiren_sef', 'approved_by', 'talep_eden')
                 .prefetch_related('ilk_gorseller', 'onarim_gorselleri', 'kontrol_gorselleri',
-                                  'history__changed_by')
+                                  'history__changed_by', 'atanan_ustalar')
                 .order_by('created_at'))
     puantajlar = (Puantaj.objects.filter(santiye=santiye)
                   .select_related('usta', 'onaylayan').prefetch_related('molalar')
@@ -390,7 +390,7 @@ def santiye_arsiv_excel(request, pk):
 
     kusur_satirlari = [[
         k.title, k.ada.ad, k.blok.ad, f"{k.daire.ad} / {k.mahal.ad}", k.get_status_display(),
-        _ad(k.assigned_to), _ad(k.created_by), _ad(k.talep_eden), _ad(k.approved_by),
+        usta_adlari(k, bos='—'), _ad(k.created_by), _ad(k.talep_eden), _ad(k.approved_by),
         timezone.localtime(k.created_at).strftime('%d.%m.%Y'),
         timezone.localtime(k.updated_at).strftime('%d.%m.%Y'),
         k.description,
@@ -399,7 +399,7 @@ def santiye_arsiv_excel(request, pk):
 
     cimer_satirlari = [[
         c.baslik, c.sikayet_no or '', c.hak_sahibi or '', c.telefon or '',
-        c.ada.ad, c.location, c.get_durum_display(), _ad(c.atanan_usta), _ad(c.bildiren_sef),
+        c.ada.ad, c.location, c.get_durum_display(), usta_adlari(c, bos='—'), _ad(c.bildiren_sef),
         c.resmi_sure_sonu.strftime('%d.%m.%Y') if c.resmi_sure_sonu else '',
         timezone.localtime(c.created_at).strftime('%d.%m.%Y'), c.detay,
         c.ilk_gorseller.count() + c.onarim_gorselleri.count() + c.kontrol_gorselleri.count(),
@@ -444,7 +444,7 @@ def _arsiv_kusur_akisi(kusur, s):
     kunye = [
         ('Konum', kusur.location),
         ('Durum', kusur.get_status_display()),
-        ('İşi Yapan', _ad(kusur.assigned_to)),
+        ('İşi Yapan', usta_adlari(kusur, bos='—')),
         ('Bildiren', _ad(kusur.created_by)),
         ('Onaylayan', _ad(kusur.approved_by)),
         ('Açılış', timezone.localtime(kusur.created_at).strftime('%d.%m.%Y %H:%M')),
@@ -483,7 +483,7 @@ def _arsiv_cimer_akisi(cimer, s):
         ('Telefon', cimer.telefon or '—'),
         ('Konum', cimer.location),
         ('Durum', cimer.get_durum_display()),
-        ('İşi Yapan', _ad(cimer.atanan_usta)),
+        ('İşi Yapan', usta_adlari(cimer, bos='—')),
         ('Bildiren Şef', _ad(cimer.bildiren_sef)),
         ('Resmi Süre', cimer.resmi_sure_sonu.strftime('%d.%m.%Y') if cimer.resmi_sure_sonu else '—'),
         ('Şikayet Metni', cimer.detay),

@@ -209,11 +209,7 @@
                         </td>
                         <td data-label="Usta">
                             <span class="master-name">
-                                {% if is.is_cimer %}
-                                    {% if is.atanan_usta %}{{ is.atanan_usta.get_full_name|default:is.atanan_usta.username }}{% else %}Atanmadı{% endif %}
-                                {% else %}
-                                    {% if is.assigned_to %}{{ is.assigned_to.get_full_name|default:is.assigned_to.username }}{% else %}Atanmadı{% endif %}
-                                {% endif %}
+                                {% for u in is.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}
                             </span>
                         </td>
                         <td data-label="Durum">

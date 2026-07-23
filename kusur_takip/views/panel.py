@@ -127,8 +127,8 @@ class DashboardView(LoginRequiredMixin, KusurEkraniMixin, ListView):
         # kadar araya yeni iş girip sırayı bozmasın. Arşiv bunun tersini korur —
         # orada aranan "en son kapanan"dır.
         kalemler, sayfa_no, toplam_kayit, sayfa_sayisi = _birlesik_sayfa(
-            kusur_qs.select_related('assigned_to').prefetch_related('ilk_gorseller'),
-            cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller'),
+            kusur_qs.select_related('assigned_to').prefetch_related('ilk_gorseller', 'atanan_ustalar'),
+            cimer_qs.select_related('atanan_usta').prefetch_related('ilk_gorseller', 'atanan_ustalar'),
             _sayfa_no(self.request), 'created_at', 'created_at', artan=True)
 
         cimer_status_map = {
@@ -287,6 +287,11 @@ class IsAnaliziView(LoginRequiredMixin, RoleRequiredMixin, TemplateView):
         # ------------------------------------------------------------------
         # order_by(): sıralama burada işe yaramaz (hepsi gruplanacak), ama model
         # Meta'sından gelen '-created_at' DB'ye gereksiz bir sıralama yaptırır.
+        # G9 NOTU: usta kırılımı TEMSİLCİ ustayı (assigned_to_id/atanan_usta_id)
+        # kullanır, M2M'deki ikinci ustaları değil. Bu bilinçli: İş Analizi'nin
+        # values_list tabanlı sabit-sorgu tasarımı M2M ile bozulur ve bu ekran
+        # zaten bir performans borcudur (bkz. C2 — İş Analizi bellek tavanı).
+        # Çoğu iş tek ustadır; çoklu-usta kırılımı o borçla birlikte ele alınacak.
         kusur_kayitlari = list(kusur_qs.order_by().values_list(
             'id', 'assigned_to_id', 'ada_id', 'status',
             'created_at', 'updated_at', 'completed_image'))

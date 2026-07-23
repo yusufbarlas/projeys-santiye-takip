@@ -18,7 +18,7 @@ from ..models import Kusur, Santiye, Puantaj, CimerSikayet
 from ..export import xlsx_response, pdf_response, pdf_stilleri, pdf_tablosu, ozet_kartlari, imza_alani, pdf_gorsel_izgarasi
 
 from .kapsam import DisaAktarimMixin, KusurEkraniMixin, apply_santiye_scope, disa_aktarabilir, gorunur_cimerler, gorunur_kusurlar, is_admin, kusur_ekranlari_gorur, secilebilir_santiyeler
-from .ortak import GORSEL_ILISKILERI, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _gorsel_kaynaklari, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla
+from .ortak import GORSEL_ILISKILERI, _ada_secenekleri, _arama_filtresi, _arama_temiz_baglantisi, _arama_terimi, _birlesik_sayfa, _gorsel_kaynaklari, _sayfa_baglantisi, _sayfa_no, _tarih_ayikla, usta_adlari
 
 
 # --- DIŞA AKTARMA (EXCEL/CSV + YAZDIRILABİLİR PDF RAPORU) ---
@@ -53,12 +53,13 @@ def kusur_export_csv(request):
         return HttpResponseForbidden("Dışa aktarma yetkiniz bulunmuyor.")
     # Rol kapsamı şart: usta, panelde göremediği işleri dosya olarak da indirememeli
     qs = gorunur_kusurlar(
-        request.user, Kusur.objects.select_related('santiye', 'assigned_to', 'ada', 'blok', 'daire', 'mahal')
+        request.user, Kusur.objects.select_related('santiye', 'ada', 'blok', 'daire', 'mahal')
+        .prefetch_related('atanan_ustalar')
     ).order_by('-created_at')
     rows = [[
         k.title, k.santiye.name if k.santiye else '', k.ada.ad, k.blok.ad, f"{k.daire.ad} / {k.mahal.ad}",
-        # Atama bekleyen kurum bildiriminde usta henüz yoktur
-        (k.assigned_to.get_full_name() or k.assigned_to.username) if k.assigned_to else 'Atanmadı',
+        # G9: bir kayda birden fazla usta atanabilir; atanmamışsa 'Atanmadı'
+        usta_adlari(k),
         k.get_status_display(), k.created_at.strftime('%d.%m.%Y %H:%M'),
     ] for k in qs]
     return _csv_response('kusurlar.csv',
@@ -94,7 +95,7 @@ class KusurRaporView(LoginRequiredMixin, DisaAktarimMixin, ListView):
     def get_queryset(self):
         # Rol kapsamı şart: usta yalnızca kendi işlerini yazdırabilir
         return gorunur_kusurlar(
-            self.request.user, Kusur.objects.select_related('santiye', 'assigned_to')
+            self.request.user, Kusur.objects.select_related('santiye').prefetch_related('atanan_ustalar')
         ).order_by('-created_at')
 
     def get_context_data(self, **kwargs):
@@ -159,8 +160,10 @@ def _arsiv_filtreleri(request, ada_haric=False):
             kusur_qs = kusur_qs.filter(ada__ad=f['ada'])
             cimer_qs = cimer_qs.filter(ada__ad=f['ada'])
     if f['usta'].isdigit():
-        kusur_qs = kusur_qs.filter(assigned_to_id=f['usta'])
-        cimer_qs = cimer_qs.filter(atanan_usta_id=f['usta'])
+        # G9: usta filtresi M2M üzerinden — temsilci olmasa da atananlardan biriyse
+        # eşleşir. M2M join satır çoğaltır → distinct() (aşağıda order_by ile birlikte).
+        kusur_qs = kusur_qs.filter(atanan_ustalar=f['usta']).distinct()
+        cimer_qs = cimer_qs.filter(atanan_ustalar=f['usta']).distinct()
 
     bas = _tarih_ayikla(f['bas'])
     bit = _tarih_ayikla(f['bit'])
@@ -181,8 +184,8 @@ def _arsiv_filtreleri(request, ada_haric=False):
     # bastığında aradığından fazlasını indirmesi şaşırtıcı olurdu.
     kusur_qs, cimer_qs, _terim = _arama_filtresi(request, kusur_qs, cimer_qs)
 
-    kusur_qs = kusur_qs.select_related('santiye', 'assigned_to', 'approved_by').order_by('-updated_at')
-    cimer_qs = cimer_qs.select_related('santiye', 'atanan_usta', 'approved_by').order_by('-created_at')
+    kusur_qs = kusur_qs.select_related('santiye', 'approved_by').prefetch_related('atanan_ustalar').order_by('-updated_at')
+    cimer_qs = cimer_qs.select_related('santiye', 'approved_by').prefetch_related('atanan_ustalar').order_by('-created_at')
     return kusur_qs, cimer_qs, f, secilebilir
 
 
@@ -193,7 +196,7 @@ def _arsiv_kalemi_kusur(k):
         'santiye': k.santiye.name if k.santiye else '—',
         'ada': k.ada.ad,
         'konum': k.location,
-        'yapan': (k.assigned_to.get_full_name() or k.assigned_to.username) if k.assigned_to else '—',
+        'yapan': usta_adlari(k, bos='—'),
         'onaylayan': (k.approved_by.get_full_name() or k.approved_by.username) if k.approved_by else '—',
         'acilis': k.created_at,
         'kapanis': k.updated_at,
@@ -209,7 +212,7 @@ def _arsiv_kalemi_cimer(c):
         'santiye': c.santiye.name if c.santiye else '—',
         'ada': c.ada.ad,
         'konum': c.location,
-        'yapan': (c.atanan_usta.get_full_name() or c.atanan_usta.username) if c.atanan_usta else '—',
+        'yapan': usta_adlari(c, bos='—'),
         'onaylayan': (c.approved_by.get_full_name() or c.approved_by.username) if c.approved_by else '—',
         'acilis': c.created_at,
         'kapanis': c.created_at,

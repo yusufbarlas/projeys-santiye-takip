@@ -495,6 +495,16 @@ def temsilci_id_esit(temsilci, user):
     return temsilci is not None and temsilci.pk == user.pk
 
 
+def usta_adlari(kayit, bos='Atanmadı'):
+    """G9 — kaydın atanan ustalarının adları, virgülle birleşik (yoksa `bos`).
+
+    Liste, CSV, PDF ve detay çıktıları bunu paylaşır — bir görevde birden fazla
+    usta olabilir, "yapan" tek isim değildir. `prefetch_related('atanan_ustalar')`
+    verilmiş bir queryset'te N+1 üretmez."""
+    adlar = [u.get_full_name() or u.username for u in kayit.atanan_ustalar.all()]
+    return ", ".join(adlar) if adlar else bos
+
+
 # Kusur ve CimerSikayet'in alan adları farklı (title/baslik, assigned_to/atanan_usta) ama
 # bildirim akışı aynı; bu fark tek yerde, aşağıdaki yardımcıda çözülür.
 def _kayit_bilgi(kayit):
@@ -517,9 +527,12 @@ def _amirler(kayit, actor):
 
 def _bildir_yeni_is(kayit, actor):
     """Yeni kusur/CİMER kaydında ilgililere anlık bildirim:
-    yöneticiler + o şantiyenin şef(ler)i 'yeni sorun bildirildi', atanan usta ise 'git bak'.
-    Atama bekleyen (kurum bildirimi) kayıtta usta olmadığı için yalnızca amirlere gider."""
-    cimer, url, baslik, usta = _kayit_bilgi(kayit)
+    yöneticiler + o şantiyenin şef(ler)i 'yeni sorun bildirildi', atanan usta(lar) ise 'git bak'.
+    Atama bekleyen (kurum bildirimi) kayıtta usta olmadığı için yalnızca amirlere gider.
+
+    G9: bir göreve birden fazla usta atanabilir — 'git bak' bildirimi ATANAN TÜM
+    ustalara (işlemi yapan hariç) gider."""
+    cimer, url, baslik, _usta = _kayit_bilgi(kayit)
     santiye_adi = kayit.santiye.name if kayit.santiye else '—'
     tur = 'CIMER' if cimer else 'KUSUR'
     etiket = 'CİMER şikayeti' if cimer else 'sorun'
@@ -530,9 +543,10 @@ def _bildir_yeni_is(kayit, actor):
         url, tur
     )
 
-    if usta and usta != actor:
-        bildirim_gonder(
-            usta,
+    ustalar = [u for u in kayit.atanan_ustalar.all() if u and u != actor]
+    if ustalar:
+        bildirim_gonder_coklu(
+            ustalar,
             f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
             url, 'GOREV'
         )

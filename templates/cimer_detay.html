@@ -61,8 +61,8 @@
                         <span class="value"><i class="fa-solid fa-phone"></i> {{ sikayet.telefon|default:"Belirtilmemiş" }}</span>
                     </div>
                     <div class="info-row-item">
-                        <span class="label">Sorumlu Taşeron Usta:</span>
-                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% if sikayet.atanan_usta %}{{ sikayet.atanan_usta.get_full_name|default:sikayet.atanan_usta.username }}{% else %}Atanmadı{% endif %}</span>
+                        <span class="label">Sorumlu Ustalar:</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% for u in sikayet.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}</span>
                     </div>
                     <div class="info-row-item">
                         <span class="label">Bildiren Şef:</span>
@@ -232,7 +232,7 @@
                         {% endif %}
                         
                         <!-- Usta Formu: OPEN -> İşe Başla (1. aşama) / IN_PROGRESS -> İşi Bitir (2. aşama) -->
-                        {% if user.userprofile.role.can_upload_completed_image and sikayet.atanan_usta == user %}
+                        {% if user.userprofile.role.can_upload_completed_image and kullanici_atanan_usta %}
                             {% if sikayet.durum == 'OPEN' %}
                             <form method="post" action="{% url 'cimer_durum_guncelle' sikayet.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}

@@ -50,8 +50,8 @@
                 <p class="defect-desc">{{ kusur.description }}</p>
                 <div class="info-row-grid">
                     <div class="info-row-item">
-                        <span class="label">Atanan Taşeron:</span>
-                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% if kusur.assigned_to %}{{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}{% else %}Atanmadı{% endif %}</span>
+                        <span class="label">Atanan Ustalar:</span>
+                        <span class="value"><i class="fa-solid fa-user-gear"></i> {% for u in kusur.atanan_ustalar.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% empty %}Atanmadı{% endfor %}</span>
                     </div>
                     <div class="info-row-item">
                         <span class="label">Bildiren Şef:</span>
@@ -210,7 +210,7 @@
                     
                     <!-- 1. AÇIK (OPEN) DURUMU: USTA İŞE BAŞLAR (1. AŞAMA) -->
                     {% if kusur.status == 'OPEN' %}
-                        {% if user.userprofile.can_upload_completed_image and kusur.assigned_to == user %}
+                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta %}
                             <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="basla">
@@ -242,7 +242,7 @@
 
                     <!-- 1b. USTA SAHADA (IN_PROGRESS) DURUMU: USTA İŞİ BİTİRİR (2. AŞAMA) -->
                     {% elif kusur.status == 'IN_PROGRESS' %}
-                        {% if user.userprofile.can_upload_completed_image and kusur.assigned_to == user %}
+                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta %}
                             <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="complete">

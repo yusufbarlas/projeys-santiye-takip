@@ -120,6 +120,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context.update(_revizyon_baglami(self.object))
         # G6: silme butonu — silen görünümle AYNI koşul
         context['silebilir'] = silebilir_mi(self.request.user, self.object)
+        # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli (ikiz).
+        context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
         return context
 
 
