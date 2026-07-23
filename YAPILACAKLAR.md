@@ -16,10 +16,11 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `164ec04` (G8) — 22 Tem gecesi deploy edildi, **G7 + G6 + G8 birlikte gitti** |
-| **Yerel `main`** | `164ec04` — **fark yok, deploy bekleyen iş yok** |
+| **Canlıdaki uygulama** | `164ec04` (G8) — 22 Tem gecesi deploy edildi (G7+G6+G8) |
+| **Yerel `main`** | `7f34115` (G9) — **G9 DEPLOY BEKLİYOR, MIGRATION'LI** (0027+0028) |
+| **⚠️ Deploy** | G9 canlıya GİTMEDİ. Migration var → canlıda `tum_firmalar_migrate` ŞART |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **303 test**, iki turda da yeşil |
+| **Testler** | **321 test** (18'i yeni `test_coklu_usta`), iki turda da yeşil |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
@@ -37,10 +38,13 @@ G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
-### 🔵 SIRADAKİ İŞ: G9 — bir göreve çoklu usta (2,5–3 saat)
+### 🔵 SIRADAKİ İŞ: G5 — düzenleme (şef + kısım şefi) (~1,5 saat)
 
-**G8 bitti ve canlıda** (`164ec04`). Canlıda **gözle denenmedi** — G7, G6, G8
-üçü de deploy edildi ama kullanıcı henüz bakmadı (liste aşağıda).
+**G9 (çoklu usta) KOD OLARAK BİTTİ** — 9 adım, 321 test, `/security-review` temiz,
+yerel migrate uygulandı (`7f34115`). **AMA CANLIYA DEPLOY EDİLMEDİ.** G9 bilerek
+G5'ten önce yapıldı çünkü düzenleme formunda usta seçimi var. Sıradaki iş G5.
+
+**Canlıda gözle denenmedi:** G7, G6, G8 (eski deploy) + **G9 (deploy bekliyor)**.
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
@@ -114,6 +118,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 | G7 | Usta ekranı sadeleşti + dışa aktarım saha çalışanına kapandı | aşağıda |
 | G6 | Kayıt silme (onaylı, gerçek silme, dosyalar da gider) | aşağıda |
 | G8 | Aynı konuma tekrar giriş uyarısı (uyarır, engellemez) | `164ec04` |
+| G9 | Bir göreve çoklu usta (9 adım, deploy bekliyor, migration'lı) | `94d8f13`→`7f34115` |
 
 ### G6 nasıl çözüldü (deploy bekliyor)
 
@@ -187,11 +192,10 @@ Sıra 22 Tem gecesi kullanıcıyla kararlaştırıldı ve **onaylandı**:
 
 | # | İş | Süre | Not |
 |---|---|---|---|
-| **G9** | Bir göreve çoklu usta | 2,5–3 saat | ⬅️ **sıradaki** · sahada **ÇİFT usta gidiyor** |
-| **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | **G9'dan SONRA** — formda usta seçimi var |
+| **G5** | Düzenleme (şef + kısım şefi) | 1,5 saat | ⬅️ **sıradaki** — formda usta seçimi var, G9 önce bitti |
 | **G10b** | Tam zaman tüneli (forum geçmişi) | 3–4 saat | en son, additive |
 
-Toplam ~9 saat. **Tek gerçek kısıt G9 → G5 sırası**; gerekçeler aşağıda.
+**G9 bitti** (aşağıda). Kalan kısıt yok; G5 → G10b sırası önerilir.
 
 ---
 
@@ -366,6 +370,7 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 | `bc2e9e0` | G7 — usta ekranı sadeleşti, dışa aktarım saha çalışanına kapandı |
 | `4b935a2` | G6 — kayıt silme (onaylı, gerçek silme, dosyalar da gider) |
 | `164ec04` | G8 — aynı konuma tekrar giriş uyarısı |
+| `94d8f13`→`7f34115` | **G9 — bir göreve çoklu usta (9 adım, deploy bekliyor)** |
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
