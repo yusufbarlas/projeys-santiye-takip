@@ -67,7 +67,13 @@ gerekçeli reddedilir (bildiren yetkiliye olumsuz sonuç bildirimi gider).
                                       action="{% url 'talep_ata' tur=s.is_cimer|yesno:'cimer,kusur' pk=s.kayit.pk %}"
                                       class="talep-ata-form">
                                     {% csrf_token %}
-                                    {{ s.form.usta }}
+                                    {# G9: bir veya birden fazla usta işaretlenip atanır #}
+                                    <div class="talep-usta-secim">
+                                        {% for secenek in s.form.ustalar %}
+                                        <label class="talep-usta-secenek">{{ secenek.tag }} <span>{{ secenek.choice_label }}</span></label>
+                                        {% endfor %}
+                                    </div>
+                                    {% if s.form.ustalar.errors %}<small class="talep-usta-hata">{{ s.form.ustalar.errors|striptags }}</small>{% endif %}
                                     <button type="submit" class="btn-primary btn-sm">
                                         <i class="fa-solid fa-user-check"></i> Ata
                                     </button>
@@ -117,10 +123,17 @@ gerekçeli reddedilir (bildiren yetkiliye olumsuz sonuç bildirimi gider).
     .talep-ata-form {
         display: flex;
         gap: 0.5rem;
-        align-items: center;
+        align-items: flex-start;
+        flex-wrap: wrap;
     }
 
     .talep-ata-form select { min-width: 180px; }
+
+    /* G9: çoklu usta seçimi (satır içi, kompakt checkbox listesi) */
+    .talep-usta-secim { display: flex; flex-direction: column; gap: 0.3rem; min-width: 180px; }
+    .talep-usta-secenek { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; }
+    .talep-usta-secenek input[type=checkbox] { width: 1rem; height: 1rem; accent-color: var(--primary); margin: 0; }
+    .talep-usta-hata { color: var(--status-open); font-size: 0.78rem; display: block; }
 
     .btn-sm {
         padding: 0.45rem 0.8rem;

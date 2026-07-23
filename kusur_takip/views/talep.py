@@ -14,7 +14,7 @@ from ..models import Kusur, KusurGecmisi, KusurIlkGorseli, CimerSikayet, CimerSi
 from ..forms import KurumKusurBildirimForm, KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm
 
 from .kapsam import DenetciRequiredMixin, RoleRequiredMixin, creatable_santiyeler, gorunur_cimerler, gorunur_kusurlar, is_admin, user_santiye
-from .ortak import _bildir_atama, _bildir_kurum_talebi, _bildir_sonuc
+from .ortak import _bildir_atama, _bildir_kurum_talebi, _bildir_sonuc, usta_adlari
 
 
 # =============================================================================
@@ -208,28 +208,32 @@ def talep_ata(request, tur, pk):
         messages.error(request, "Lütfen bu şantiyede çalışan bir usta seçin.")
         return redirect('bekleyen_talepler')
 
-    usta = form.cleaned_data['usta']
+    # G9: çoklu usta. Temsilci = ilki (kısım şefi onay/red bu FK üzerinden çalışır).
+    ustalar = list(form.cleaned_data['ustalar'])
+    temsilci = ustalar[0]
     if cimer:
-        kayit.atanan_usta = usta
+        kayit.atanan_usta = temsilci
         kayit.durum = 'OPEN'
         kayit.save()
+        kayit.atanan_ustalar.set(ustalar)
         CimerSikayetGecmisi.objects.create(
             defect=kayit, old_status='PENDING_ASSIGN', new_status='OPEN',
             changed_by=request.user,
-            rejection_reason=f"Kurum bildirimi {usta.get_full_name() or usta.username} ustaya atandı.",
+            rejection_reason=f"Kurum bildirimi {usta_adlari(kayit)} ustalarına atandı.",
         )
     else:
-        kayit.assigned_to = usta
+        kayit.assigned_to = temsilci
         kayit.status = 'OPEN'
         kayit.save()
+        kayit.atanan_ustalar.set(ustalar)
         KusurGecmisi.objects.create(
             defect=kayit, old_status='PENDING_ASSIGN', new_status='OPEN',
             changed_by=request.user,
-            rejection_reason=f"Kurum bildirimi {usta.get_full_name() or usta.username} ustaya atandı.",
+            rejection_reason=f"Kurum bildirimi {usta_adlari(kayit)} ustalarına atandı.",
         )
 
     _bildir_atama(kayit, request.user)
-    messages.success(request, f"İş {usta.get_full_name() or usta.username} ustaya atandı.")
+    messages.success(request, f"İş {usta_adlari(kayit)} ustalarına atandı.")
     return redirect('bekleyen_talepler')
 
 

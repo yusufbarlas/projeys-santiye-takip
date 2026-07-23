@@ -571,19 +571,20 @@ def _bildir_kurum_talebi(kayit, actor):
 
 
 def _bildir_atama(kayit, actor):
-    """Admin/şef ustayı atadı -> ustaya iş bildirimi, bildiren kuruma 'atandı' bilgisi."""
-    _, url, baslik, usta = _kayit_bilgi(kayit)
-    if usta and usta != actor:
-        bildirim_gonder(
-            usta,
+    """Admin/şef usta(ları) atadı -> ustalara iş bildirimi, bildiren kuruma 'atandı' bilgisi.
+    G9: kurum bildirimine birden fazla usta atanabilir — hepsine 'git bak' gider."""
+    _, url, baslik, _usta = _kayit_bilgi(kayit)
+    ustalar = [u for u in kayit.atanan_ustalar.all() if u and u != actor]
+    if ustalar:
+        bildirim_gonder_coklu(
+            ustalar,
             f"Sana yeni bir iş atandı: {kayit.location} — {baslik}. Lütfen git bak."[:300],
             url, 'GOREV'
         )
-    if kayit.talep_eden and kayit.talep_eden != actor and usta:
-        usta_adi = usta.get_full_name() or usta.username
+    if kayit.talep_eden and kayit.talep_eden != actor and ustalar:
         bildirim_gonder(
             kayit.talep_eden,
-            f"Bildiriminiz {usta_adi} ustaya atandı: {kayit.location} — {baslik}"[:300],
+            f"Bildiriminiz {usta_adlari(kayit)} ustalarına atandı: {kayit.location} — {baslik}"[:300],
             url, 'GOREV'
         )
 

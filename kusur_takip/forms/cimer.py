@@ -98,17 +98,30 @@ class KurumCimerBildirimForm(CimerSikayetEkleForm):
 
 class TalepAtamaForm(forms.Form):
     """Atama bekleyen kurum bildirimine usta atama. Usta listesi kaydın şantiyesiyle
-    sınırlıdır — başka şantiyenin ustası atanamaz (form seviyesinde doğrulanır)."""
-    usta = forms.ModelChoiceField(
+    sınırlıdır — başka şantiyenin ustası atanamaz (form seviyesinde doğrulanır).
+
+    G9: birden fazla usta atanabilir (sahaya çift usta gidebilir). Kayıt tek
+    şantiyeye bağlı olduğundan şantiye-daraltma JS'ine gerek yoktur; yine de aynı
+    kısım şefi kuralı uygulanır (coklu_usta_dogrula)."""
+    ustalar = forms.ModelMultipleChoiceField(
         queryset=User.objects.none(),
-        widget=forms.Select(attrs={'class': 'form-select'}),
-        label="Atanacak Usta",
+        widget=CokluUstaSelect(),
+        label="Atanacak Ustalar",
     )
 
     def __init__(self, *args, santiye=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['usta'].queryset = santiyelere_gore_filtrele(
+        self._santiye = santiye
+        self.fields['ustalar'].queryset = santiyelere_gore_filtrele(
             usta_havuzu(), [santiye.id] if santiye else [])
+        self.fields['ustalar'].label_from_instance = lambda u: u.get_full_name() or u.username
+
+    def clean(self):
+        cleaned = super().clean()
+        hata = coklu_usta_dogrula(cleaned.get('ustalar'), self._santiye)
+        if hata:
+            self.add_error('ustalar', hata)
+        return cleaned
 
 
 class TalepRedForm(forms.Form):

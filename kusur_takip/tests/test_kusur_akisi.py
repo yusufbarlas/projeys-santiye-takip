@@ -261,7 +261,7 @@ class KurumBildirimTest(TestCase):
         self.client.login(username='sef_kb', password='Sifre12345!')
         r = self.client.post(
             reverse('talep_ata', kwargs={'tur': 'kusur', 'pk': kayit.pk}),
-            {f'k{kayit.pk}-usta': self.usta.id},
+            {f'k{kayit.pk}-ustalar': self.usta.id},
         )
 
         self.assertEqual(r.status_code, 302)
@@ -269,7 +269,7 @@ class KurumBildirimTest(TestCase):
         self.assertEqual(kayit.status, 'OPEN')
         self.assertEqual(kayit.assigned_to, self.usta)
         self.assertEqual(self.usta.bildirimler.filter(mesaj__icontains='yeni bir iş atandı').count(), 1)
-        self.assertEqual(self.toki.bildirimler.filter(mesaj__icontains='ustaya atandı').count(), 1)
+        self.assertEqual(self.toki.bildirimler.filter(mesaj__icontains='ustalarına atandı').count(), 1)
 
     def test_baska_santiyenin_ustasi_atanamaz(self):
         """B şantiyesindeki bir bildirime, yalnızca A'da çalışan usta atanamaz."""
@@ -281,7 +281,7 @@ class KurumBildirimTest(TestCase):
         self.client.login(username='admin_kb', password='Sifre12345!')
         self.client.post(
             reverse('talep_ata', kwargs={'tur': 'kusur', 'pk': kayit.pk}),
-            {f'k{kayit.pk}-usta': self.usta.id},
+            {f'k{kayit.pk}-ustalar': self.usta.id},
         )
 
         kayit.refresh_from_db()
@@ -392,7 +392,7 @@ class GorevAtamaTest(TestCase):
 
     def test_personel_kurum_atama_havuzunda_yer_almaz(self):
         form = TalepAtamaForm(santiye=self.a)
-        havuz = list(form.fields['usta'].queryset)
+        havuz = list(form.fields['ustalar'].queryset)
         self.assertIn(self.usta_a, havuz)
         self.assertNotIn(self.personel_a, havuz, "personel kurum atama havuzunda olmamalı")
         self.assertNotIn(self.usta_b, havuz, "başka şantiyenin ustası bu havuzda olmamalı")
