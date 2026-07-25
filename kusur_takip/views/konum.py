@@ -30,6 +30,18 @@ def _int_param(request, ad):
         return 0
 
 
+def dogal_anahtar(ad):
+    """Doğal (insan) sıralama anahtarı. Saf metin sıralamasında daireler
+    '1, 10, 11, 2, 3' diye karışır; bu anahtar sayısal parçaları sayı olarak
+    karşılaştırır → '1, 2, 3, 10, 11'. Karışık adlarda da çalışır ('A10', 'Zemin').
+
+    Her parça (tür, değer) demeti: sayılar (0, int), metinler (1, str). Böylece
+    sayı ile metin asla doğrudan karşılaştırılmaz (int/str TypeError'ı önlenir);
+    sayılar metinlerden önce gelir."""
+    return [(0, int(p)) if p.isdigit() else (1, p.casefold())
+            for p in re.split(r'(\d+)', ad or '') if p]
+
+
 @login_required
 def adalar_json(request):
     ids = _kapsam_santiye_ids(request.user)
@@ -39,7 +51,8 @@ def adalar_json(request):
         if santiye_id not in ids:
             return JsonResponse({'sonuclar': []})
         qs = qs.filter(santiye_id=santiye_id)
-    return JsonResponse({'sonuclar': [{'id': a.id, 'ad': a.ad} for a in qs.order_by('ad')]})
+    return JsonResponse({'sonuclar': [{'id': a.id, 'ad': a.ad}
+                                      for a in sorted(qs, key=lambda o: dogal_anahtar(o.ad))]})
 
 
 @login_required
@@ -51,21 +64,24 @@ def mahaller_json(request):
         if santiye_id not in ids:
             return JsonResponse({'sonuclar': []})
         qs = qs.filter(santiye_id=santiye_id)
-    return JsonResponse({'sonuclar': [{'id': m.id, 'ad': m.ad} for m in qs.order_by('ad')]})
+    return JsonResponse({'sonuclar': [{'id': m.id, 'ad': m.ad}
+                                      for m in sorted(qs, key=lambda o: dogal_anahtar(o.ad))]})
 
 
 @login_required
 def bloklar_json(request):
     ids = _kapsam_santiye_ids(request.user)
     qs = Blok.objects.filter(ada_id=_int_param(request, 'ada'), ada__santiye_id__in=ids)
-    return JsonResponse({'sonuclar': [{'id': b.id, 'ad': b.ad} for b in qs.order_by('ad')]})
+    return JsonResponse({'sonuclar': [{'id': b.id, 'ad': b.ad}
+                                      for b in sorted(qs, key=lambda o: dogal_anahtar(o.ad))]})
 
 
 @login_required
 def daireler_json(request):
     ids = _kapsam_santiye_ids(request.user)
     qs = Daire.objects.filter(blok_id=_int_param(request, 'blok'), blok__ada__santiye_id__in=ids)
-    return JsonResponse({'sonuclar': [{'id': d.id, 'ad': d.ad} for d in qs.order_by('ad')]})
+    return JsonResponse({'sonuclar': [{'id': d.id, 'ad': d.ad}
+                                      for d in sorted(qs, key=lambda o: dogal_anahtar(o.ad))]})
 
 
 # --- KONUM YÖNETİMİ (Ada/Blok/Daire/Mahal ekle-sil) — yalnızca yönetici ---

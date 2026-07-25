@@ -89,7 +89,7 @@ class PersonelFormBase(forms.ModelForm):
 class EkipEkleForm(PersonelFormBase):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Parola belirleyiniz'}),
-        label="Parola"
+        label="Başlangıç Parolası"
     )
 
     class Meta:
@@ -112,6 +112,21 @@ class EkipEkleForm(PersonelFormBase):
 
 
 class EkipDuzenleForm(PersonelFormBase):
+    # Parola sıfırlama OPSİYONELDİR: boş bırakılırsa mevcut şifre korunur, yalnız
+    # bilgiler güncellenir. Doldurulursa ESKİ ŞİFRE SORULMADAN yenisi yazılır —
+    # bunu yapan admin/şantiye şefidir (kişinin kendisi değil), usta şifresini
+    # unuttuğunda sıfırlayabilmek için. Yetki view'da (can_manage_team) + kapsam
+    # (yalnız kendi şantiyesindeki kişiler) ile sınırlanır.
+    password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control', 'autocomplete': 'new-password',
+            'placeholder': 'Boş bırakırsanız şifre değişmez'}),
+        label="Yeni Parola (sıfırlama)",
+        help_text="Kişi şifresini unuttuysa buraya yeni bir şifre yazın; eski şifre sorulmaz. "
+                  "Boş bırakırsanız mevcut şifre korunur.",
+    )
+
     class Meta:
         model = User
         fields = ['username', 'first_name', 'last_name', 'email']
@@ -133,9 +148,19 @@ class EkipDuzenleForm(PersonelFormBase):
             if 'santiyeler' in self.fields:
                 self.initial['santiyeler'] = list(Santiye.objects.filter(id__in=prof.santiye_ids))
 
+    def clean_password(self):
+        yeni = self.cleaned_data.get('password') or ''
+        if yeni and len(yeni) < 6:
+            raise forms.ValidationError("Yeni parola en az 6 karakter olmalı.")
+        return yeni
+
     def save(self, commit=True):
-        user = super().save(commit=commit)
+        user = super().save(commit=False)
+        yeni_sifre = self.cleaned_data.get('password')
+        if yeni_sifre:
+            user.set_password(yeni_sifre)  # eski şifre sorulmaz — yönetici sıfırlaması
         if commit:
+            user.save()
             self._profili_kaydet(user)
         return user
 

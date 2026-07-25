@@ -291,3 +291,62 @@ class AtamaSuresiTest(TestCase):
         self.assertEqual(r.status_code, 403)
         self.ali.refresh_from_db()
         self.assertIn(self.b.id, self.ali.userprofile.santiye_ids)
+
+
+class SifreSifirlamaTest(TestCase):
+    """Admin ve Şantiye Şefi, bir personelin şifresini ESKİ ŞİFRE SORMADAN
+    sıfırlayabilir (usta unutmuş olabilir). Boş bırakılırsa şifre değişmez."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = User.objects.create_superuser('admin_ss', 'a@a.com', 'Sifre12345!')
+        self.sef_rol = SantiyeRolu.objects.create(name='Şantiye Şefi', can_manage_team=True)
+        self.usta_rol = SantiyeRolu.objects.create(name='Taşeron Usta', can_upload_completed_image=True)
+        self.santiye = Santiye.objects.create(name='SS Şantiyesi')
+
+        self.sef = User.objects.create_user('sef_ss', password='Sifre12345!')
+        self.sef.userprofile.role = self.sef_rol
+        self.sef.userprofile.santiye = self.santiye
+        self.sef.userprofile.save()
+        self.sef.userprofile.santiyeler.add(self.santiye)
+        self.santiye.sefler.add(self.sef)
+
+        self.usta = User.objects.create_user('usta_ss', password='EskiSifre1!')
+        self.usta.userprofile.role = self.usta_rol
+        self.usta.userprofile.santiye = self.santiye
+        self.usta.userprofile.save()
+        self.usta.userprofile.santiyeler.add(self.santiye)
+
+    def _post(self, veri):
+        taban = {'username': 'usta_ss', 'first_name': '', 'last_name': '',
+                 'email': '', 'role': self.usta_rol.id}
+        taban.update(veri)
+        return self.client.post(reverse('ekip_duzenle', args=[self.usta.pk]), taban)
+
+    def test_admin_eski_sifre_sormadan_sifreler(self):
+        self.client.login(username='admin_ss', password='Sifre12345!')
+        r = self._post({'password': 'YeniSifre9!', 'santiyeler': [self.santiye.id]})
+        self.assertEqual(r.status_code, 302, "başarılı düzenleme listeye yönlenir")
+        # Yeni şifre çalışır, eski çalışmaz — eski şifre hiç sorulmadı.
+        self.assertTrue(Client().login(username='usta_ss', password='YeniSifre9!'))
+        self.assertFalse(Client().login(username='usta_ss', password='EskiSifre1!'))
+
+    def test_sef_de_sifreleyebilir(self):
+        self.client.login(username='sef_ss', password='Sifre12345!')
+        r = self._post({'password': 'SefSifresi9!'})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Client().login(username='usta_ss', password='SefSifresi9!'))
+
+    def test_bos_birakinca_sifre_degismez(self):
+        self.client.login(username='admin_ss', password='Sifre12345!')
+        r = self._post({'password': '', 'santiyeler': [self.santiye.id]})
+        self.assertEqual(r.status_code, 302)
+        # Boş bırakıldı: eski şifre hâlâ geçerli olmalı.
+        self.assertTrue(Client().login(username='usta_ss', password='EskiSifre1!'))
+
+    def test_cok_kisa_sifre_reddedilir(self):
+        self.client.login(username='admin_ss', password='Sifre12345!')
+        r = self._post({'password': '123', 'santiyeler': [self.santiye.id]})
+        self.assertEqual(r.status_code, 200, "hatalı form yeniden gösterilir (yönlenmez)")
+        # Şifre değişmemeli: eski şifre çalışmaya devam eder.
+        self.assertTrue(Client().login(username='usta_ss', password='EskiSifre1!'))

@@ -19,6 +19,25 @@ from .kapsam import RoleRequiredMixin, is_admin, visible_santiye_ids
 
 # --- EKİP YÖNETİMİ MODÜLÜ GÖRÜNÜMLERİ ---
 
+def yonetilebilir_kullanicilar(user):
+    """Ekip LİSTESİNDE görünecek aktif hesaplar.
+
+    Admin hepsini; Şantiye Şefi yalnızca kendi şantiye(ler)indekileri listede görür.
+    Not: düzenleme/şifre sıfırlama erişimi ayrıca `can_manage_team` yetkisine ve
+    "yöneticiye dokunulamaz" kuralına bağlıdır (bkz. EkipDuzenleView)."""
+    qs = User.objects.filter(is_active=True).select_related('userprofile')
+    if is_admin(user):
+        return qs
+    ids = visible_santiye_ids(user)
+    if not ids:
+        return qs.none()
+    return qs.filter(
+        Q(userprofile__santiyeler__id__in=ids)
+        | Q(userprofile__santiye_id__in=ids)
+        | Q(sef_santiyeler__id__in=ids)
+    ).distinct()
+
+
 class EkipListeleView(LoginRequiredMixin, RoleRequiredMixin, ListView):
     model = User
     template_name = 'ekip_listesi.html'
@@ -27,18 +46,7 @@ class EkipListeleView(LoginRequiredMixin, RoleRequiredMixin, ListView):
 
     def get_queryset(self):
         # İşten ayrılanlar (devre dışı hesaplar) ekip listesinde görünmez.
-        qs = User.objects.filter(is_active=True).select_related('userprofile').order_by('-date_joined')
-        # Admin tüm personeli görür; Şantiye Şefi yalnızca kendi şantiye(ler)indekileri
-        if not is_admin(self.request.user):
-            ids = visible_santiye_ids(self.request.user)
-            if not ids:
-                return qs.none()
-            qs = qs.filter(
-                Q(userprofile__santiyeler__id__in=ids)
-                | Q(userprofile__santiye_id__in=ids)
-                | Q(sef_santiyeler__id__in=ids)
-            ).distinct()
-        return qs
+        return yonetilebilir_kullanicilar(self.request.user).order_by('-date_joined')
 
 
 class EkipEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):

@@ -67,14 +67,15 @@
                 {{ form.email }}
             </div>
 
-            <!-- Şifre (Yalnızca yeni üye kaydederken gösterilir) -->
+            <!-- Şifre: eklerken zorunlu başlangıç şifresi; düzenlerken opsiyonel sıfırlama -->
             {% if form.password %}
             <div class="form-group">
                 <label for="{{ form.password.id_for_label }}">
-                    <i class="fa-solid fa-lock"></i> Başlangıç Parolası <span class="required">*</span>
+                    <i class="fa-solid fa-lock"></i> {{ form.password.label }}{% if form.password.field.required %} <span class="required">*</span>{% endif %}
                 </label>
                 {{ form.password }}
-                <small class="form-help">Kullanıcının sisteme giriş yaparken kullanacağı ilk şifre.</small>
+                <small class="form-help">{% if form.password.help_text %}{{ form.password.help_text }}{% else %}Kullanıcının sisteme giriş yaparken kullanacağı ilk şifre.{% endif %}</small>
+                {% if form.password.errors %}<div class="form-error">{{ form.password.errors }}</div>{% endif %}
             </div>
             {% endif %}
 

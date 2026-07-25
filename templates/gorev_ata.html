@@ -15,11 +15,13 @@
     <div class="glass-card form-card">
         <p class="gorev-intro">
             <i class="fa-solid fa-circle-info"></i>
-            Bir daire sakininden gelen sorunu doğrudan bir <strong>veya birden fazla ustaya</strong> iletin
-            (sahaya çift usta gidebilir). Şantiye seçtiğinizde liste yalnızca
-            <strong>o şantiyede çalışan ustalara</strong> daralır; ustalar seçilince görev onların
-            şantiyesine bağlanır ve her birine <strong>anında bildirim</strong> gider. Birden çok usta
-            seçerseniz hepsi <strong>aynı kısım şefine bağlı</strong> olmalıdır.
+            <span>
+                Bir daire sakininden gelen sorunu doğrudan bir <strong>veya birden fazla ustaya</strong> iletin
+                (sahaya çift usta gidebilir). Şantiye seçtiğinizde liste yalnızca
+                <strong>o şantiyede çalışan ustalara</strong> daralır; ustalar seçilince görev onların
+                şantiyesine bağlanır ve her birine <strong>anında bildirim</strong> gider. Birden çok usta
+                seçerseniz hepsi <strong>aynı kısım şefine bağlı</strong> olmalıdır.
+            </span>
         </p>
 
         <form method="post" enctype="multipart/form-data" class="defect-form">
@@ -41,7 +43,19 @@
             </div>
             {% endif %}
 
-            <!-- Atanacak Ustalar (çoklu) -->
+            <!-- Şantiye ÖNCE gelir: usta listesi seçilen şantiyeye göre daralır -->
+            {% if form.santiye.field.queryset.exists %}
+            <div class="form-group">
+                <label for="{{ form.santiye.id_for_label }}">
+                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
+                </label>
+                {{ form.santiye }}
+                {% if form.santiye.errors %}<div class="form-error">{{ form.santiye.errors }}</div>{% endif %}
+                <small class="form-help">Önce şantiyeyi seçin; alttaki usta listesi yalnızca o şantiyede çalışan (ve oraya aktarılan) ustalara daralır. Kişi birden fazla şantiyede çalışıyor olabilir.</small>
+            </div>
+            {% endif %}
+
+            <!-- Atanacak Ustalar (çoklu) — yalnız seçili şantiyedeki + oraya aktarılan ustalar -->
             <div class="form-group">
                 <label>
                     <i class="fa-solid fa-user-gear"></i> Atanacak Ustalar <span class="required">*</span>
@@ -57,18 +71,6 @@
                 <small class="form-help">Görevi yapacak bir veya birden fazla ustayı işaretleyin. Yanında rolü ve çalıştığı şantiye(ler) yazar. Boşsa "seçili şantiyede usta yok" demektir.</small>
                 {% if form.atanan_ustalar.errors %}<div class="form-error">{{ form.atanan_ustalar.errors }}</div>{% endif %}
             </div>
-
-            <!-- Şantiye (kişi birden fazla şantiyede çalışıyorsa hangisi için açıldığını belirler) -->
-            {% if form.santiye.field.queryset.exists %}
-            <div class="form-group">
-                <label for="{{ form.santiye.id_for_label }}">
-                    <i class="fa-solid fa-helmet-safety"></i> Şantiye <span class="required">*</span>
-                </label>
-                {{ form.santiye }}
-                {% if form.santiye.errors %}<div class="form-error">{{ form.santiye.errors }}</div>{% endif %}
-                <small class="form-help">Görevin hangi şantiye için açıldığını seçin. Kişi birden fazla şantiyede çalışıyor olabilir.</small>
-            </div>
-            {% endif %}
 
             <!-- Başlık -->
             <div class="form-group">
