@@ -3,7 +3,11 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 25 Temmuz 2026 (4 düzeltme CANLIYA İNDİ — `979b6d5`, doğrulandı)
+**Son güncelleme:** 25 Temmuz 2026 (PWA ikonu + usta paneli CANLIYA İNDİ — `489f43a`, doğrulandı)
+
+**⚠️ AÇIK İŞ — HER OTURUM HATIRLAT:** Kullanıcı uygulamayı **gerçek mağaza uygulaması**
+(App Store/Play) yapmak istiyor, "es geçme" dedi. Yol: TWA (Android) mı Capacitor (iOS+Android) mı
+seçilecek. Ayrıntı: memory `gercek-app-plani`. Şu an PWA.
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -16,8 +20,9 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `979b6d5` — 25 Tem: 4 düzeltme + vitrin yenilemesi deploy edildi (migration yok). G9 (çoklu usta) dahil |
-| **Yerel `main`** | `979b6d5` — **canlı ile aynı**, bekleyen deploy yok |
+| **Canlıdaki uygulama** | `489f43a` — 25 Tem: PWA ikonu + bayat SW temizliği + Görev Ata usta seçim paneli (migration yok). Öncesi: 4 düzeltme + vitrin. G9 dahil |
+| **Yerel `main`** | `489f43a` — **canlı ile aynı**, bekleyen deploy yok |
+| **✅ PWA/panel deploy** | 25 Tem `489f43a`: vitrin/yönetim ProjeYS ikonu (bulanık favicon çözüldü), `projeys.com`'da bayat SW temizliği, Görev Ata ustalar **panelden seçilir**. Doğrulandı: ikon 200, `usta-panel`×18, `st-v6`. **Gözle bakılmadı** (aşağıda) |
 | **✅ 4 düzeltme deploy** | 25 Tem `979b6d5`: (1) Görev Ata bilgi kutusu metni düzeldi, (2) formda şantiye öne alındı, (3) daire/blok **doğal sıralama** (`1,2,3…10,11`), (4) admin+şef **şifre sıfırlama** (eski şifre sormadan). Doğrulandı: sunucuda `dogal_anahtar`×5 + "Yeni Parola"×1. 97 test 2 tur yeşil. **Gözle bakılmadı** (aşağıda) |
 | **✅ Vitrin deploy** | 25 Tem `97950f0`: koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com`. Yalnız `vitrin.html`+`vitrin.css`. Doğrulandı. **Gözle bakılmadı** |
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
