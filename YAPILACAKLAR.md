@@ -21,6 +21,69 @@ kullanıcının **canlı testi**.
 
 ---
 
+# 📋 TAM LİSTE — "nerde kaldık" deyince ÖNCE bunu göster
+
+Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, **ne zaman** ve
+**ne işe yaradığı** ile burada dursun; "nerde kaldık" denince hepsi önüne gelsin, unutmasın.
+
+## 🔴 AKTİF / KARAR BEKLEYEN
+
+| İş | Ne zaman | Ne işe yarar |
+|---|---|---|
+| **Gerçek app** (App Store/Play) | Kullanıcı **TWA mı Capacitor mı** seçince | Uygulamayı mağazadan indirilebilir gerçek app yapmak. Kullanıcı "es geçme" dedi. Bkz. memory `gercek-app-plani` |
+| **C5 — yavaşlık / nginx** | Telefon testi tekrarı gelince (SW temizliği indi) | Yavaş ağda gzip + önbellek ile hızlanma; statikleri nginx'ten sunmak. Kalıcı çözüm, yama değil |
+| **Sentry** (hata izleme) | Canlı test / 1000 kullanıcı öncesi; "veriler gerçek" gününde ZORUNLU | Hataları kullanıcı söylemeden otomatik yakalamak. sentry.io'da hesap + DSN gerek |
+
+## 🟡 PLANLI GELİŞTİRME (G serisi)
+
+| İş | Ne zaman | Ne işe yarar |
+|---|---|---|
+| **G5 — Kayıt düzenleme** | **Sıradaki** iş | Şef + kısım şefi, açılmış kusuru/CİMER'i (usta işe başlamadan) düzeltebilsin |
+| **G10b — Tam zaman tüneli** | En son (additive) | Kusur altında ilk tespitten son cevaba her şey forum gibi; hiçbir şey silinmez |
+
+## 🟠 GERÇEK VERİ KAPISI — "artık veriler gerçek" dendiği gün ZORUNLU
+
+| İş | Ne işe yarar |
+|---|---|
+| **`/media/` yetkilendirme** | ŞU AN AÇIK: yüklenen tüm foto/video girişsiz açılabiliyor (güvenlik açığı) |
+| **Sentry** | Yukarıda |
+| **`/security-review` bir kez** | Görünürlük/izolasyon kodunu güvenlik gözüyle taramak |
+| **`SECRET_KEY` döndür** | `local_settings.py`'ye taşı; şu an `settings.py`'de gömülü `django-insecure-` |
+| **Yedeği kendi diskine indir** | Yedekler yalnız sunucuda; kayıp riskine karşı |
+| **Gizlilik/Kullanım Şartları (D3)** | Yasal zorunluluk (para alınmadan önce) |
+
+## 🔵 ERTELENDİ — sırası gelmedi (tetikçisiyle)
+
+| İş | Ne zaman geri gelir | Ne işe yarar |
+|---|---|---|
+| CI — GitHub Actions | Uzak repo kurulunca (kullanıcı istemedi) | Her push'ta testleri otomatik koşmak |
+| PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
+| django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
+| Coverage ölçümü | CI kurulunca | Testin kodun ne kadarını kapsadığı |
+| Pre-commit hook (ruff + hızlı test) | CI'dan sonra | Commit'ten önce otomatik kontrol |
+| Staging ortamı | Firma sayısı artınca | Canlıya inmeden deneme ortamı |
+| İş Analizi bellek tavanı (**C2**) | İkinci büyük firmadan önce — *söz* | Büyük veride bellek taşmasını önlemek |
+| Ölçek varsayımları (**C3**) | 5. firmaya yaklaşırken | Gerçek kapasiteyi ölçmek (kaç kullanıcı kaldırır) |
+| Şablon bölme (**C4**) | `is_analizi.html` 975 satır | Bakımı kolaylaştırmak |
+| CLAUDE.md güncelleme | Sonraki mimari iş öncesi | `forms/` paketini dokümana işlemek |
+| PWA adı firma başına (**D4**) | İkinci firmadan önce | Her firmanın ana ekran uygulaması kendi adıyla |
+| Ada benzersizliği regresyon testi (**D5**) | İkinci şantiye açılınca | Aynı adlı ada çakışmasını testle korumak |
+| Demo talebi bildirimi (**D2**) | Vitrin yayına girince | Demo talebi düşünce haber almak |
+
+## 🟣 KULLANICININ ELLE YAPACAKLARI
+
+| İş | Ne işe yarar |
+|---|---|
+| **Gözle bak: G7, G6, G8, G9** | Canlıda ama hiç denenmedi — çalıştığını doğrulamak |
+| **Telefon:** `intek.projeys.com` ana ekrana ekle + bildirim izni | PWA + push'u kendi telefonunda kurmak |
+| **VS Code:** Reload Window + PostgreSQL şifresi | Geliştirme ortamını tamamlamak |
+| **Yedeği kendi bilgisayarına indir** (ayda bir) | Sunucu kaybına karşı elde yedek |
+
+## ⚫ KAPALI — dokunulmayacak
+SSL/Cloudflare · `kusur.py`↔`cimer.py` birleştirme · sesli not · web push iOS · geofence.
+
+---
+
 ## ⚠️ CANLIDA NE VAR, KODDA NE VAR — önce buraya bak
 
 İkisi AYNI DEĞİL. Bu ayrım kaybolursa "düzelttik" denen bir şeyin kullanıcıda hâlâ
