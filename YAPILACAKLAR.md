@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 25 Temmuz 2026 (/yonetim/ koyu tema düzeltmesi CANLIYA İNDİ — `d147bb9`, doğrulandı)
+**Son güncelleme:** 25 Temmuz 2026 (usta paneli ortak parça + portal düzeltmesi CANLIYA İNDİ — `baeacbc`, doğrulandı)
 
 **⚠️ DERS:** vitrin.css'i koyuya çevirince `yonetim.css` eski açık-tema değişkenlerini
 (`--gri-*`, `--golge`) kullanmaya devam edip **/yonetim/ okunamaz** oldu (beyaz zemin, açık gri
@@ -24,8 +24,8 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `d147bb9` — 25 Tem: /yonetim/ koyu tema düzeltmesi. Öncesi: PWA ikonu + usta paneli + 4 düzeltme + vitrin. G9 dahil |
-| **Yerel `main`** | `d147bb9` — **canlı ile aynı**, bekleyen deploy yok |
+| **Canlıdaki uygulama** | `baeacbc` — 25 Tem: usta paneli ortak parça (`parts/usta_panel.html`) + Safari fixed portal düzeltmesi + Kusur Ekle'ye de panel. Öncesi: /yonetim/ koyu, PWA ikonu, 4 düzeltme, vitrin. G9 dahil |
+| **Yerel `main`** | `baeacbc` — **canlı ile aynı**, bekleyen deploy yok |
 | **✅ PWA/panel deploy** | 25 Tem `489f43a`: vitrin/yönetim ProjeYS ikonu (bulanık favicon çözüldü), `projeys.com`'da bayat SW temizliği, Görev Ata ustalar **panelden seçilir**. Doğrulandı: ikon 200, `usta-panel`×18, `st-v6`. **Gözle bakılmadı** (aşağıda) |
 | **✅ 4 düzeltme deploy** | 25 Tem `979b6d5`: (1) Görev Ata bilgi kutusu metni düzeldi, (2) formda şantiye öne alındı, (3) daire/blok **doğal sıralama** (`1,2,3…10,11`), (4) admin+şef **şifre sıfırlama** (eski şifre sormadan). Doğrulandı: sunucuda `dogal_anahtar`×5 + "Yeni Parola"×1. 97 test 2 tur yeşil. **Gözle bakılmadı** (aşağıda) |
 | **✅ Vitrin deploy** | 25 Tem `97950f0`: koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com`. Yalnız `vitrin.html`+`vitrin.css`. Doğrulandı. **Gözle bakılmadı** |
