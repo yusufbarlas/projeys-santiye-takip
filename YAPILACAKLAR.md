@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 23 Temmuz 2026 (yavaşlık incelemesi — C5 açıldı, BEKLEMEDE)
+**Son güncelleme:** 25 Temmuz 2026 (vitrin yenilendi — `97950f0` commit'lendi, DEPLOY BEKLİYOR)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -17,7 +17,8 @@ bozuk olduğu fark edilmez.
 | | Durum |
 |---|---|
 | **Canlıdaki uygulama** | `31ebbae` (G9 dahil) — 23 Tem deploy edildi, migration'lar uygulandı |
-| **Yerel `main`** | `31ebbae` — **canlı ile aynı**, bekleyen deploy yok |
+| **Yerel `main`** | `97950f0` — **canlıdan ileride**, vitrin yenilemesi DEPLOY BEKLİYOR |
+| **⏳ Bekleyen deploy** | 25 Tem `97950f0`: vitrin yeni tasarım (koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com` maili). **Yalnız `templates/vitrin.html` + `static/css/vitrin.css` — migration YOK.** Doğrulama: canlı `vitrin.css` ile `git show HEAD:` karşılaştırılmalı (302 yetmez, [[deploy-dogrulama]]) |
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **321 test** (18'i yeni `test_coklu_usta`), iki turda da yeşil |
