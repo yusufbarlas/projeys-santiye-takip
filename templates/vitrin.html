@@ -3,36 +3,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ProjeYS — Yeni Nesil Şantiye Yönetim Sistemi</title>
+<title>ProjeYS — Dijital Şantiye Yönetimi</title>
 <meta name="description" content="Her inşaat firmasına özel izole veritabanı ve alt alan adı. GPS doğrulamalı puantaj, iki aşamalı kanıtlı usta iş akışı, CİMER ve kusur takibi.">
 {# Dış CDN YOK: tüm stil kendi static/ klasörümüzden gelir (bkz. CLAUDE.md). #}
 <link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
+{# JS varsa markayı gizle ki animasyon oynasın; JS yoksa marka doğrudan okunur kalır. #}
+<script>document.documentElement.classList.add('anim-hazir');</script>
 </head>
 <body>
 
 <nav class="nav">
   <div class="kap nav-ic">
     <a class="marka" href="/">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 4.5 3.6 8.7 9 11 5.4-2.3 9-6.5 9-11V6l-9-4z"/></svg>
-      Proje<span>YS</span>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f7b733"/><stop offset="1" stop-color="#d97706"/>
+        </linearGradient></defs>
+        <rect x="1.5" y="1.5" width="45" height="45" rx="11" fill="url(#tile)"/>
+        <g fill="#0f172a">
+          <rect x="9" y="9" width="8.5" height="8.5" rx="2.2"/>
+          <rect x="19.5" y="9" width="8.5" height="8.5" rx="2.2"/>
+          <rect x="30" y="9" width="8.5" height="8.5" rx="2.2" fill-opacity=".5"/>
+          <rect x="9" y="19.5" width="8.5" height="8.5" rx="2.2"/>
+          <rect x="9" y="30" width="8.5" height="8.5" rx="2.2" fill-opacity=".5"/>
+        </g>
+        <rect x="19.5" y="19.5" width="19" height="19" rx="4.5" fill="#fff"/>
+        <path d="M23.5 29.5l3.6 3.6 6.4-7.4" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="marka-yazi">
+        <span class="marka-ad">Proje<span>YS</span></span>
+        <span class="marka-alt">dijital şantiye yönetimi</span>
+      </span>
     </a>
     <div class="nav-bag">
       <a href="#ozellikler">Özellikler</a>
       <a href="#altyapi">Kurumsal Altyapı</a>
       <a href="#iletisim">Demo Talebi</a>
     </div>
-    <a class="btn btn-koyu" href="#giris">Firma Girişi</a>
+    <a class="btn btn-amber" href="#giris">Firma Girişi</a>
   </div>
 </nav>
 
-<header class="kap hero">
-  <span class="rozet">Bulut Tabanlı Çoklu Şantiye ERP</span>
-  <h1>Şantiyenizde Kontrolü Ele Alın,<br><em>Veriyi İzole Edin.</em></h1>
-  <p class="hero-metin">
-    ProjeYS ile her inşaat firmasına özel izole veritabanı ve alt alan adı sağlanır.
-    GPS doğrulamalı puantajdan iki aşamalı usta iş akışlarına kadar tüm sahanız tek ekranda.
+<header class="hero">
+  <div class="marka-dev" role="img" aria-label="ProjeYS">
+    <span class="harf">P</span><span class="harf">r</span><span class="harf">o</span><span class="harf">j</span><span class="harf">e</span><span class="harf y">Y</span><span class="harf">S</span>
+  </div>
+  <h1 class="belir-1">Şantiyenizde Kontrolü Ele Alın, <em>Veriyi İzole Edin.</em></h1>
+  <p class="hero-metin belir-2">
+    Her inşaat firmasına özel izole veritabanı ve alt alan adı. GPS doğrulamalı puantajdan
+    iki aşamalı usta iş akışlarına kadar tüm sahanız tek ekranda.
   </p>
-  <div class="hero-btn">
+  <div class="hero-btn belir-3">
     <a class="btn btn-amber btn-buyuk" href="#iletisim">Hemen Başlayın</a>
     <a class="btn btn-cizgi btn-buyuk" href="#ozellikler">Özellikleri İncele</a>
   </div>
@@ -64,7 +85,6 @@
       <h2>Şantiyenizde Tam Denetim</h2>
       <p>Müteahhitler, şantiye şefleri ve ustalar arasındaki bağı koparmayan, veri tutarlılığı yüksek uçtan uca özellikler.</p>
     </div>
-
     <div class="izgara">
       <div class="sutun">
         <h3>Saha &amp; Usta Yönetimi</h3>
@@ -83,7 +103,6 @@
           <p>Ustalar işe başlarken mevcut durumun fotoğrafını ve giriş notunu yükler. İş bittiğinde tamamlanmış hâlini görsel kanıtıyla şefe onaya gönderir.</p>
         </article>
       </div>
-
       <div class="sutun">
         <h3>Veri Mimarisi &amp; Hiyerarşi</h3>
         <article class="kart">
@@ -101,7 +120,6 @@
           <p>Ustalar ve şefler form doldururken yalnızca ilgili adaya ait blokları ve o bloğa ait daireleri görür. Yanlış daireye iş girme riski ortadan kalkar.</p>
         </article>
       </div>
-
       <div class="sutun">
         <h3>Risk &amp; Raporlama</h3>
         <article class="kart">
@@ -140,7 +158,8 @@
 <section id="iletisim" class="iletisim">
   <div class="kap iletisim-ic">
     <h2>Projenizi Dijitalleştirmeye Hazır mısınız?</h2>
-    <p>Başvurun; firmanıza özel alt alan adınızı ve izole veritabanınızı biz kuralım.</p>
+    <p class="aciklama">Başvurun; firmanıza özel alt alan adınızı ve izole veritabanınızı biz kuralım.
+    Dilerseniz doğrudan yazın: <a class="eposta-link" href="mailto:projeyonsis@gmail.com">projeyonsis@gmail.com</a></p>
     {% if demo_basarili %}
       <p class="basari" role="status">{{ demo_basarili }}</p>
     {% else %}
@@ -160,9 +179,55 @@
 <footer class="alt">
   <div class="kap alt-ic">
     <div>&copy; {% now "Y" %} ProjeYS. Tüm hakları saklıdır.</div>
-    <div class="alt-bag"><a href="#altyapi">Kurumsal Altyapı</a><a href="#iletisim">İletişim</a></div>
+    <div class="alt-bag">
+      <a href="#altyapi">Kurumsal Altyapı</a>
+      <a href="#iletisim">İletişim</a>
+      <a href="mailto:projeyonsis@gmail.com">projeyonsis@gmail.com</a>
+    </div>
   </div>
 </footer>
+
+<script>
+  (function(){
+    var y = document.querySelector('.harf.y');
+    var digerler = Array.prototype.slice.call(document.querySelectorAll('.harf:not(.y)'));
+    if (!y) { return; }
+    var azHareket = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (azHareket){
+      document.querySelectorAll('.harf').forEach(function(el){ el.style.opacity = 1; });
+      return;
+    }
+
+    // 1) Y hariç harfler soldan sırayla kayıp gelir + saydamlıktan görünüre
+    digerler.forEach(function(el, i){
+      el.animate(
+        [{transform:'translateX(-60vw)', opacity:0}, {transform:'translateX(0)', opacity:1}],
+        {duration:500, delay:300 + i*80, easing:'cubic-bezier(0.25,0.9,0.3,1)', fill:'forwards'}
+      );
+    });
+
+    // 2) Harfler dizilince Y yukarıdan (160px) düşer + hafif sekme, sonra hafif sallanma
+    var yGecikme = 300 + (digerler.length - 1) * 80 + 500 + 60;
+    setTimeout(function(){
+      var dus = y.animate(
+        [{transform:'translateY(-160px)', opacity:0}, {transform:'translateY(0)', opacity:1}],
+        {duration:700, easing:'cubic-bezier(0.34,1.56,0.5,1)', fill:'forwards'}
+      );
+      dus.onfinish = function(){
+        y.animate(
+          [
+            {transform:'rotate(0deg)'},
+            {transform:'rotate(4deg)',  offset:1/3},
+            {transform:'rotate(-2deg)', offset:2/3},
+            {transform:'rotate(0deg)',  offset:1}
+          ],
+          {duration:540, easing:'ease-in-out', fill:'forwards'}
+        );
+      };
+    }, yGecikme);
+  })();
+</script>
 
 </body>
 </html>
