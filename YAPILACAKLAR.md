@@ -3,7 +3,11 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 25 Temmuz 2026 (usta paneli ortak parça + portal düzeltmesi CANLIYA İNDİ — `baeacbc`, doğrulandı)
+**Son güncelleme:** 25 Temmuz 2026 (usta paneli arama/daraltma [hidden] düzeltmesi CANLIYA İNDİ — `ce915ab`, doğrulandı)
+
+**⚠️ DERS:** `display:flex` olan bir öğede `element.hidden=true` GİZLEMEZ — yazar `display` kuralı,
+`[hidden]`'ın UA `display:none`'ını ezer. Gizlemek isteniyorsa `.sinif[hidden]{display:none}` gibi
+açık bir kural gerek. Usta panelinde arama/daraltma bu yüzden çalışmıyordu.
 
 **⚠️ DERS:** vitrin.css'i koyuya çevirince `yonetim.css` eski açık-tema değişkenlerini
 (`--gri-*`, `--golge`) kullanmaya devam edip **/yonetim/ okunamaz** oldu (beyaz zemin, açık gri
