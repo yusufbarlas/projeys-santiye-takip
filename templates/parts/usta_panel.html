@@ -67,6 +67,10 @@ form dışına taşınsalar da gönderilsinler. JS yoksa panel formun içinde sa
     .usta-secenek:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
     .usta-ad { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.35; }
     .usta-secenek:has(input:checked) .usta-ad { color: var(--text-primary); font-weight: 500; }
+    /* KRİTİK: .usta-secenek/.usta-cipler display:flex, `hidden` özniteliğinin
+       display:none'ını eziyor (yazar kuralı > UA). Arama/daraltma çalışsın diye
+       [hidden]'ı açıkça geri getir (daha yüksek özgüllük). */
+    .usta-secenek[hidden], .usta-cipler[hidden] { display: none; }
 
     /* Tetikleyici + çipler */
     .usta-ac-btn { display: none; }                 /* JS yoksa gizli; liste satır içinde kalır */
