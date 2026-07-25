@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 25 Temmuz 2026 (vitrin yenilendi ve CANLIYA İNDİ — `97950f0`, doğrulandı)
+**Son güncelleme:** 25 Temmuz 2026 (4 düzeltme CANLIYA İNDİ — `979b6d5`, doğrulandı)
 **Bağlam:** Ürün **henüz yayınlanmadı**, tek firma var (İntek). Sıradaki aşama
 kullanıcının **canlı testi**.
 
@@ -16,9 +16,10 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `97950f0` — 25 Tem vitrin yenilemesi deploy edildi (migration yok). Uygulama akışı hâlâ `31ebbae` (G9) — vitrin değişikliği uygulamaya dokunmaz |
-| **Yerel `main`** | `99c1b11` — **canlı ile aynı** (kod), bekleyen deploy yok |
-| **✅ Vitrin deploy** | 25 Tem `97950f0`: yeni tasarım (koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com` maili). Yalnız `vitrin.html` + `vitrin.css`. Doğrulandı: canlı HTML'de "dijital şantiye yönetimi" + CSS'te "anim-hazir" var. **Gözle bakılmadı** (aşağıda) |
+| **Canlıdaki uygulama** | `979b6d5` — 25 Tem: 4 düzeltme + vitrin yenilemesi deploy edildi (migration yok). G9 (çoklu usta) dahil |
+| **Yerel `main`** | `979b6d5` — **canlı ile aynı**, bekleyen deploy yok |
+| **✅ 4 düzeltme deploy** | 25 Tem `979b6d5`: (1) Görev Ata bilgi kutusu metni düzeldi, (2) formda şantiye öne alındı, (3) daire/blok **doğal sıralama** (`1,2,3…10,11`), (4) admin+şef **şifre sıfırlama** (eski şifre sormadan). Doğrulandı: sunucuda `dogal_anahtar`×5 + "Yeni Parola"×1. 97 test 2 tur yeşil. **Gözle bakılmadı** (aşağıda) |
+| **✅ Vitrin deploy** | 25 Tem `97950f0`: koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com`. Yalnız `vitrin.html`+`vitrin.css`. Doğrulandı. **Gözle bakılmadı** |
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **321 test** (18'i yeni `test_coklu_usta`), iki turda da yeşil |
