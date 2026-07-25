@@ -7,6 +7,18 @@
 <meta name="description" content="Her inşaat firmasına özel izole veritabanı ve alt alan adı. GPS doğrulamalı puantaj, iki aşamalı kanıtlı usta iş akışı, CİMER ve kusur takibi.">
 {# Dış CDN YOK: tüm stil kendi static/ klasörümüzden gelir (bkz. CLAUDE.md). #}
 <link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
+{# PWA/ana ekran ikonu — düzgün ikon tanımlı olmazsa telefon bulanık favicon üretir. #}
+<link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/projeys-192.png' %}">
+<link rel="apple-touch-icon" href="{% static 'icons/projeys-apple-180.png' %}">
+<meta name="apple-mobile-web-app-title" content="ProjeYS">
+<meta name="theme-color" content="#070b16">
+{# Çıplak alanda uygulama SW'si çalışmamalı; subdomain ayrımından kalan bayat SW eski ekranı gösterebiliyordu — varsa temizle. #}
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+  if (window.caches && caches.keys) { caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {}); }
+}
+</script>
 {# JS varsa markayı gizle ki animasyon oynasın; JS yoksa marka doğrudan okunur kalır. #}
 <script>document.documentElement.classList.add('anim-hazir');</script>
 </head>

@@ -7,6 +7,19 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="{% static 'css/vitrin.css' %}">
 <link rel="stylesheet" href="{% static 'css/yonetim.css' %}">
+{# PWA/ana ekran ikonu (ProjeYS) — bulanık favicon yerine düzgün ikon. #}
+<link rel="manifest" href="{% static 'projeys-yonetim.webmanifest' %}">
+<link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/projeys-192.png' %}">
+<link rel="apple-touch-icon" href="{% static 'icons/projeys-apple-180.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ProjeYS Yönetim">
+<meta name="theme-color" content="#070b16">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+  if (window.caches && caches.keys) { caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {}); }
+}
+</script>
 </head>
 <body class="yonetim-govde">
 
