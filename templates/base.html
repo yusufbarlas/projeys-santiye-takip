@@ -472,7 +472,11 @@
             vapidKey: '{{ vapid_public_key }}',
             aboneUrl: '{% url "push_abone_ol" %}',
             iptalUrl: '{% url "push_abonelik_iptal" %}',
-            csrf: '{{ csrf_token }}'
+            csrf: '{{ csrf_token }}',
+            // push.js gereksiz gönderimi atlarken bu değeri anahtarın parçası yapar:
+            // aynı cihazda hesap değişirse anahtar da değişir ve abonelik yeni
+            // kullanıcıya bağlanır (bkz. push.js — "son bağlama").
+            kullanici: '{{ user.pk }}'
         };
     </script>
     <script src="{% static_v 'js/push.js' %}" defer></script>

@@ -28,14 +28,45 @@
     return arr;
   }
 
+  /* --- SON BAĞLAMA (C7/K5, 28 Tem) ---
+     Bu dosya her sayfa yüklenişinde sunucuya abonelik POST'u atıyordu. Ölçüldü:
+     tek günde 374 istek — yani her sayfa gezinmesi sunucuya 1 değil 2 iş çıkarıyordu
+     ve ikincisi DB yazmasıydı. Oysa gönderimin tek amacı aboneliği O AN girişli
+     kullanıcıya bağlamak; ikisi de değişmediyse tekrar göndermenin karşılığı yok.
+
+     Anahtar = abonelik adresi + kullanıcı. Kullanıcı anahtarın parçası olmak
+     ZORUNDA: aynı cihazda hesap değişirse anahtar da değişmeli, yoksa bildirimler
+     sessizce eski hesaba bağlı kalır. */
+  var SON_BAGLAMA = 'push_son_baglama';
+
+  function baglamaAnahtari(endpoint) {
+    return (endpoint || '') + '|' + (cfg.kullanici || '');
+  }
+  function sonBaglamaOku() {
+    try { return localStorage.getItem(SON_BAGLAMA); } catch (e) { return null; }
+  }
+  function sonBaglamaYaz(endpoint) {
+    try { localStorage.setItem(SON_BAGLAMA, baglamaAnahtari(endpoint)); } catch (e) {}
+  }
+  function sonBaglamaSil() {
+    try { localStorage.removeItem(SON_BAGLAMA); } catch (e) {}
+  }
+
   function sunucuyaKaydet(sub) {
+    var veri = sub.toJSON ? sub.toJSON() : sub;
     return fetch(cfg.aboneUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
-      body: JSON.stringify(sub)
+      body: JSON.stringify(veri)
+    }).then(function (yanit) {
+      // YALNIZ sunucu kabul ettiyse işaretle. Hata alınmışsa işaretlenmez ki
+      // sonraki sayfa yüklemesi yeniden denesin — sessizce kaybolmasın.
+      if (yanit && yanit.ok) sonBaglamaYaz(veri.endpoint || sub.endpoint);
+      return yanit;
     });
   }
   function sunucudanSil(endpoint) {
+    sonBaglamaSil();   // çıkış/kapatma: bir sonraki bağlama mutlaka sunucuya gitsin
     return fetch(cfg.iptalUrl, {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
@@ -45,7 +76,10 @@
 
   function swHazir() { return navigator.serviceWorker.ready; }
 
-  function aboneOl() {
+  /* `zorla=true` → önbelleğe bakmadan gönder. Düğmeyle açmada kullanılır: kullanıcı
+     az önce izin verdi, sunucuya ulaştığından emin olmak isteriz. Sayfa yüklemesinde
+     ise `zorla` verilmez ve değişmemişse gönderim atlanır. */
+  function aboneOl(zorla) {
     return swHazir().then(function (reg) {
       return reg.pushManager.getSubscription().then(function (mevcut) {
         if (mevcut) return mevcut;
@@ -55,7 +89,10 @@
         });
       });
     }).then(function (sub) {
-      return sunucuyaKaydet(sub.toJSON ? sub.toJSON() : sub).then(function () { return sub; });
+      if (!zorla && sonBaglamaOku() === baglamaAnahtari(sub.endpoint)) {
+        return sub;   // abonelik + kullanıcı aynı → sunucuya gitmeye gerek yok
+      }
+      return sunucuyaKaydet(sub).then(function () { return sub; });
     });
   }
 
@@ -94,7 +131,7 @@
       }
       return Notification.requestPermission().then(function (sonuc) {   // kapalı → aç
         if (sonuc !== 'granted') { durumTazele(); return; }
-        return aboneOl().then(durumTazele);
+        return aboneOl(true).then(durumTazele);   // düğmeyle açıldı → mutlaka gönder
       });
     }).catch(function () { durumTazele(); });
   }
@@ -116,7 +153,8 @@
     });
   }
 
-  // Her yüklemede: izin verilmişse aboneliği O AN girişli kullanıcıya (yeniden) bağla.
+  // Her yüklemede: izin verilmişse aboneliği O AN girişli kullanıcıya bağla.
+  // Değişmediyse `aboneOl` sunucuya hiç gitmez (bkz. "son bağlama").
   if (destekli && Notification.permission === 'granted') {
     aboneOl().catch(function () {});
   }

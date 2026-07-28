@@ -6,7 +6,38 @@ After=network.target
 User=santiye
 Group=santiye
 WorkingDirectory=/opt/santiye
-ExecStart=/opt/santiye/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8001 --timeout 120 santiye_takip.wsgi:application
+# --- KAPASITE (C7, 28 Tem) ---
+# Onceden: --workers 3, senkron. Senkron worker bir istegi BASTAN SONA tutar; ayni anda
+# en fazla 3 istek islenebiliyordu. 4. istek kuyrukta bekliyordu — "butona bastim, tepki
+# yok" sikayetinin dogrudan sebebi budur. Ayrica telefondan gelen bir fotograf yuklemesi
+# worker'i YUKLEME BOYUNCA (30-85 sn) kilitliyordu.
+#
+# gthread + 4 thread: 3 x 4 = 12 esZamanli istek. Is yukumuz agirlikli olarak I/O
+# (dosya okuma/yazma, DB bekleme) oldugu icin thread burada CPU eklemeden kazanc verir.
+#
+# THREAD GUVENLIGI: kusur_takip/tenant.py aktif firma DB alias'ini threading.local()
+# ile tutar — thread basina ayridir, gthread ile dogru calisir. Bu kod baştan thread'e
+# hazir yazilmisti.
+#
+# --max-requests 1000: worker 1000 istekte bir kendini yeniler (jitter ile ayni anda
+# hepsi birden degil). Yavas sizan bellek birikmeden temizlenir.
+#
+# --- OLCUM (C6, 28 Tem) ---
+# --access-logfile - : gunicorn'un erisim kaydi YOKTU. Bu yuzden 28 Tem sabahi yasanan
+# donmanin hangi istekten kaynaklandigi KANITLANAMADI — o ana ait hicbir sure olcumu
+# tutulmamisti. Artik her istegin suresi journald'a yazilir:
+#     journalctl -u santiye | grep sure=
+# %(L)s = istegin toplam suresi (saniye). DIKKAT: systemd'de '%' bir belirtec (specifier)
+# baslaticidir; literal '%' icin '%%' YAZILMALIDIR — tek '%' ile systemd
+# "Unknown specifier" uyarisi verir ve bicim bozulur.
+ExecStart=/opt/santiye/venv/bin/gunicorn \
+    --workers 3 --threads 4 --worker-class gthread \
+    --bind 127.0.0.1:8001 \
+    --timeout 120 --graceful-timeout 30 \
+    --max-requests 1000 --max-requests-jitter 100 \
+    --access-logfile - \
+    --access-logformat '%%(h)s "%%(r)s" %%(s)s %%(b)sb sure=%%(L)ss' \
+    santiye_takip.wsgi:application
 Restart=always
 
 [Install]

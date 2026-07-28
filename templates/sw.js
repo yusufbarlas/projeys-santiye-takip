@@ -11,7 +11,7 @@
 // iner) ama BİLEREK yapıldı: sürüm artınca 'activate' eski kabuk önbelleğini siler.
 // Kullanıcının şikâyet ettiği yavaşlığın 1 numaralı şüphelisi bayat service worker'dı
 // ve bu, tüm cihazlarda eski kabuğu temizlemenin en ucuz yolu.
-const SURUM = 'st-v7';
+const SURUM = 'st-v8';
 const KABUK = 'kabuk-' + SURUM;
 
 // Çevrimdışıyken de açılabilmesi için önden saklanan çekirdek varlıklar
