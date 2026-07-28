@@ -87,10 +87,22 @@ def kucult(dosya, en_buyuk=BOYUT_VARSAYILAN, kalite=KALITE):
 TUREV_KOKU = 'turev'
 
 #: ad -> (en büyük boyut, JPEG kalitesi)
+#
+# YALNIZCA 'liste' VAR — ve bu bilinçli. İlk sürümde 1600 px'lik bir 'goster'
+# türevi de üretiliyordu; canlıda ölçülünce iki şey görüldü:
+#   1. Hiçbir yer onu kullanmıyordu. Kullanıcı kararı gereği fotoğrafa tıklayınca
+#      ORİJİNAL açılır; galeri küçük resimleri de 'liste' kullanır. Müşterisi yoktu.
+#   2. 8 dosyada orijinalden BÜYÜK çıktı (317.739 -> 357.760 bayt). Çünkü o
+#      fotoğraflar zaten 1600 px'in altındaydı ve kendi sıkıştırmaları kalite
+#      82'den verimliydi; yeniden kodlamak onları şişirdi.
+# Yeni bir boyut eklemeden önce sor: bunu kim kullanacak?
 TUREV_BOYUTLARI = {
-    'liste': ((320, 320), 70),     # panel/liste küçük resmi
-    'goster': ((1600, 1600), 82),  # detay galerisi
+    'liste': ((320, 320), 70),     # panel/liste/galeri küçük resmi
 }
+
+#: Türev, orijinalin en fazla bu oranı kadar olabilir; değilse kaydedilmez.
+#: (Yukarıdaki 2. maddenin kalıcı koruması — bkz. turev_uret.)
+TUREV_AZAMI_ORAN = 0.8
 
 
 def turev_yolu(yol, ad):
@@ -150,6 +162,15 @@ def turev_uret(yol):
             # yazmak diski boşuna iki katına çıkarırdı.
             if not isinstance(kucuk, InMemoryUploadedFile):
                 return
+
+            # BOYUT KORUMASI: "küçük kopya" büyükse kaydetme.
+            # Zaten küçük ve iyi sıkıştırılmış bir fotoğrafı yeniden kodlamak onu
+            # BÜYÜTEBİLİR — canlıda yaşandı (317.739 -> 357.760 bayt). Kaydetmemek
+            # zararsızdır: turev_url türev yoksa sessizce orijinali döndürür,
+            # yani ekran doğru çalışmaya devam eder, sadece o dosya için kazanç olmaz.
+            if kucuk.size >= len(ham) * TUREV_AZAMI_ORAN:
+                continue
+
             default_storage.save(hedef, kucuk)
         except Exception:
             continue

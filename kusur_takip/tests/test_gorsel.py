@@ -99,6 +99,40 @@ class TurevUretimTest(TestCase):
             with Image.open(f) as img:
                 self.assertLessEqual(max(img.size), 320)
 
+    def test_turev_orijinalden_kucuk_degilse_KAYDEDILMEZ(self):
+        """Canlıda yaşandı: zaten küçük ve iyi sıkıştırılmış bir fotoğrafı yeniden
+        kodlamak onu BÜYÜTTÜ (317.739 -> 357.760 bayt). "Küçük kopya" büyükse
+        kaydedilmemeli; turev_url sessizce orijinale döner.
+
+        Kurulum: 320 px'in altında (küçültme olmayacak) + düşük kalitede kaydedilmiş
+        gürültülü bir görsel. Türev kalite 70 ile yeniden kodlanınca orijinalden
+        büyük çıkar."""
+        import random
+        random.seed(1)
+        img = Image.new('RGB', (200, 200))
+        img.putdata([(random.randrange(256), random.randrange(256),
+                      random.randrange(256)) for _ in range(200 * 200)])
+        t = io.BytesIO()
+        img.save(t, format='JPEG', quality=25)      # orijinal: küçük dosya
+        ham = t.getvalue()
+
+        k = Kusur.objects.create(
+            santiye=self.santiye, title='Küçük gürültü', description='x',
+            **_konum(self.santiye), created_by=self.sef, status='OPEN',
+            initial_image=SimpleUploadedFile('gurultu.jpg', ham,
+                                             content_type='image/jpeg'))
+
+        hedef = turev_yolu(k.initial_image.name, 'liste')
+        self.assertFalse(default_storage.exists(hedef),
+                         'orijinalden küçük olmayan türev kaydedilmemeli')
+        # Ekran yine de çalışmalı: orijinale düşer.
+        self.assertEqual(turev_url(k.initial_image, 'liste'), k.initial_image.url)
+
+    def test_goster_boyutu_kaldirildi(self):
+        """1600 px'lik ara boyutun müşterisi yoktu (tıklayınca orijinal açılır) ve
+        8 dosyada orijinalden büyük çıkıyordu. Geri eklenirse bu test uyarır."""
+        self.assertEqual(list(TUREV_BOYUTLARI), ['liste'])
+
     def test_video_icin_turev_uretilmez(self):
         """Görsel olmayan dosyanın 'türevi' ham baytların ikinci kopyası olurdu
         — disk boşuna iki katına çıkardı."""
