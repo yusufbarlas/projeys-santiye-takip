@@ -124,6 +124,9 @@ class GorevAtaForm(KonumAlanlariMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Atanabilir kişiler sahada işi YAPAN ustalardır; şef/denetçi/personel
         # havuzun dışındadır (bkz. ortak.usta_havuzu).
+        # Şantiye prefetch'i `usta_havuzu()` içinde tanımlıdır (tek yerde) — bu
+        # form seçenek başına hem `santiye_ids` hem `kullanici_santiye_adlari`
+        # çağırdığı için ona muhtaçtır; prefetch olmadan bu sayfa 1,758 sn sürüyordu.
         kisiler = (usta_havuzu()
                    .filter(is_superuser=False, is_staff=False)
                    .filter(Q(userprofile__santiye__isnull=False) | Q(userprofile__santiyeler__isnull=False))

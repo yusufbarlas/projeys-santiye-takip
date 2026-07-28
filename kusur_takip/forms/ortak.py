@@ -73,12 +73,28 @@ def santiyelere_gore_filtrele(qs, santiye_ids):
 
 
 def kullanici_santiye_adlari(user):
-    """Kişinin çalıştığı şantiyelerin adı, etiketlerde göstermek için."""
+    """Kişinin çalıştığı şantiyelerin adı, etiketlerde göstermek için.
+
+    Adlar ELDEKİ NESNELERDEN okunuyor, id'lerle yeniden sorgulanmıyor.
+    Eski hâli `Santiye.objects.filter(id__in=prof.santiye_ids)` idi ve kişi başına
+    3 sorgu ediyordu (santiye_ids'in 2'si + bu 1). Bu fonksiyon seçenek
+    etiketlerinde HER KİŞİ için çağrıldığından maliyet kişi sayısıyla çarpılıyordu
+    — /gorev/ata/'nın 1,758 sn sürmesinin yarısı buydu (ölçüm: 28 Tem).
+
+    Çağıran `prefetch_related('userprofile__santiyeler', 'sef_santiyeler')` derse
+    buradaki `.all()`lar ek sorgu ATMAZ; demezse davranış aynı kalır."""
     prof = getattr(user, 'userprofile', None)
     if not prof:
         return '—'
-    adlar = list(Santiye.objects.filter(id__in=prof.santiye_ids).values_list('name', flat=True))
-    return ', '.join(adlar) if adlar else '—'
+    santiyeler = {s.id: s.name for s in prof.santiyeler.all()}
+    santiyeler.update({s.id: s.name for s in user.sef_santiyeler.all()})
+    if prof.santiye_id and prof.santiye_id not in santiyeler:
+        # Birincil şantiye M2M'lerde yoksa tek sorguyla tamamlanır (nadir hâl).
+        santiyeler[prof.santiye_id] = prof.santiye.name
+    # Ada göre sıralanır: eski hâli Santiye sorgusunun kendi sıralamasını
+    # kullanıyordu; sözlük ekleme sırası bırakılsaydı etiket metni kişiden
+    # kişiye rastgele sıralanırdı.
+    return ', '.join(sorted(santiyeler.values())) if santiyeler else '—'
 
 
 def usta_havuzu():
@@ -88,11 +104,21 @@ def usta_havuzu():
     (işi yapmaz), denetçi (TOKİ/UBM) yalnızca izler, personel ise yalnızca
     puantaj tutar (`can_view_defects=False`). Üçü de havuzun dışında kalır.
     """
+    # prefetch_related BURADA, tek yerde: bu havuzu kullanan her form seçenek
+    # başına `santiye_ids` (şantiye haritası) ve/veya `kullanici_santiye_adlari`
+    # (etiket) çağırıyor. İkisi de `.all()` kullandığı için prefetch'i GÖRÜR ve
+    # ek sorgu atmaz. Prefetch olmadan kişi başına 5 sorgu çıkıyordu; ~30 kişide
+    # ~150 sorgu ve /gorev/ata/ 1,758 saniye sürüyordu (ölçüm: 28 Tem).
+    #
+    # Her forma tek tek eklemek yerine kaynağa konuldu — biri yeni bir form
+    # yazarken eklemeyi unutursa sayfa sessizce yavaşlardı.
+    # Maliyeti yok: yalnız sayılan/`exists()` edilen sorgularda prefetch hiç
+    # çalışmaz (Django prefetch'i nesneler getirilirken yürütür).
     return User.objects.filter(
         is_active=True,
         userprofile__role__can_upload_completed_image=True,
         userprofile__role__can_view_defects=True,
-    )
+    ).prefetch_related('userprofile__santiyeler', 'sef_santiyeler')
 
 
 class AtanacakKisiSelect(forms.Select):

@@ -144,6 +144,94 @@ class IsAnaliziTest(TestCase):
         self.assertAlmostEqual(satir['rate'], 50.0, places=1)
 
 
+class GorevAtaSorguTest(TestCase):
+    """C14: Görev Ata formunda kişi başına N+1.
+
+    CANLIDA ÖLÇÜLEREK bulundu (C6 erişim kaydı sayesinde, 28 Tem):
+        /gorev/ata/   1,758 sn  ·  sure == upstream (tamamı Django içinde)
+        /kusur/ekle/  0,287 sn  (neredeyse aynı form)
+
+    Sebep iki yerdeydi ve ikisi de ATANABİLİR KİŞİ SAYISIYLA çarpılıyordu:
+      - `UserProfile.santiye_ids` çağrı başına 2 sorgu (values_list prefetch'i
+        görmez) — şantiye haritası her kişi için çağırıyordu
+      - `kullanici_santiye_adlari` 3 sorgu daha — `label_from_instance`
+        üzerinden her SEÇENEK için çağrılıyordu
+    ~30 kişi × 5 ≈ 150 sorgu. Kusur Ekle'nin hızlı olmasının sebebi
+    `label_from_instance` kullanmamasıydı.
+
+    Doğru iddia sorgu sayısını sabitlemek değil (fixture değişince kırılır),
+    "KİŞİ SAYISI ARTINCA SORGU SAYISI DEĞİŞMİYOR"dur. Bu test düzeltmeden önce
+    kırmızıydı.
+    """
+
+    def setUp(self):
+        self.santiye = Santiye.objects.create(name='Atama Şantiyesi')
+        self.sef = User.objects.create_user('ata_sef', password='Sifre12345!')
+        prof = self.sef.userprofile
+        prof.role = _sef_rol()
+        prof.santiye = self.santiye
+        prof.save()
+        prof.santiyeler.add(self.santiye)
+        self.santiye.sefler.add(self.sef)
+        self.client.login(username='ata_sef', password='Sifre12345!')
+
+        # Rol BİR KEZ kurulur: SantiyeRolu.name benzersizdir, `_usta_rol()`
+        # her çağrıda yeni satır yaratmaya çalışıp çakışır.
+        self.usta_rol = _usta_rol()
+        self.usta_rol.can_view_defects = True
+        self.usta_rol.save()
+        self._sayac = 0
+
+    def _usta_ekle(self, adet):
+        rol = self.usta_rol
+        for _ in range(adet):
+            # Sayaç ARTARAK ilerler: bu yardımcı aynı testte iki kez çağrılıyor
+            # (önce 3, sonra 12 kişi) ve i'den türeyen ad ikinci turda çakışırdı.
+            self._sayac += 1
+            i = self._sayac
+            u = User.objects.create_user(
+                'ata_usta_{}'.format(i), password='Sifre12345!',
+                first_name='Usta{:03d}'.format(i))
+            p = u.userprofile
+            p.role = rol
+            p.santiye = self.santiye
+            p.save()
+            p.santiyeler.add(self.santiye)
+
+    def _sorgu_sayisi(self):
+        with CaptureQueriesContext(connection) as ctx:
+            r = self.client.get(reverse('gorev_ata'))
+            self.assertEqual(r.status_code, 200)
+        return len(ctx.captured_queries)
+
+    def test_sorgu_sayisi_kisi_sayisiyla_BUYUMEZ(self):
+        self._usta_ekle(3)
+        az = self._sorgu_sayisi()
+
+        self._usta_ekle(12)          # 3 -> 15 kişi (5 kat)
+        cok = self._sorgu_sayisi()
+
+        self.assertEqual(az, cok,
+                         'kişi sayısı 5 katına çıkınca sorgu {} -> {} oldu; '
+                         'seçenek başına sorgu atılıyor (N+1 geri gelmiş)'
+                         .format(az, cok))
+
+    def test_sorgu_sayisi_makul_tavanin_altinda(self):
+        """Gevşek tavan: kesin sayı fixture'a bağlıdır, ama N+1 sızarsa yakalar.
+
+        ÖLÇÜLDÜ: 15 kişide düzeltmeden önce **87**, sonra **31** sorgu. Kalan 31
+        kişi sayısıyla büyümüyor (yukarıdaki test onu doğruluyor)."""
+        self._usta_ekle(15)
+        self.assertLess(self._sorgu_sayisi(), 40)
+
+    def test_etiket_santiye_adini_gosterir(self):
+        """Hız düzeltmesi görüneni bozmamalı: seçenek etiketi hâlâ ad · rol ·
+        şantiye biçiminde olmalı (kullanici_santiye_adlari yeniden yazıldı)."""
+        self._usta_ekle(1)
+        r = self.client.get(reverse('gorev_ata'))
+        self.assertContains(r, 'Atama Şantiyesi')
+
+
 class SayfalamaTest(TestCase):
     """A2/A3: birleşik listelerde sayfalama.
 

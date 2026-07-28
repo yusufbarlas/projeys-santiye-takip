@@ -137,9 +137,23 @@ class UserProfile(models.Model):
 
     @property
     def santiye_ids(self):
-        """Kişinin bağlı olduğu tüm şantiye id'leri: şeflik + çoklu atama + birincil."""
-        ids = set(self.santiyeler.values_list('id', flat=True))
-        ids.update(self.user.sef_santiyeler.values_list('id', flat=True))
+        """Kişinin bağlı olduğu tüm şantiye id'leri: şeflik + çoklu atama + birincil.
+
+        `.all()` KULLANILIYOR, `.values_list()` DEĞİL — ve bu bir hız kararıdır.
+        `values_list()` her çağrıda veritabanına GİDER; `prefetch_related` ile
+        önceden yüklenmiş veriyi GÖRMEZ. Bu özellik kişi listelerinde kişi başına
+        çağrıldığı için her kişi 2 sorgu maliyeti çıkarıyordu.
+
+        Ölçüldü (28 Tem, canlı): /gorev/ata/ 1,758 sn, kardeşi /kusur/ekle/ 0,287 sn.
+        ~30 kişi × 5 sorgu ≈ 150 sorgu. Çağıran taraf
+        `prefetch_related('userprofile__santiyeler', 'sef_santiyeler')` derse
+        buradaki `.all()` o veriyi kullanır ve ek sorgu ATILMAZ.
+
+        Prefetch yoksa davranış aynıdır (sadece sorgu atılır) — yani çağıranlar
+        için kırılma yok.
+        """
+        ids = {s.id for s in self.santiyeler.all()}
+        ids.update(s.id for s in self.user.sef_santiyeler.all())
         if self.santiye_id:
             ids.add(self.santiye_id)
         return ids
