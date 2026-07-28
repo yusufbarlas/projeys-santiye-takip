@@ -274,15 +274,36 @@ def medya_erisebilir(user, yol):
     if not user.is_authenticated:
         return False
 
+    # C8 TÜREVLERİ: 'turev/liste/kusurlar/baslangic/a.jpg' -> orijinali neyse
+    # ONUN kuralına tabidir. Türevin ayrı bir görünürlüğü YOKTUR; küçük kopya,
+    # büyüğünün göremediği kimseye gösterilmemelidir.
+    #
+    # Uzantı geri getirilemez (türev daima .jpg, orijinal .png olabilir), bu yüzden
+    # eşleştirme uzantısız gövde + '.' ile yapılır. Sondaki NOKTA şart: 'foto.' ile
+    # arayınca 'foto2.jpg' eşleşmez — noktasız bir startswith sessizce yanlış kaydın
+    # yetkisini uygulardı.
+    from ..gorsel import orijinal_yolu
+    turev_orijinali = orijinal_yolu(yol)
+    if turev_orijinali is not None:
+        yol = turev_orijinali
+        onek_ara = True
+    else:
+        onek_ara = False
+
     klasor = _medya_klasoru(yol)
+
+    def _suz(model, dosya_alani):
+        if onek_ara:
+            koksuz = yol.rsplit('.', 1)[0] if '.' in yol else yol
+            return model.objects.filter(**{dosya_alani + '__startswith': koksuz + '.'})
+        return model.objects.filter(**{dosya_alani: yol})
 
     # 1) Kusur / CİMER medyası: kararı kaydın görünürlüğü verir.
     kayit = _kusur_medya_haritasi().get(klasor)
     if kayit:
         tur, kaynaklar = kayit
         for model, dosya_alani, id_alani in kaynaklar:
-            kayit_id = (model.objects.filter(**{dosya_alani: yol})
-                        .values_list(id_alani, flat=True).first())
+            kayit_id = _suz(model, dosya_alani).values_list(id_alani, flat=True).first()
             if kayit_id:
                 gorunur = gorunur_kusurlar(user) if tur == 'kusur' else gorunur_cimerler(user)
                 return gorunur.filter(pk=kayit_id).exists()
@@ -290,7 +311,7 @@ def medya_erisebilir(user, yol):
 
     # 2) Şantiye kapağı: o şantiyeyi görebilen görebilir.
     if klasor == 'santiyeler/kapak/':
-        santiye_id = Santiye.objects.filter(kapak=yol).values_list('id', flat=True).first()
+        santiye_id = _suz(Santiye, 'kapak').values_list('id', flat=True).first()
         if not santiye_id:
             return False
         ids = visible_santiye_ids(user)
@@ -301,7 +322,7 @@ def medya_erisebilir(user, yol):
     #    veritabanında çalıştığı için başka firmanın dosyası bulunamaz.)
     if klasor == 'personel/':
         from ..models import UserProfile
-        return UserProfile.objects.filter(foto=yol).exists()
+        return _suz(UserProfile, 'foto').exists()
 
     return False
 

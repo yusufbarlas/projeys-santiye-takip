@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load gorsel_etiketleri %}
 
 {% block title %}CİMER - {{ sikayet.baslik }} - Şantiye Takip{% endblock %}
 
@@ -111,7 +112,7 @@
                             <video src="{{ kanit.video.url }}" controls preload="metadata" class="kanit-video"></video>
                         {% else %}
                             <a href="{{ kanit.image.url }}" data-fancybox="cimer-baslangic" data-caption="İşe Başlama Kanıtı" class="thumbnail-wrapper">
-                                <img src="{{ kanit.image.url }}" alt="Başlangıç Kanıtı">
+                                <img src="{{ kanit.image|turev }}" alt="Başlangıç Kanıtı">
                             </a>
                         {% endif %}
                     {% endfor %}
@@ -131,7 +132,7 @@
                             <div class="image-thumbnails-grid">
                                 {% for gorsel in sikayet.ilk_gorseller.all %}
                                     <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="CİMER Şikayet Görseli (İlk Hali)" class="thumbnail-wrapper">
-                                        <img src="{{ gorsel.image.url }}" alt="Şikayet Görseli">
+                                        <img src="{{ gorsel.image|turev }}" alt="Şikayet Görseli">
                                     </a>
                                 {% endfor %}
                             </div>
@@ -157,7 +158,7 @@
                                         <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
                                     {% else %}
                                         <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
-                                            <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
+                                            <img src="{{ gorsel.image|turev }}" alt="Onarım Görseli">
                                         </a>
                                     {% endif %}
                                 {% endfor %}
@@ -182,7 +183,7 @@
                             <div class="image-thumbnails-grid">
                                 {% for gorsel in kontrol_guncel %}
                                     <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Kontrol Görseli (Mühendis İncelemesi)" class="thumbnail-wrapper">
-                                        <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
+                                        <img src="{{ gorsel.image|turev }}" alt="Kontrol Görseli">
                                     </a>
                                 {% endfor %}
                             </div>

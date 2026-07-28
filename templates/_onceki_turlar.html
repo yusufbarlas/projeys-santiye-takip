@@ -4,6 +4,7 @@
 views/ortak.py:_revizyon_baglami() tarafından ikisine de aynı biçimde verilir.
 Red işlemi eskiden bu medyayı siliyordu; artık tur tur saklanıyor.
 {% endcomment %}
+{% load gorsel_etiketleri %}
 {% if onceki_turlar %}
 <div class="glass-card onceki-turlar">
     <h3><i class="fa-solid fa-clock-rotate-left"></i> Önceki Denemeler ({{ onceki_turlar|length }})</h3>
@@ -36,7 +37,7 @@ Red işlemi eskiden bu medyayı siliyordu; artık tur tur saklanıyor.
                             <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
                         {% else %}
                             <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="{{ tur.no }}. deneme — onarım" class="thumbnail-wrapper">
-                                <img src="{{ gorsel.image.url }}" alt="Onarım Görseli">
+                                <img src="{{ gorsel.image|turev }}" alt="Onarım Görseli">
                             </a>
                         {% endif %}
                     {% endfor %}
@@ -48,7 +49,7 @@ Red işlemi eskiden bu medyayı siliyordu; artık tur tur saklanıyor.
                 <div class="image-thumbnails-grid">
                     {% for gorsel in tur.kontrol %}
                         <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="{{ tur.no }}. deneme — kontrol" class="thumbnail-wrapper">
-                            <img src="{{ gorsel.image.url }}" alt="Kontrol Görseli">
+                            <img src="{{ gorsel.image|turev }}" alt="Kontrol Görseli">
                         </a>
                     {% endfor %}
                 </div>

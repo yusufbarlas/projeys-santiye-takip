@@ -318,12 +318,18 @@ class Kusur(models.Model):
 
     @property
     def kapak_url(self):
-        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel, yoksa initial_image). Yoksa ''."""
+        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel, yoksa initial_image). Yoksa ''.
+
+        C8: 320 px'lik LİSTE TÜREVİ döner. Önceden burada orijinalin kendisi
+        dönüyordu ve panel, 40x40 piksellik bir kutuya 8 MB'lık dosyayı indiriyordu
+        (tarayıcı CSS ile küçültüyordu — dosyanın tamamı yine de iniyordu).
+        Türev yoksa `turev_url` sessizce orijinale döner: kırık resim oluşmaz."""
+        from .gorsel import turev_url
         ilk = self.ilk_gorseller.first()
         if ilk:
-            return ilk.image.url
+            return turev_url(ilk.image, 'liste')
         if self.initial_image:
-            return self.initial_image.url
+            return turev_url(self.initial_image, 'liste')
         return ''
 
     status = models.CharField(
@@ -680,9 +686,11 @@ class CimerSikayet(models.Model):
 
     @property
     def kapak_url(self):
-        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel). Yoksa ''."""
+        """Liste/panelde gösterilecek kapak fotoğrafı (ilk görsel). Yoksa ''.
+        İkizi Kusur.kapak_url ile aynı: 320 px liste türevi (bkz. oradaki açıklama)."""
+        from .gorsel import turev_url
         ilk = self.ilk_gorseller.first()
-        return ilk.image.url if ilk else ''
+        return turev_url(ilk.image, 'liste') if ilk else ''
 
     def __str__(self):
         return f"{self.baslik} ({self.get_durum_display()})"
