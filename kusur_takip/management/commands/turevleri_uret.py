@@ -14,7 +14,7 @@ Kullanım:
     python manage.py turevleri_uret
     python manage.py turevleri_uret --firma intek
 """
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db.models import ImageField
 
 from ...gorsel import TUREV_BOYUTLARI, turev_uret, turev_yolu
@@ -27,17 +27,51 @@ class Command(BaseCommand):
         ayrıştırıcı.add_argument('--kuru', action='store_true',
                                  help='Hiçbir dosya yazma, yalnızca ne yapılacağını göster.')
         ayrıştırıcı.add_argument('--firma', default=None,
-                                 help="Firma subdomain'i (çok kiracılı kurulumda).")
+                                 help="Tek firmanın subdomain'i (ör. --firma intek).")
+        ayrıştırıcı.add_argument('--tum', action='store_true',
+                                 help='Master listesindeki TÜM aktif firmalar için çalıştır.')
 
     def handle(self, *args, **secenekler):
         kuru = secenekler['kuru']
-        firma = secenekler['firma']
 
-        if firma:
-            from ...tenant import firma_db
-            with firma_db('firma_' + firma):
-                self._calistir(kuru)
+        if secenekler['tum']:
+            for subdomain in self._firma_subdomainleri():
+                self.stdout.write(self.style.MIGRATE_HEADING(
+                    '\n--- firma: {} ---'.format(subdomain)))
+                self._firmada_calistir(subdomain, kuru)
+        elif secenekler['firma']:
+            self._firmada_calistir(secenekler['firma'], kuru)
         else:
+            # Firma verilmediyse aktif (varsayılan) veritabanı — yerel geliştirme.
+            self._calistir(kuru)
+
+    @staticmethod
+    def _firma_subdomainleri():
+        from firmalar.models import Firma
+        return list(Firma.objects.using('projeys_master')
+                    .filter(aktif=True).order_by('ad')
+                    .values_list('subdomain', flat=True))
+
+    def _firmada_calistir(self, subdomain, kuru):
+        """Firma veritabanına geçip çalıştırır.
+
+        `firma_db()` YALNIZCA iş parçacığındaki aktif alias'ı değiştirir; alias'ın
+        Django'ya TANITILMASI ayrı bir iştir (`firma_db_ekle`). Web isteklerinde
+        bunu middleware yapar, yönetim komutlarında yapan yoktur — tanıtılmazsa
+        komut "bilinmeyen veritabanı" ile düşer. (tum_firmalar_migrate de tam
+        olarak bu yüzden firma_db_ekle çağırır.)"""
+        from firmalar.models import Firma
+        from ...tenant import firma_db, firma_db_ekle
+
+        firma = (Firma.objects.using('projeys_master')
+                 .filter(subdomain=subdomain, aktif=True).first())
+        if firma is None:
+            raise CommandError(
+                "'{}' subdomain'ine bağlı aktif bir firma bulunamadı.".format(subdomain))
+
+        alias = 'firma_' + subdomain
+        firma_db_ekle(alias, firma.veritabani_adi)
+        with firma_db(alias):
             self._calistir(kuru)
 
     def _calistir(self, kuru):
