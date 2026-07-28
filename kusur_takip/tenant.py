@@ -32,6 +32,44 @@ def aktif_db_sifirla():
         del _yerel.db
 
 
+def arkaplan_calistir(hedef, *args, **kwargs):
+    """Aktif firma veritabanını KORUYARAK arka planda çalıştırır. Thread döndürür.
+
+    >>> DB'ye dokunan hiçbir arka plan işi düz `threading.Thread` KULLANMAMALIDIR. <<<
+
+    Aktif alias `threading.local` içinde yaşar (yukarıdaki `_yerel`). Yeni bir iş
+    parçacığı bunu DEVRALMAZ ve `aktif_db()` varsayılana ('default') düşer. Sonuç
+    sessizdir: kod çalışır, hata vermez, ama YANLIŞ VERİTABANINA yazar.
+
+    Bu gerçek bir hata olarak yaşandı — `push.py` ölü push aboneliklerini arka
+    planda siliyordu; temizlik firmanın veritabanında değil `default`ta çalışıyor,
+    yani firmanın ölü kayıtları hiç silinmiyor, `default`ta aynı numaralı satırlar
+    varsa yanlışlıkla siliniyordu. Çok kiracılı yapıda bu bir izolasyon ihlalidir.
+
+    Thread'in döndürülmesi bilinçlidir: testler `join()` ile bekleyip sonucu
+    belirli biçimde doğrulayabilsin.
+    """
+    alias = aktif_db()
+
+    def _sarmal():
+        aktif_db_ayarla(alias)
+        try:
+            hedef(*args, **kwargs)
+        finally:
+            # İş parçacığının AÇTIĞI bağlantıyı kapat. `connection.close()`
+            # yazmak yetmez — o daima 'default'u kapatır, açılan asıl bağlantı
+            # ise firma alias'ınınkidir ve sızıntı olarak kalırdı.
+            try:
+                connections[alias].close()
+            except Exception:
+                pass
+            aktif_db_sifirla()
+
+    is_parcacigi = threading.Thread(target=_sarmal, daemon=True)
+    is_parcacigi.start()
+    return is_parcacigi
+
+
 @contextmanager
 def firma_db(alias):
     """Blok boyunca aktif firma DB'sini geçici olarak `alias` yap, sonra eski hâle getir.

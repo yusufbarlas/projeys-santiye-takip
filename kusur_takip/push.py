@@ -5,9 +5,10 @@ istek arka plan iş parçacığında gider, her türlü hata sessizce yutulur. �
 (cihaz aboneliği iptal etmiş: 404/410) otomatik silinir.
 """
 import json
-import threading
 
 from django.conf import settings
+
+from .tenant import aktif_db, arkaplan_calistir
 
 
 def push_gonder(user, mesaj, url='', baslik='Şantiye Takip'):
@@ -22,9 +23,10 @@ def push_gonder(user, mesaj, url='', baslik='Şantiye Takip'):
     if not abonelikler:
         return
     payload = json.dumps({'baslik': baslik, 'mesaj': mesaj, 'url': url or '/'})
-    threading.Thread(
-        target=_gonder_arkaplan, args=(abonelikler, payload), daemon=True
-    ).start()
+    # Düz threading.Thread DEĞİL: arka plan iş parçacığı aktif firma veritabanını
+    # devralmaz ve aşağıdaki ölü abonelik temizliği YANLIŞ VERİTABANINDA çalışırdı
+    # (bkz. tenant.arkaplan_calistir — gerçek bir hata olarak yaşandı).
+    arkaplan_calistir(_gonder_arkaplan, abonelikler, payload)
 
 
 def _gonder_arkaplan(abonelikler, payload):
@@ -32,8 +34,6 @@ def _gonder_arkaplan(abonelikler, payload):
         from pywebpush import webpush, WebPushException
     except Exception:
         return
-
-    from django.db import connection
 
     olu_pk = []
     for ab in abonelikler:
@@ -60,9 +60,12 @@ def _gonder_arkaplan(abonelikler, payload):
     try:
         if olu_pk:
             from .models import PushAbonelik
-            PushAbonelik.objects.filter(pk__in=olu_pk).delete()
+            # `.using(aktif_db())` AÇIKÇA yazılıyor: yönlendirme zaten aktif
+            # alias'a bakar, ama bu satır yanlış veritabanında çalıştığında
+            # kimsenin fark etmeyeceği bir silme yapar — niyeti okunur kılmak
+            # ucuz bir sigorta.
+            (PushAbonelik.objects.using(aktif_db())
+             .filter(pk__in=olu_pk).delete())
     except Exception:
         pass
-    finally:
-        # Arka plan iş parçacığının açtığı DB bağlantısını serbest bırak.
-        connection.close()
+    # Bağlantı kapatma ve alias temizliği `arkaplan_calistir` sarmalında yapılır.

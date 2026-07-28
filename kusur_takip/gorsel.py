@@ -23,7 +23,6 @@ TASARIM: türevler VERİTABANINDA DEĞİL, yol kuralıyla diskte yaşar. Böylec
 ImageField için 20 yeni alan ve migration gerekmez; türev yoksa şablon sessizce
 orijinale döner, yani kırık resim OLUŞAMAZ.
 """
-import threading
 from io import BytesIO
 
 from django.core.files.base import ContentFile
@@ -183,10 +182,15 @@ def turev_uret_arkaplan(yol):
     içinde yapmak kullanıcıyı yükleme sonrası bekletir ve 2 çekirdekli sunucuda
     worker'ı meşgul eder."""
     from django.conf import settings
+    from .tenant import arkaplan_calistir
     if not getattr(settings, 'TUREV_ARKAPLAN', True):
         turev_uret(yol)          # testlerde belirlilik için senkron
         return
-    threading.Thread(target=turev_uret, args=(yol,), daemon=True).start()
+    # `turev_uret` bugün yalnız dosya sistemine dokunuyor, yani düz Thread de
+    # çalışırdı. Yine de ortak yardımcı kullanılıyor: ileride birinin buraya bir
+    # ORM satırı eklemesi çok olası ve o gün sessizce YANLIŞ VERİTABANINA yazardı
+    # (bkz. tenant.arkaplan_calistir — push.py'de tam olarak bu yaşandı).
+    return arkaplan_calistir(turev_uret, yol)
 
 
 def turev_url(dosya, ad='liste'):
