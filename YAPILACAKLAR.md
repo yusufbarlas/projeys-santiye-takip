@@ -120,7 +120,7 @@ bozuk olduğu fark edilmez.
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **328 test**, iki turda da yeşil (28 Tem) |
-| **Canlı veri** | 28 Tem: kullanıcı **sunum için gerçek/geçmiş veri giriyor**. Kusur 1→23, kullanıcı 15→27. Sunuma ~30 saat. **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
+| **Canlı veri** | 28 Tem: kullanıcı **sunum için gerçek/geçmiş veri giriyor — giriş SÜRÜYOR, sayılar artıyor.** Gün içi seyir: kusur 1→23→**31**, kullanıcı 15→27→**30**, CİMER 0→**1**, görsel 1→**11**. (Anlık sayı için canlıdan bak, buradaki rakam bayatlar.) **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
