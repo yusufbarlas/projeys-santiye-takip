@@ -3,8 +3,23 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 28 Temmuz 2026 (C5 birinci yarısı — **nginx gzip + statik önbellek CANLIYA İNDİ ve doğrulandı**;
-Font Awesome kendi sunucumuza alındı, deploy bekliyor)
+**Son güncelleme:** 28 Temmuz 2026 — oturum sonu (kullanıcı terminali kapattı)
+
+## ⏭️ BURADAN DEVAM ET — tek bekleyen iş
+
+> **Font Awesome deploy'u YAPILMADI.** Kod hazır ve commit'li (`f42810f`), 328 test iki
+> turda yeşil, kullanıcı **onayladı** ("deployu yapalım") ama komutlar çalıştırılmadan
+> oturum kapandı. Yeni oturumda ilk iş bu.
+>
+> **Migration YOK** — `tum_firmalar_migrate` gerekmiyor, veritabanına dokunulmuyor.
+> Maliyet: `systemctl restart santiye` → ~3 sn kesinti.
+> Komutlar aşağıda "Deploy komutları" bölümünde; **kullanıcı `!` ile Git Bash'ten**
+> çalıştırır (Claude'un yazma yapan `ssh`'ı izin sınıflandırıcısınca bloklanıyor,
+> salt-okunur `ssh` geçiyor).
+>
+> **Deploy sonrası doğrulama 302 ile yapılmaz** ([[deploy-dogrulama]]): ikon CSS'inin
+> `/static/vendor/fontawesome/` adresinden geldiği, `Content-Encoding: gzip` taşıdığı
+> ve `sw.js` içinde `st-v7` göründüğü kontrol edilmeli.
 
 **⚠️ DERS:** `display:flex` olan bir öğede `element.hidden=true` GİZLEMEZ — yazar `display` kuralı,
 `[hidden]`'ın UA `display:none`'ını ezer. Gizlemek isteniyorsa `.sinif[hidden]{display:none}` gibi
@@ -58,6 +73,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 | İş | Ne zaman geri gelir | Ne işe yarar |
 |---|---|---|
+| **Medya nesne depolamaya (S3/benzeri)** | Disk %60'a yaklaşınca ya da ikinci firmadan önce | Foto/video sunucu diskini doldurmasın. **Asıl büyüten video** (sıkıştırılmıyor, 200 MB'a kadar). Kaba hesap: gerçek kullanımda **tek firma ~95 GB/yıl**, boş disk 47 GB → ~6 ayda dolar. Yedek de medyayı aldığı için diski daha da hızlı şişirir. Ayrıntı aşağıda |
 | CI — GitHub Actions | Uzak repo kurulunca (kullanıcı istemedi) | Her push'ta testleri otomatik koşmak |
 | PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
 | django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
@@ -94,7 +110,8 @@ bozuk olduğu fark edilmez.
 | | Durum |
 |---|---|
 | **Canlıdaki uygulama** | `ce915ab` — 25 Tem: usta paneli arama/daraltma `[hidden]` düzeltmesi + ortak parça + Safari portal. Öncesi: /yonetim/ koyu, PWA ikonu, 4 düzeltme, vitrin. G9 dahil |
-| **Yerel `main`** | **canlıdan İLERİDE** — Font Awesome içeri alındı (`base.html`, `static/vendor/`, `sw.js st-v7`). **Deploy bekliyor**, kullanıcı veri girişini bitirince inecek |
+| **Yerel `main`** | **canlıdan İLERİDE** — Font Awesome içeri alındı (`base.html`, `static/vendor/`, `sw.js st-v7`). ⏭️ **DEPLOY BEKLİYOR** (onaylandı, çalıştırılmadı — yukarı bak) |
+| **📄 `TEKNIK_OZET.md`** | 28 Tem: kod tabanı baştan sona tarandı, dışarıya verilebilir tam teknik doküman çıkarıldı (27 model, 14 view modülü, multi-tenant kurgusu, 12 teknik borç). Mimari analiz için kullanıcı istedi |
 | **⚠️ Canlı nginx ≠ depo şablonu** | 28 Tem'de canlı ayar **elle** düzenlendi (yedek + `nginx -t` + reload). Depodaki `deploy/nginx-santiye.conf` aynı içeriği taşıyor ama **certbot'un SSL satırları onda YOK** — olduğu gibi indirilirse site HTTPS'ten düşer. Şablon yalnız **sıfır kurulum** içindir |
 | **✅ nginx deploy** | 28 Tem: gzip_types + `/static/` nginx'ten + 30 gün önbellek. `styles.css` 69.755 → **20.340 bayt**. Başlıklarla doğrulandı. Yedek: `santiye.yedek-2026-07-28_1120` |
 | **✅ PWA/panel deploy** | 25 Tem `489f43a`: vitrin/yönetim ProjeYS ikonu (bulanık favicon çözüldü), `projeys.com`'da bayat SW temizliği, Görev Ata ustalar **panelden seçilir**. Doğrulandı: ikon 200, `usta-panel`×18, `st-v6`. **Gözle bakılmadı** (aşağıda) |
@@ -291,6 +308,36 @@ girişindeyken YAPILMAZ; "dur" dediğinde inecek.**
 - **`gzip_comp_level 5`** — yukarıdaki küçük artık.
 - **Deploy doğrulaması başlıklara baksın:** `curl -I` ile `Content-Encoding: gzip` ve
   `Cache-Control` görülmeli. 302 yetmez ([[deploy-dogrulama]] dersinin aynısı).
+
+### 💾 Medya nesne depolamaya — ayrıntı (28 Tem, yalnız NOT, iş açılmadı)
+
+Kullanıcı sordu, "şimdilik sadece eklensin" dedi. Bugün **sorun yok** (22 MB, 30 dosya,
+disk %15). İleride kaçınılmaz olduğu için not düşülüyor.
+
+**Neden gelecek:** fotoğraflar küçültülüyor (1600 px / kalite 82 → ~0,5 MB), sorun onlar
+değil. **Video sıkıştırılmıyor** ve dört yerde var (kusur + CİMER × işe-başlama + onarım),
+üst sınır 200 MB. Yılda 10.000 kusur / %20'sinde ~40 MB video varsayımıyla tek firma
+**~95 GB/yıl**. Boş disk 47 GB. Üstelik yedek betiği medyayı da alıyor (14 gün) — yani
+medya diski, yedekle birlikte iki kat hızlı doldurur.
+
+**Yan fayda:** bugün `MEDIA_ROOT` **tüm kiracılar için tek**. Nesne depolamada firma başına
+ön ek/kova vermek kolay — DB-per-tenant felsefesiyle tutarlı hale gelir.
+
+**⚠️ KARAR SIRASI — atlanırsa iş iki kez yapılır:** depolama kararı `/media/`
+yetkilendirmesinin tasarımını belirler. Yerel diskte kalınırsa çözüm `X-Accel-Redirect`
+(dosya nginx'in eriştiği diskte olmak zorunda); nesne depolamaya geçilirse çözüm
+**presigned URL** — tamamen farklı kod. **Önce depolama, sonra yetkilendirme.**
+
+**⚠️ KVKK:** fotoğraflarda daire adresi, hak sahibi adı, telefon var — kişisel veri.
+AWS'nin en yakın bölgesi Frankfurt (yurt dışı). TOKİ ile çalışan bir sistemde bu teknik
+değil **hukuki** karardır; Türkiye'de veri merkezi olan sağlayıcı bu riski kaldırır.
+Karar verilmeden önce sorulmalı.
+
+**Ucuz ara yol:** Django'nun `Storage` API'si ile depolama katmanı soyutlanırsa kod
+`default_storage` üzerinden konuşur, arkasında ne olduğunu bilmez. Bugün yerel diskte
+kalınır, taşınma günü tek katman değişir.
+
+---
 
 ### Deploy komutları (referans — 22 Tem akşamı çalıştı)
 
