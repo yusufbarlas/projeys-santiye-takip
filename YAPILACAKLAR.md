@@ -3,7 +3,8 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 25 Temmuz 2026 (usta paneli arama/daraltma [hidden] düzeltmesi CANLIYA İNDİ — `ce915ab`, doğrulandı)
+**Son güncelleme:** 28 Temmuz 2026 (C5 birinci yarısı — **nginx gzip + statik önbellek CANLIYA İNDİ ve doğrulandı**;
+Font Awesome kendi sunucumuza alındı, deploy bekliyor)
 
 **⚠️ DERS:** `display:flex` olan bir öğede `element.hidden=true` GİZLEMEZ — yazar `display` kuralı,
 `[hidden]`'ın UA `display:none`'ını ezer. Gizlemek isteniyorsa `.sinif[hidden]{display:none}` gibi
@@ -31,7 +32,8 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
 | **Gerçek app** (App Store/Play) | Kullanıcı **TWA mı Capacitor mı** seçince | Uygulamayı mağazadan indirilebilir gerçek app yapmak. Kullanıcı "es geçme" dedi. Bkz. memory `gercek-app-plani` |
-| **C5 — yavaşlık / nginx** | Telefon testi tekrarı gelince (SW temizliği indi) | Yavaş ağda gzip + önbellek ile hızlanma; statikleri nginx'ten sunmak. Kalıcı çözüm, yama değil |
+| **C5 — yavaşlık** | ✅ nginx yarısı **28 Tem canlıda**. Kalan: telefonda SW testi (kullanıcı yapacak) | gzip + önbellek + statikler nginx'ten. Ölçüldü: `styles.css` 69.755 → **20.340 bayt**, 30 gün önbellek |
+| **Font Awesome içeri** | Deploy'u kullanıcı "dur" deyince | cdnjs 577 ms sürüyor ve render'ı bloke ediyor. Kodda **hazır + test edildi**, canlıya inmedi |
 | **Sentry** (hata izleme) | Canlı test / 1000 kullanıcı öncesi; "veriler gerçek" gününde ZORUNLU | Hataları kullanıcı söylemeden otomatik yakalamak. sentry.io'da hesap + DSN gerek |
 
 ## 🟡 PLANLI GELİŞTİRME (G serisi)
@@ -91,14 +93,17 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `baeacbc` — 25 Tem: usta paneli ortak parça (`parts/usta_panel.html`) + Safari fixed portal düzeltmesi + Kusur Ekle'ye de panel. Öncesi: /yonetim/ koyu, PWA ikonu, 4 düzeltme, vitrin. G9 dahil |
-| **Yerel `main`** | `baeacbc` — **canlı ile aynı**, bekleyen deploy yok |
+| **Canlıdaki uygulama** | `ce915ab` — 25 Tem: usta paneli arama/daraltma `[hidden]` düzeltmesi + ortak parça + Safari portal. Öncesi: /yonetim/ koyu, PWA ikonu, 4 düzeltme, vitrin. G9 dahil |
+| **Yerel `main`** | **canlıdan İLERİDE** — Font Awesome içeri alındı (`base.html`, `static/vendor/`, `sw.js st-v7`). **Deploy bekliyor**, kullanıcı veri girişini bitirince inecek |
+| **⚠️ Canlı nginx ≠ depo şablonu** | 28 Tem'de canlı ayar **elle** düzenlendi (yedek + `nginx -t` + reload). Depodaki `deploy/nginx-santiye.conf` aynı içeriği taşıyor ama **certbot'un SSL satırları onda YOK** — olduğu gibi indirilirse site HTTPS'ten düşer. Şablon yalnız **sıfır kurulum** içindir |
+| **✅ nginx deploy** | 28 Tem: gzip_types + `/static/` nginx'ten + 30 gün önbellek. `styles.css` 69.755 → **20.340 bayt**. Başlıklarla doğrulandı. Yedek: `santiye.yedek-2026-07-28_1120` |
 | **✅ PWA/panel deploy** | 25 Tem `489f43a`: vitrin/yönetim ProjeYS ikonu (bulanık favicon çözüldü), `projeys.com`'da bayat SW temizliği, Görev Ata ustalar **panelden seçilir**. Doğrulandı: ikon 200, `usta-panel`×18, `st-v6`. **Gözle bakılmadı** (aşağıda) |
 | **✅ 4 düzeltme deploy** | 25 Tem `979b6d5`: (1) Görev Ata bilgi kutusu metni düzeldi, (2) formda şantiye öne alındı, (3) daire/blok **doğal sıralama** (`1,2,3…10,11`), (4) admin+şef **şifre sıfırlama** (eski şifre sormadan). Doğrulandı: sunucuda `dogal_anahtar`×5 + "Yeni Parola"×1. 97 test 2 tur yeşil. **Gözle bakılmadı** (aşağıda) |
 | **✅ Vitrin deploy** | 25 Tem `97950f0`: koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com`. Yalnız `vitrin.html`+`vitrin.css`. Doğrulandı. **Gözle bakılmadı** |
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **321 test** (18'i yeni `test_coklu_usta`), iki turda da yeşil |
+| **Testler** | **328 test**, iki turda da yeşil (28 Tem) |
+| **Canlı veri** | 28 Tem: kullanıcı **sunum için gerçek/geçmiş veri giriyor**. Kusur 1→23, kullanıcı 15→27. Sunuma ~30 saat. **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
@@ -211,32 +216,79 @@ mümkündü (hepsi depoda, test edilebilir, sunucuya dokunmadan). Elendi — yan
 Asıl kusur 70 KB CSS'in bir Python worker'ından geçmesi; Django'ya sıkıştırma eklemek
 bunu ucuzlatır, **ortadan kaldırmaz**. Statik dosya Python'a hiç uğramamalı.
 
-#### Yapılanlar / yapılmayanlar
+#### ✅ 28 Tem — nginx yarısı CANLIYA İNDİ ve doğrulandı
 
-- ✅ `deploy/nginx-santiye.conf` güncellendi: gzip_types, `/static/` + `/media/`
-  nginx'ten, önbellek başlıkları, `try_files … @django` yedeği.
-  **`alias` DEĞİL `root` kullanıldı** — `alias` + `try_files` nginx'te `$uri`'yi takma
-  ada göre çözmez ve sessizce yanlış dosyaya bakar.
-  `@django` yedeği sayesinde Django admin'in paket içi statikleri bozulmaz ve
-  **`collectstatic` gerekmez** (CLAUDE.md kuralı korunur).
-- ❌ **Canlıya İNMEDİ.** Şablon canlının eşi DEĞİL (certbot'un SSL satırları eksik),
-  olduğu gibi indirilirse **site HTTPS'ten düşer**.
-- ⛔ **ÖN KOŞUL:** canlıdaki dosya bir kez OKUNMALI. certbot onu değiştirdi, içinde ne
-  olduğunu kimse bilmiyor; görmeden düzenlemek çalışan SSL'i sessizce bozar.
-  Claude'un `ssh` çağrısı izin sınıflandırıcısınca **bloklandı**; kullanıcı `!` ile
-  Git Bash'ten çalıştırmalı:
-  ```
-  ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "cat /etc/nginx/sites-available/santiye; echo '=== SERTIFIKALAR ==='; certbot certificates 2>/dev/null | grep -E 'Certificate Name|Domains|Path'"
-  ```
+Ön koşul çözüldü: canlı ayar dosyası okundu. **Teşhis kanıtlandı** —
+`/etc/nginx/nginx.conf:46`'da `gzip on;` açıktı ama **`gzip_types` satırı yorumdaydı**
+(satır 53, `#` ile kapalı); nginx'in varsayılanı yalnız `text/html`. HTML sıkışıyor,
+CSS sıkışmıyordu. Site dosyasında da yalnız `location / { proxy_pass }` vardı —
+her `.css`/`.png` isteği gunicorn'a gidiyordu.
 
-#### Sonraki adımlar (C5 onaylanırsa, normal kod işi — deploy'la iner)
+Canlı dosya **temel alınıp üzerine eklendi** (şablon indirilmedi); `diff` ile
+doğrulandı: yalnız ekleme, certbot'un SSL satırlarına dokunulmadı. Kurulum
+yedek + `nginx -t` + hata halinde otomatik geri alma ile yapıldı, `reload` —
+**kesinti yok**. Yedek: `sites-available/santiye.yedek-2026-07-28_1120`.
 
-- **Sürümlemeyi her yere yay.** `?v=<mtime>` şu an yalnız `styles.css` ve `push.js`'te
-  (`static_v`); ikonlar sürümsüz. Hepsi geçirilirse önbellek 30 gün değil **1 yıl
-  `immutable`** yapılabilir — URL değiştiği için bayat kalma riski sıfır. Şu an
-  ikonlar yüzünden 30 günle sınırlı.
-- **Font Awesome'ı içeri al** (`base.html:24`) — dış bağımlılık biter, gzip+önbellek
-  bizim kurallarımıza girer, cdnjs erişilemese bile uygulama açılır.
+Ölçülen sonuç (`curl -I`, 302 yeterli sayılmadı — [[deploy-dogrulama]] dersi):
+
+| | Önce | Sonra |
+|---|---|---|
+| `styles.css` | 69.755 bayt, gzip ❌, önbellek ❌ | **20.340 bayt**, `gzip` ✅, `max-age=2592000` ✅, `ETag` ✅ |
+| İkon/manifest | önbellek ❌ | 30 gün ✅ |
+| Sunan | Django/gunicorn | **nginx** |
+| Kök / login | 75 / 92 ms | 52 / 80 ms |
+| Django admin statiği | — | **200** (`try_files → @django` yedeği çalışıyor, `collectstatic` hâlâ gerekmiyor) |
+
+**`alias` DEĞİL `root` kullanıldı** — `alias` + `try_files` nginx'te `$uri`'yi takma
+ada göre çözmez ve sessizce yanlış dosyaya bakar.
+
+**`/media/` bilerek nginx'e ALINMADI** (şablondan da çıkarıldı). Medya ileride Django
+tarafında yetkilendirilecek; nginx doğrudan servis etseydi istek Django'ya hiç uğramaz
+ve o güvenlik düzeltmesi **sessizce çalışmazdı**. Foto/video zaten sıkıştırılmış,
+gzip'ten fayda görmez — kayıp yok.
+
+**Küçük artık:** nginx varsayılan `gzip_comp_level` 1; seviye 5 ile `styles.css`
+20.340 → ~14 KB olur. Yapılmadı, tek satır.
+
+#### 🔄 Font Awesome içeri alındı — KODDA HAZIR, CANLIYA İNMEDİ
+
+Ölçüm: cdnjs **577 ms** (kendi sunucumuz 140 ms) ve **render'ı bloke eden** bir
+stylesheet — "takılma/donma" hissini en iyi bu açıklıyor. Ayrıca cdnjs erişilemezse
+uygulama ikonsuz açılıyordu.
+
+- `static/vendor/fontawesome/` → `css/all.min.css` + `webfonts/` altında 4 woff2
+  (solid, regular, brands, v4uyum). **Klasör düzeni bozulmamalı**: CSS fontlara
+  `../webfonts/` ile ulaşır.
+- `base.html:24` → cdnjs yerine `{% static_v %}`. Böylece A'daki gzip + 30 gün
+  önbellek bu dosyaya da uygulanıyor.
+- **Sıra önemliydi: A önce, B sonra.** Tersi geri gitme olurdu — cdnjs FA'yı gzip'li
+  ve 1 yıl önbellekli veriyor; gzip/önbellek olmadan kendimize alsaydık 102 KB'ı her
+  gezinmede ham gönderirdik.
+- Şablonlarda **eski v4 stili ikon yok** (`class="fa fa-…"`), yalnız `fa-solid` (438)
+  + `fa-regular` (14) → uyumsuzluk riski yok. `brands` hiç kullanılmıyor ama fontu
+  yine de kondu (tarayıcı kullanılmayan fontu indirmez, ileride biri kullanırsa kırılmaz).
+- `sw.js` `SURUM` → **`st-v7`**. Teknik olarak zorunlu değildi (yeni adres hiçbir
+  önbellekte yok); **bilerek** yapıldı — sürüm artınca `activate` eski kabuk önbelleğini
+  siler, bu da yavaşlığın 1 numaralı şüphelisi olan bayat SW'yi tüm cihazlarda
+  temizlemenin en ucuz yolu.
+- **328 test, iki turda da yeşil.**
+
+**⚠️ Deploy `systemctl restart santiye` ister → uçuşan istekler düşer. Kullanıcı veri
+girişindeyken YAPILMAZ; "dur" dediğinde inecek.**
+
+#### Sonraki adımlar (henüz yapılmadı)
+
+- **Diğer dış bağımlılıklar:** `fancybox` (kusur/CİMER detayı — sunumda gösterilecek
+  fotoğraf galerisi!) ve `chart.js` (İş Analizi) hâlâ jsdelivr'dan geliyor.
+- **`sw.js` gizli tuzağı:** `cache.match(istek, { ignoreSearch: true })` (satır ~51)
+  `?v=` sorgu dizisini **yok sayıyor** → `static_v`'nin önbellek kırması SW üzerinden
+  çalışmıyor. Dosyadaki "styles.css değiştiyse SÜRÜMÜ ARTIR" uyarısının gerçek sebebi
+  bu. Tasarım tutarlı ama kırılgan: sürümü artırmayı unutan biri, değişikliğin
+  kullanıcıya hiç ulaşmadığını fark etmez.
+- **Sürümlemeyi her yere yay.** `?v=<mtime>` şu an yalnız `styles.css`, `push.js` ve
+  FA'da; ikonlar sürümsüz. Hepsi geçirilirse önbellek 30 gün değil **1 yıl
+  `immutable`** yapılabilir.
+- **`gzip_comp_level 5`** — yukarıdaki küçük artık.
 - **Deploy doğrulaması başlıklara baksın:** `curl -I` ile `Content-Encoding: gzip` ve
   `Cache-Control` görülmeli. 302 yetmez ([[deploy-dogrulama]] dersinin aynısı).
 

@@ -20,8 +20,14 @@
 
     <!-- Ortak CSS (önbellek kırma: dosya değişince otomatik tazelenir) -->
     <link rel="stylesheet" href="{% static_v 'css/styles.css' %}">
-    <!-- FontAwesome (İkonlar için) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- FontAwesome (İkonlar için) — KENDİ SUNUCUMUZDAN, cdnjs'ten DEĞİL.
+         28 Tem'de ölçüldü: cdnjs 577 ms sürüyordu (kendi sunucumuz 140 ms) ve
+         render'ı bloke eden bir stylesheet olduğu için sayfa o süre boyunca
+         donuk kalıyordu. Dışarıdan gelmesi ayrıca cdnjs erişilemezse uygulamanın
+         ikonsuz açılması demekti. Fontlar static/vendor/fontawesome/webfonts/
+         altında; CSS onlara ../webfonts/ ile ulaşır, bu yüzden css/ ve webfonts/
+         klasör düzeni BOZULMAMALIDIR. -->
+    <link rel="stylesheet" href="{% static_v 'vendor/fontawesome/css/all.min.css' %}">
     <style>
         /* Bildirim zili rozeti (üst bar) */
         .bell-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }

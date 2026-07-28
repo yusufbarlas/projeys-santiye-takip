@@ -6,7 +6,12 @@
 // stratejisiyle sunuluyor (aşağıda): kullanıcı daha önce siteyi açtıysa tarayıcı
 // ESKİ CSS'i vermeye devam eder ve yeni tasarım hiç görünmez. Bu bir kez yaşandı
 // (firma adı göstergesi eklendiğinde). Sürüm artınca eski kabuk silinir.
-const SURUM = 'st-v6';
+// st-v7 (28 Tem): Font Awesome cdnjs'ten kendi sunucumuza alındı. Bu bump teknik
+// olarak ZORUNLU değil (yeni /static/vendor/... adresi hiçbir önbellekte yok, ağdan
+// iner) ama BİLEREK yapıldı: sürüm artınca 'activate' eski kabuk önbelleğini siler.
+// Kullanıcının şikâyet ettiği yavaşlığın 1 numaralı şüphelisi bayat service worker'dı
+// ve bu, tüm cihazlarda eski kabuğu temizlemenin en ucuz yolu.
+const SURUM = 'st-v7';
 const KABUK = 'kabuk-' + SURUM;
 
 // Çevrimdışıyken de açılabilmesi için önden saklanan çekirdek varlıklar
