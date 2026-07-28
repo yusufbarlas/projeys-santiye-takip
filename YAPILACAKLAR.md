@@ -3,23 +3,50 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 28 Temmuz 2026 — oturum sonu (kullanıcı terminali kapattı)
+**Son güncelleme:** 28 Temmuz 2026 gecesi — oturum sonu (kullanıcı dinlenmeye gitti)
 
-## ⏭️ BURADAN DEVAM ET — tek bekleyen iş
+## ⏭️ BURADAN DEVAM ET
 
-> **Font Awesome deploy'u YAPILMADI.** Kod hazır ve commit'li (`f42810f`), 328 test iki
-> turda yeşil, kullanıcı **onayladı** ("deployu yapalım") ama komutlar çalıştırılmadan
-> oturum kapandı. Yeni oturumda ilk iş bu.
+> **Bekleyen deploy YOK.** 28 Tem'de **5 deploy** yapıldı, hepsi doğrulandı.
+> Yerel `main` = canlı = `05d5df0`. 371 test iki turda yeşil.
 >
-> **Migration YOK** — `tum_firmalar_migrate` gerekmiyor, veritabanına dokunulmuyor.
-> Maliyet: `systemctl restart santiye` → ~3 sn kesinti.
-> Komutlar aşağıda "Deploy komutları" bölümünde; **kullanıcı `!` ile Git Bash'ten**
-> çalıştırır (Claude'un yazma yapan `ssh`'ı izin sınıflandırıcısınca bloklanıyor,
-> salt-okunur `ssh` geçiyor).
+> **Sıradaki iş: C17 — ONAY BEKLİYOR.** Görev Ata sayfası 1.269 `<option>` basıyor
+> (48 KB HTML, ölçüldü: 174 ms tarayıcı yükü). Sunucu tarafı bitti (0,221 sn) ama
+> kullanıcı "diğerlerine göre hâlâ yavaş" diyor ve sebebi bu. Kullanıcı **onay
+> vermedi** — "C17 mi yoksa G5'e mi dönelim" sorusu açık.
 >
-> **Deploy sonrası doğrulama 302 ile yapılmaz** ([[deploy-dogrulama]]): ikon CSS'inin
-> `/static/vendor/fontawesome/` adresinden geldiği, `Content-Encoding: gzip` taşıdığı
-> ve `sw.js` içinde `st-v7` göründüğü kontrol edilmeli.
+> Yanında iki küçük iş var, C17 ile aynı deploy'a binebilir:
+> **C16** (gunicorn log gürültüsü, 10 dk) ve `YAPILACAKLAR.md` bakımı.
+>
+> **Deploy'u kullanıcı `!` ile Git Bash'ten çalıştırır** (Claude'un yazma yapan
+> `ssh`'ı izin sınıflandırıcısınca bloklanıyor; salt-okunur `ssh` ve `curl` geçiyor —
+> doğrulamayı Claude yapabiliyor).
+
+### 📏 28 Tem'de ÖLÇÜLEN GERÇEK SAYILAR (tahmin değil)
+
+Canlı veri: **1.078 daire · 69 blok · 6 ada · 31 mahal · 32 kullanıcı · 34 kusur.**
+Disk %15 (57 GB'ın 8,1 GB'i, 47 GB boş). Medya 24 MB / 48 dosya, **video 0**.
+Medyanın 24 dosyası **sahipsiz** (hiçbir kayıt göstermiyor; C10'dan sonra açılamıyor da).
+
+| Ölçüm | Önce | Sonra |
+|---|---|---|
+| `/gorev/ata/` | **1,758 sn** | **0,221 sn** (8 kat) |
+| Görev Ata sorgu (15 kişi) | 87 | **31** — ve kişi sayısıyla artık BÜYÜMÜYOR |
+| Panel küçük resmi | 317 KB | **10 KB** |
+| `styles.css` | 69.755 B | **20.340 B** |
+| Eşzamanlı istek | 3 | **12** |
+| Foto yüklerken worker kilidi | 30–85 sn | ~0,2 sn |
+
+Kıyas (aynı dilim): `/login/` 0,666 (şifre hash'i, **kasıtlı**) · `/gorev/ata/` 0,221 ·
+`/` 0,195 · `/kusur/ekle/` ~0,25 · `/analiz/` 0,072.
+
+### ⚠️ 28 Tem'de ÖĞRENİLEN İKİ DERS (tekrarlama)
+
+1. **Log satırındaki istek sayısını veri sayısı sanma.** nginx kaydındaki
+   `98 /konum/daire/ekle/ POST` "98 daire var" diye okundu; gerçek sayı **1.078**'di.
+   Veri sayısı veritabanından alınır, log'dan değil.
+2. **Ölçülmemiş rakamı tahmin olarak bile söz gibi sunma.** "1,78 → ~0,3 sn" denmişti;
+   doğru davranış ölçüp söylemekti (sonuç 0,221 çıktı, ama şans eseri).
 
 **⚠️ DERS:** `display:flex` olan bir öğede `element.hidden=true` GİZLEMEZ — yazar `display` kuralı,
 `[hidden]`'ın UA `display:none`'ını ezer. Gizlemek isteniyorsa `.sinif[hidden]{display:none}` gibi
@@ -46,10 +73,13 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
+| **C17 — Görev Ata 1.269 option** | ⬅️ **ONAY BEKLİYOR** — "C17 mi, G5 mi?" sorusu açık | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI, widget'ın hepsini basması gerekmiyor — daraltmayı zaten JS yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 saat |
+| **C16 — gunicorn log gürültüsü** | C17 ile aynı deploy'a binebilir | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri, bugünkü işlerden DEĞİL). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm: `--no-control-socket`. **Davranış değişikliği SIFIR** (özellik zaten hiç çalışmıyor). `/home/santiye` açmak tercih EDİLMEDİ: o, şu an kapalı bir özelliği AÇAR. 10 dk |
+| **Sahipsiz 24 medya dosyası** | Karar sende | ~15 MB, hiçbir kayıt göstermiyor, C10'dan sonra açılamıyor da. Silme DİKKATLİ yapılmalı: "veritabanında yok" her zaman "çöp" demek değil — önce kuru çalışmayla listelenip gözden geçirilmeli |
 | **Gerçek app** (App Store/Play) | Kullanıcı **TWA mı Capacitor mı** seçince | Uygulamayı mağazadan indirilebilir gerçek app yapmak. Kullanıcı "es geçme" dedi. Bkz. memory `gercek-app-plani` |
-| **C5 — yavaşlık** | ✅ nginx yarısı **28 Tem canlıda**. Kalan: telefonda SW testi (kullanıcı yapacak) | gzip + önbellek + statikler nginx'ten. Ölçüldü: `styles.css` 69.755 → **20.340 bayt**, 30 gün önbellek |
-| **Font Awesome içeri** | Deploy'u kullanıcı "dur" deyince | cdnjs 577 ms sürüyor ve render'ı bloke ediyor. Kodda **hazır + test edildi**, canlıya inmedi |
 | **Sentry** (hata izleme) | Canlı test / 1000 kullanıcı öncesi; "veriler gerçek" gününde ZORUNLU | Hataları kullanıcı söylemeden otomatik yakalamak. sentry.io'da hesap + DSN gerek |
+| ~~C5 yavaşlık~~ ✅ | **BİTTİ 28 Tem** | nginx gzip/önbellek + Font Awesome içeri + C6/C7/C8/C10/C14 — hepsi canlıda ve ölçüldü |
+| ~~C12 video sıkıştırma~~ ❌ | **İPTAL — kullanıcı kararı** | Video da sıkıştırılmayacak; medya kanıttır, bozulmaz. Disk sorunu olursa **depolama sunucusu** alınacak. Kullanıcı istemedikçe gündeme GETİRME |
 
 ## 🟡 PLANLI GELİŞTİRME (G serisi)
 
@@ -109,8 +139,23 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | `ce915ab` — 25 Tem: usta paneli arama/daraltma `[hidden]` düzeltmesi + ortak parça + Safari portal. Öncesi: /yonetim/ koyu, PWA ikonu, 4 düzeltme, vitrin. G9 dahil |
-| **Yerel `main`** | **canlıdan İLERİDE** — Font Awesome içeri alındı (`base.html`, `static/vendor/`, `sw.js st-v7`). ⏭️ **DEPLOY BEKLİYOR** (onaylandı, çalıştırılmadı — yukarı bak) |
+| **Canlıdaki uygulama** | **`05d5df0`** — 28 Tem gecesi. C6+C7+C8+C10+C11+C13+C14+C15 ve bekleyen Font Awesome, hepsi indi ve doğrulandı |
+| **Yerel `main`** | **canlı ile AYNI** — bekleyen deploy yok |
+| **Testler** | **371**, iki turda da yeşil |
+
+### 28 Temmuz — 5 deploy, hepsi doğrulandı
+
+| # | Commit | İçerik | Doğrulama |
+|---|---|---|---|
+| 1 | `7e03746` | **C6** ölçüm kaydı · **C7** kapasite 3→12 + upload tamponu + push spam · **Font Awesome** | FA 200+gzip · `sw.js` st-v8 · `sure=`/`upstream=` yazıyor · `--threads 4` |
+| 2 | `e4d8a4d` | **C10** `/media/` yetkilendirme · **C11** disk uyarısı · **C13** medya yedeği haftalık | 8 MB foto anonim **302, 0 bayt** · `/korumali-medya/` dışarıdan **404** |
+| 3 | `f6788c7`+`86c1ae8` | **C8** görsel türevleri + 24 eski dosya için türev üretimi | Orijinal **8.010.105 bayt aynı** · liste türevi 10.059 bayt |
+| 4 | `4e2038e` | C8 düzeltmesi: `goster` kaldırıldı + boyut koruması | `turev/` 3,0 MB→**240 KB**, 48→24 dosya |
+| 5 | `05d5df0` | **C15** kiracı izolasyonu · **C14** Görev Ata N+1 | `/gorev/ata/` **1,758→0,221 sn** |
+
+**Deploy kuralı (28 Tem'de kararlaştırıldı):** migration varsa ya da sunucu ayarı
+değişiyorsa ya da gözle bakılacak görünür değişiklik varsa **ayrı deploy**.
+Görünmez düzeltmeler toplanabilir, ama **üçten fazlasını bir arada indirme**.
 | **📄 `TEKNIK_OZET.md`** | 28 Tem: kod tabanı baştan sona tarandı, dışarıya verilebilir tam teknik doküman çıkarıldı (27 model, 14 view modülü, multi-tenant kurgusu, 12 teknik borç). Mimari analiz için kullanıcı istedi |
 | **⚠️ Canlı nginx ≠ depo şablonu** | 28 Tem'de canlı ayar **elle** düzenlendi (yedek + `nginx -t` + reload). Depodaki `deploy/nginx-santiye.conf` aynı içeriği taşıyor ama **certbot'un SSL satırları onda YOK** — olduğu gibi indirilirse site HTTPS'ten düşer. Şablon yalnız **sıfır kurulum** içindir |
 | **✅ nginx deploy** | 28 Tem: gzip_types + `/static/` nginx'ten + 30 gün önbellek. `styles.css` 69.755 → **20.340 bayt**. Başlıklarla doğrulandı. Yedek: `santiye.yedek-2026-07-28_1120` |
@@ -137,12 +182,13 @@ Gizlilik Politikası (D3) ·
 **`/media/` yetkilendirmesi (aşağıda, 23 Tem'de bulundu)**.
 G7'nin güvenlik yarısı ✅ **bitti** (`bc2e9e0`).
 
-**⚠️ `/media/` HERKESE AÇIK — 23 Tem'de bulundu, düzeltilmedi.** `urls.py:20`
-yüklenen TÜM fotoğraf ve videoları **hiçbir yetki kontrolü olmadan** sunuyor:
-adresi bilen giriş yapmadan açabilir. Çok kiracılı yapıda tek `MEDIA_ROOT`
-paylaşıldığı için firmalar arası da geçerli. Bugünkü yavaşlıkla ilgisi yok;
-C5'te statikleri nginx'e taşımak bunu **değiştirmez** (bugünkü durumla birebir aynı
-kalır). "Veriler artık gerçek" denildiği gün kapatılması ZORUNLU.
+**✅ `/media/` AÇIĞI KAPANDI — C10, 28 Tem canlıda ve doğrulandı.**
+Eskiden `urls.py:20` yüklenen tüm foto/videoyu hiçbir yetki kontrolü olmadan
+sunuyordu. Artık karar **kaydın görünürlüğüne** bağlı (`views/kapsam.py:medya_erisebilir`)
+ve baytları nginx gönderiyor (`X-Accel-Redirect`). Kanıt: daha önce anonim olarak
+8.010.105 bayt inen fotoğraf şimdi **302 → /login/, 0 bayt**; `/korumali-medya/`
+dışarıdan **404** (`internal`). Kiracı izolasyonu bedava geldi: sorgu aktif firma
+veritabanında çalışır, başka firmanın dosyası bulunamaz.
 
 **Sentry kullanıcının isteğiyle her oturumda hatırlatılır.**
 
@@ -314,11 +360,23 @@ girişindeyken YAPILMAZ; "dur" dediğinde inecek.**
 Kullanıcı sordu, "şimdilik sadece eklensin" dedi. Bugün **sorun yok** (22 MB, 30 dosya,
 disk %15). İleride kaçınılmaz olduğu için not düşülüyor.
 
-**Neden gelecek:** fotoğraflar küçültülüyor (1600 px / kalite 82 → ~0,5 MB), sorun onlar
-değil. **Video sıkıştırılmıyor** ve dört yerde var (kusur + CİMER × işe-başlama + onarım),
-üst sınır 200 MB. Yılda 10.000 kusur / %20'sinde ~40 MB video varsayımıyla tek firma
-**~95 GB/yıl**. Boş disk 47 GB. Üstelik yedek betiği medyayı da alıyor (14 gün) — yani
-medya diski, yedekle birlikte iki kat hızlı doldurur.
+**⚠️ ESKİ HÂLİ YANLIŞTI (28 Tem düzeltildi):** burada "fotoğraflar küçültülüyor
+(~0,5 MB), sorun onlar değil" yazıyordu. **Yanlıştı** — `kucult()` yalnız personel
+fotoğrafı ve şantiye kapağında çağrılıyordu; kusur/CİMER'deki 10 `ImageField`'in
+**hiçbiri** küçültmeden geçmiyordu (sunucuda 8 MB'lık ham telefon fotoğrafı vardı).
+
+**Bugünkü doğru durum (C8):** orijinal **BİLEREK** küçültülmüyor — kullanıcı kararı,
+fotoğraf kanıttır, kalitesi düşmez. Hız, yanına üretilen **320 px liste türevinden**
+geliyor (317 KB → 10 KB). Yani disk büyümesi fotoğraf tarafında da gerçek.
+
+**Neden gelecek:** **Video sıkıştırılmıyor** (C12 iptal — kullanıcı kararı) ve dört
+yerde var (kusur + CİMER × işe-başlama + onarım), üst sınır 200 MB. Bugün **video
+sayısı 0**, yani sorun henüz doğmadı. Boş disk 47 GB.
+**C13 ile yedek yükü azaldı:** medya artık günlük değil haftalık yedekleniyor
+(önce 15 kopya duruyordu: 24 MB medyaya karşılık 330 MB yedek dizini).
+**C11 uyarı koydu:** disk %60'ı geçince `SON_DURUM.txt`'nin 2. satırına yazılır.
+Çözüm sırası kullanıcı kararı: **önce disk büyütme / depolama sunucusu**, nesne
+depolama en son.
 
 **Yan fayda:** bugün `MEDIA_ROOT` **tüm kiracılar için tek**. Nesne depolamada firma başına
 ön ek/kova vermek kolay — DB-per-tenant felsefesiyle tutarlı hale gelir.
@@ -668,6 +726,27 @@ gelirse form bir kez doğru yapılır, iki kez değil.
 | `4b935a2` | G6 — kayıt silme (onaylı, gerçek silme, dosyalar da gider) |
 | `164ec04` | G8 — aynı konuma tekrar giriş uyarısı |
 | `94d8f13`→`7f34115` | **G9 — bir göreve çoklu usta (9 adım, 23 Tem canlıda)** |
+
+## Kapananlar (28 Temmuz 2026 — performans + güvenlik günü)
+
+| Commit | İş |
+|---|---|
+| `7e03746` | **C6** ölçüm kaydı (nginx `$request_time` + gunicorn `--access-logfile`) · **C7** gthread 3→12 eşzamanlı, `proxy_request_buffering on`, push.js sayfa başına POST atmayı bıraktı |
+| `e4d8a4d` | **C10** `/media/` yetkilendirme (X-Accel) · **C11** disk uyarısı · **C13** medya yedeği haftalık |
+| `f6788c7` `86c1ae8` | **C8** görsel türevleri — orijinal korunur; `turevleri_uret` komutu (firma alias'ı kaydı düzeltmesi dahil) |
+| `4e2038e` | C8: `goster` türevi kaldırıldı (müşterisi yoktu ve **orijinalden büyük çıkıyordu**) + boyut koruması |
+| `d16184f` | **C15** arka plan iş parçacığı **yanlış veritabanına yazıyordu** — `tenant.arkaplan_calistir` |
+| `05d5df0` | **C14** Görev Ata N+1 — kişi başına 5 sorgu kaldırıldı (87→31, kişi sayısıyla büyümüyor) |
+
+**28 Tem'in dersi bir öncekiyle aynı sınıftan:** bulunan hataların hepsi *sessiz*di.
+Türev üretimi hiç çalışmıyordu (`ContentFile(name=None)` → `AttributeError` → `except`
+yutuyor), "küçültme" fotoğrafı **büyütüyordu**, arka plan iş parçacığı **yanlış
+veritabanını** siliyordu, `turevleri_uret --firma` alias'ı kaydetmediği için düşecekti.
+Hiçbiri çökmüyor, hiçbiri hata vermiyordu.
+
+**Ve asıl ders: ÖNCE ÖLÇÜM.** C6 ilk iş yapıldığı için C14'ün teşhisi tahmin değil
+kanıt oldu (`sure == upstream` → sorun ağda değil Django'da). Testin diş taşıdığı da
+kanıtlandı: prefetch geçici kaldırılıp koşuldu, kırmızı yandı (87 not less than 40).
 
 **Öğrenilen desen:** bulunan hataların neredeyse hepsi *sessiz*di — çökmüyor, hata
 vermiyor, sadece yanlış sonuç veriyorlardı. `distinct()` çalışmıyordu, kapanış zamanı
