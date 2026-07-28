@@ -7,8 +7,9 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 ## ⏭️ BURADAN DEVAM ET
 
-> **Bekleyen deploy YOK.** 28 Tem'de **5 deploy** yapıldı, hepsi doğrulandı.
-> Yerel `main` = canlı = `05d5df0`. 371 test iki turda yeşil.
+> **Bekleyen KOD deploy'u YOK.** 28 Tem'de **5 deploy** yapıldı, hepsi doğrulandı.
+> Canlıdaki kod = `05d5df0`. Yerel `main` bunun üstünde yalnız **belge commit'leri**
+> taşır (kod birebir aynı, deploy gerekmez). 371 test iki turda yeşil.
 >
 > **Sıradaki iş: C17 — ONAY BEKLİYOR.** Görev Ata sayfası 1.269 `<option>` basıyor
 > (48 KB HTML, ölçüldü: 174 ms tarayıcı yükü). Sunucu tarafı bitti (0,221 sn) ama
@@ -75,6 +76,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 |---|---|---|
 | **C17 — Görev Ata 1.269 option** | ⬅️ **ONAY BEKLİYOR** — "C17 mi, G5 mi?" sorusu açık | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI, widget'ın hepsini basması gerekmiyor — daraltmayı zaten JS yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 saat |
 | **C16 — gunicorn log gürültüsü** | C17 ile aynı deploy'a binebilir | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri, bugünkü işlerden DEĞİL). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm: `--no-control-socket`. **Davranış değişikliği SIFIR** (özellik zaten hiç çalışmıyor). `/home/santiye` açmak tercih EDİLMEDİ: o, şu an kapalı bir özelliği AÇAR. 10 dk |
+| **C18 — Yük testi** | 💬 **KONUŞULACAK** — kullanıcı "listeye ekle ama gene konuşalım" dedi, ONAY YOK | Kullanıcının sorusu: *"1000 kullanıcı işlem yapsa sorun olur mu?"* **CEVABI BİLMİYORUZ** — hiç yük testi yapılmadı. Bugünkü en yoğun an 2 kişiydi. C7 tavanı 3→12 eşzamanlı isteğe çıkardı ama bu hesap, ölçüm değil. Sanal kullanıcılarla kademeli yük bindirip "kaç eşzamanlı kullanıcıda süre bozuluyor" eğrisini çıkarmak ~1 saat. Sonuç, sunucuyu ne zaman büyütmek gerektiğini **rakamla** söyler. **Not:** 1000 kayıtlı kullanıcı ≠ 1000 eşzamanlı (tepe saatte genelde %5-10'u). Ertelenen **C3** maddesiyle aynı konu — birleştirilebilir |
 | **Sahipsiz 24 medya dosyası** | Karar sende | ~15 MB, hiçbir kayıt göstermiyor, C10'dan sonra açılamıyor da. Silme DİKKATLİ yapılmalı: "veritabanında yok" her zaman "çöp" demek değil — önce kuru çalışmayla listelenip gözden geçirilmeli |
 | **Gerçek app** (App Store/Play) | Kullanıcı **TWA mı Capacitor mı** seçince | Uygulamayı mağazadan indirilebilir gerçek app yapmak. Kullanıcı "es geçme" dedi. Bkz. memory `gercek-app-plani` |
 | **Sentry** (hata izleme) | Canlı test / 1000 kullanıcı öncesi; "veriler gerçek" gününde ZORUNLU | Hataları kullanıcı söylemeden otomatik yakalamak. sentry.io'da hesap + DSN gerek |
@@ -92,7 +94,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 | İş | Ne işe yarar |
 |---|---|
-| **`/media/` yetkilendirme** | ŞU AN AÇIK: yüklenen tüm foto/video girişsiz açılabiliyor (güvenlik açığı) |
+| ~~`/media/` yetkilendirme~~ ✅ | **BİTTİ — C10, 28 Tem canlıda.** Bu kapı maddesi kapandı; artık giriş yapmayan hiçbir dosyayı açamıyor, kullanıcı da yalnız panelde görebildiği kayıtların medyasını görüyor |
 | **Sentry** | Yukarıda |
 | **`/security-review` bir kez** | Görünürlük/izolasyon kodunu güvenlik gözüyle taramak |
 | **`SECRET_KEY` döndür** | `local_settings.py`'ye taşı; şu an `settings.py`'de gömülü `django-insecure-` |
@@ -103,7 +105,8 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 | İş | Ne zaman geri gelir | Ne işe yarar |
 |---|---|---|
-| **Medya nesne depolamaya (S3/benzeri)** | Disk %60'a yaklaşınca ya da ikinci firmadan önce | Foto/video sunucu diskini doldurmasın. **Asıl büyüten video** (sıkıştırılmıyor, 200 MB'a kadar). Kaba hesap: gerçek kullanımda **tek firma ~95 GB/yıl**, boş disk 47 GB → ~6 ayda dolar. Yedek de medyayı aldığı için diski daha da hızlı şişirir. Ayrıntı aşağıda |
+| **Disk büyütme / depolama sunucusu** | Disk %60'a gelince (bugün **%15**) — C11 uyarıyı `SON_DURUM.txt`'ye düşürecek | ⭐ **KULLANICININ SEÇTİĞİ ÇÖZÜM:** "işlemcisi kötü ama diski devasa olan bir depolama sunucusu alırız". Kod değişikliği **sıfır**. ⚠️ Depolama sunucusu da bir **dosya sistemi** olacağı için C10'un X-Accel çözümü o gün de çalışır — presigned URL'e geçmek GEREKMEZ |
+| **Medya nesne depolamaya (S3)** | ⬇️ **GÜNDEMDEN DÜŞTÜ** — yukarıdaki çözüm tercih edildi. Muhtemelen hiç gelmeyecek | Kullanıcı "canımı sıktı" dedi, alternatifler sunuldu. Sıra: disk izleme (C11 ✅) → yedek ayrımı (C13 ✅) → **disk büyütme** → nesne depolama EN SON. KVKK engeli de var (fotoğrafta daire adresi + hak sahibi adı; yurt dışı bölge hukuki karar). Bkz. memory `medya-bozulmaz-karari` |
 | CI — GitHub Actions | Uzak repo kurulunca (kullanıcı istemedi) | Her push'ta testleri otomatik koşmak |
 | PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
 | django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
@@ -156,16 +159,21 @@ bozuk olduğu fark edilmez.
 **Deploy kuralı (28 Tem'de kararlaştırıldı):** migration varsa ya da sunucu ayarı
 değişiyorsa ya da gözle bakılacak görünür değişiklik varsa **ayrı deploy**.
 Görünmez düzeltmeler toplanabilir, ama **üçten fazlasını bir arada indirme**.
+
+### Önceki dönem (referans)
+
+| | Durum |
+|---|---|
 | **📄 `TEKNIK_OZET.md`** | 28 Tem: kod tabanı baştan sona tarandı, dışarıya verilebilir tam teknik doküman çıkarıldı (27 model, 14 view modülü, multi-tenant kurgusu, 12 teknik borç). Mimari analiz için kullanıcı istedi |
-| **⚠️ Canlı nginx ≠ depo şablonu** | 28 Tem'de canlı ayar **elle** düzenlendi (yedek + `nginx -t` + reload). Depodaki `deploy/nginx-santiye.conf` aynı içeriği taşıyor ama **certbot'un SSL satırları onda YOK** — olduğu gibi indirilirse site HTTPS'ten düşer. Şablon yalnız **sıfır kurulum** içindir |
-| **✅ nginx deploy** | 28 Tem: gzip_types + `/static/` nginx'ten + 30 gün önbellek. `styles.css` 69.755 → **20.340 bayt**. Başlıklarla doğrulandı. Yedek: `santiye.yedek-2026-07-28_1120` |
+| **⚠️ Canlı nginx ≠ depo şablonu** | Canlı ayar **elle** düzenlendi (yedek + `nginx -t` + reload). Depodaki `deploy/nginx-santiye.conf` aynı içeriği taşıyor ama **certbot'un SSL satırları onda YOK** — olduğu gibi indirilirse site HTTPS'ten düşer. Şablon yalnız **sıfır kurulum** içindir. 28 Tem'deki iki nginx işi de (`c6_c7_uygula.sh`, `c10_uygula.sh`) bu yüzden şablonu KOPYALAMAZ, canlı dosyayı temel alıp üzerine ekler |
+| **✅ nginx deploy** | 28 Tem sabahı: gzip_types + `/static/` nginx'ten + 30 gün önbellek. `styles.css` 69.755 → **20.340 bayt**. Başlıklarla doğrulandı. Yedek: `santiye.yedek-2026-07-28_1120` |
 | **✅ PWA/panel deploy** | 25 Tem `489f43a`: vitrin/yönetim ProjeYS ikonu (bulanık favicon çözüldü), `projeys.com`'da bayat SW temizliği, Görev Ata ustalar **panelden seçilir**. Doğrulandı: ikon 200, `usta-panel`×18, `st-v6`. **Gözle bakılmadı** (aşağıda) |
 | **✅ 4 düzeltme deploy** | 25 Tem `979b6d5`: (1) Görev Ata bilgi kutusu metni düzeldi, (2) formda şantiye öne alındı, (3) daire/blok **doğal sıralama** (`1,2,3…10,11`), (4) admin+şef **şifre sıfırlama** (eski şifre sormadan). Doğrulandı: sunucuda `dogal_anahtar`×5 + "Yeni Parola"×1. 97 test 2 tur yeşil. **Gözle bakılmadı** (aşağıda) |
 | **✅ Vitrin deploy** | 25 Tem `97950f0`: koyu tema, animasyonlu ProjeYS markası, ızgara+tik logosu, `projeyonsis@gmail.com`. Yalnız `vitrin.html`+`vitrin.css`. Doğrulandı. **Gözle bakılmadı** |
 | **✅ Deploy** | 23 Tem: `0027_coklu_usta` + `0028_temsilci_ustalari_tasi` → `[X]` (3 DB: default, master, intek). Servis `active`, site `302`. Canlı dosyalar `HEAD` ile karşılaştırılarak doğrulandı |
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
-| **Testler** | **328 test**, iki turda da yeşil (28 Tem) |
-| **Canlı veri** | 28 Tem: kullanıcı **sunum için gerçek/geçmiş veri giriyor — giriş SÜRÜYOR, sayılar artıyor.** Gün içi seyir: kusur 1→23→**31**, kullanıcı 15→27→**30**, CİMER 0→**1**, görsel 1→**11**. (Anlık sayı için canlıdan bak, buradaki rakam bayatlar.) **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
+| **Testler** | **371 test**, iki turda da yeşil (28 Tem gecesi) |
+| **Canlı veri** | 28 Tem gecesi veritabanından SAYILDI: **1.078 daire · 69 blok · 6 ada · 31 mahal · 32 kullanıcı · 34 kusur**. Medya 24 MB / 48 dosya (**video 0**, 24 dosya sahipsiz). Disk %15. (Anlık sayı için canlıdan bak, buradaki rakam bayatlar — **ve log'dan değil veritabanından say**, bkz. yukarıdaki ders.) **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
 | **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
@@ -313,7 +321,7 @@ gzip'ten fayda görmez — kayıp yok.
 **Küçük artık:** nginx varsayılan `gzip_comp_level` 1; seviye 5 ile `styles.css`
 20.340 → ~14 KB olur. Yapılmadı, tek satır.
 
-#### 🔄 Font Awesome içeri alındı — KODDA HAZIR, CANLIYA İNMEDİ
+#### ✅ Font Awesome içeri alındı — 28 Tem CANLIDA (doğrulandı: 200 + gzip, `sw.js` **st-v8**)
 
 Ölçüm: cdnjs **577 ms** (kendi sunucumuz 140 ms) ve **render'ı bloke eden** bir
 stylesheet — "takılma/donma" hissini en iyi bu açıklıyor. Ayrıca cdnjs erişilemezse
@@ -330,11 +338,12 @@ uygulama ikonsuz açılıyordu.
 - Şablonlarda **eski v4 stili ikon yok** (`class="fa fa-…"`), yalnız `fa-solid` (438)
   + `fa-regular` (14) → uyumsuzluk riski yok. `brands` hiç kullanılmıyor ama fontu
   yine de kondu (tarayıcı kullanılmayan fontu indirmez, ileride biri kullanırsa kırılmaz).
-- `sw.js` `SURUM` → **`st-v7`**. Teknik olarak zorunlu değildi (yeni adres hiçbir
+- `sw.js` `SURUM` → `st-v7` (sonra C7'de push.js değişince **`st-v8`** oldu; canlıdaki
+  değer budur). Teknik olarak zorunlu değildi (yeni adres hiçbir
   önbellekte yok); **bilerek** yapıldı — sürüm artınca `activate` eski kabuk önbelleğini
   siler, bu da yavaşlığın 1 numaralı şüphelisi olan bayat SW'yi tüm cihazlarda
   temizlemenin en ucuz yolu.
-- **328 test, iki turda da yeşil.**
+- **O gün 328 test iki turda yeşildi; gün sonunda 371'e çıktı.**
 
 **⚠️ Deploy `systemctl restart santiye` ister → uçuşan istekler düşer. Kullanıcı veri
 girişindeyken YAPILMAZ; "dur" dediğinde inecek.**
