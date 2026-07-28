@@ -84,15 +84,30 @@ runuser -u postgres -- pg_dumpall --roles-only | gzip > "$ROL_DOSYASI"
 dogrula "$ROL_DOSYASI" 200 'ROLE' 'roller'
 
 # Yuklenen dosyalar (kusur/CIMER gorselleri, video kanitlari).
-# Asgari boyut yok: yeni kurulumda media gercekten bos olabilir. Bunun yerine
-# tar'in kendi butunluk kontrolu yapilir.
-MEDIA_DOSYASI="$YEDEK_DIZIN/media_$TS.tar.gz"
-tar -czf "$MEDIA_DOSYASI" -C /opt/santiye media
-if ! tar -tzf "$MEDIA_DOSYASI" >/dev/null 2>&1; then
-  RAPOR="$RAPOR\n  HATA: media — arsiv okunamiyor"
-  HATA=$((HATA + 1))
+#
+# --- C13: MEDYA HAFTALIK, GUNLUK DEGIL (28 Tem) ---
+# Onceden her gun aliniyordu ve 14 gun saklaniyordu -> medya diskte 15 kez
+# duruyordu (1 asil + 14 yedek). Yani medya buyudukce disk 15 KAT hizli doluyordu;
+# olculdu: 24 MB'lik medyaya karsilik yedek dizini 330 MB.
+# Medya DEGISMEZ veridir (yuklenen dosyanin uzerine yazilmaz), bu yuzden gunluk
+# kopyalamanin karsiligi yok. Pazar gunleri alinir; 14 gunluk temizlikle elde
+# daima 2 kopya kalir.
+# ILK CALISMA ISTISNASI: hic medya yedegi yoksa gun beklemeden bir tane alinir —
+# yoksa yeni kurulan sunucu pazara kadar yedeksiz kalirdi.
+MEDIA_VAR=$(find "$YEDEK_DIZIN" -name 'media_*.tar.gz' -print -quit 2>/dev/null)
+if [ "$(date +%u)" -eq 7 ] || [ -z "$MEDIA_VAR" ]; then
+  # Asgari boyut yok: yeni kurulumda media gercekten bos olabilir. Bunun yerine
+  # tar'in kendi butunluk kontrolu yapilir.
+  MEDIA_DOSYASI="$YEDEK_DIZIN/media_$TS.tar.gz"
+  tar -czf "$MEDIA_DOSYASI" -C /opt/santiye media
+  if ! tar -tzf "$MEDIA_DOSYASI" >/dev/null 2>&1; then
+    RAPOR="$RAPOR\n  HATA: media — arsiv okunamiyor"
+    HATA=$((HATA + 1))
+  else
+    RAPOR="$RAPOR\n  OK: media ($(stat -c %s "$MEDIA_DOSYASI") byte)"
+  fi
 else
-  RAPOR="$RAPOR\n  OK: media ($(stat -c %s "$MEDIA_DOSYASI") byte)"
+  RAPOR="$RAPOR\n  ATLANDI: media (haftalik — pazar gunu alinir)"
 fi
 
 # ---- Temizlik: YALNIZCA her sey basariliysa. ----
@@ -106,10 +121,30 @@ else
   RAPOR="$RAPOR\n  TEMIZLIK ATLANDI — hata varken eski yedek silinmez"
 fi
 
+# ---- C11: DISK IZLEME (28 Tem) ----
+# Amac: "nesne depolamaya ne zaman gecmeli / diski ne zaman buyutmeli" karari
+# TAHMINLE degil GERCEK VERIYLE verilsin. 28 Tem'de disk %15'ti (57 GB'in 8,1 GB'i)
+# ve medya 24 MB idi; buyume hizi bilinmiyordu, tum hesaplar varsayima dayaniyordu.
+# Esik %60: bu noktada hala rahat hareket alani var (disk buyutme, medya tasima).
+# Bu bir UYARIDIR, hata degil — yedek basarili sayilmaya devam eder ve cikis kodu
+# 0 kalir. Aksi halde disk dolmaya basladigi gun yedek "basarisiz" gorunur ve
+# 14 gunluk temizlik durur; yani disk sorunu YEDEK sorununa donusurdu.
+DISK_ESIK=60
+DISK_YUZDE=$(df --output=pcent / 2>/dev/null | tail -1 | tr -dc '0-9')
+[ -z "$DISK_YUZDE" ] && DISK_YUZDE=0
+MEDYA_BOYUT=$(du -sh /opt/santiye/media 2>/dev/null | cut -f1)
+
+DISK_SATIRI="disk: %$DISK_YUZDE (esik %$DISK_ESIK) · medya: ${MEDYA_BOYUT:-?}"
+if [ "$DISK_YUZDE" -ge "$DISK_ESIK" ]; then
+  DISK_SATIRI="UYARI: DISK %$DISK_YUZDE — esik %$DISK_ESIK asildi. Diski buyutme ya da medyayi tasima zamani. (medya: ${MEDYA_BOYUT:-?})"
+fi
+
 # Durum dosyasi: disaridan izlenebilsin diye ilk satir tek kelime.
 # 'BASARILI' degilse bir sorun var demektir.
+# Disk satiri IKINCI siradadir; `head -2 SON_DURUM.txt` hem sonucu hem diski verir.
 {
   if [ "$HATA" -eq 0 ]; then echo "BASARILI"; else echo "HATALI"; fi
+  echo "$DISK_SATIRI"
   echo "tarih: $(date -Is)"
   echo "hata sayisi: $HATA"
   echo -e "$RAPOR"

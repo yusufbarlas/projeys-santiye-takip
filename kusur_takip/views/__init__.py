@@ -27,3 +27,4 @@ from .raporlar import *  # noqa: F401,F403
 from .bildirim import *  # noqa: F401,F403
 from .personel import *  # noqa: F401,F403
 from .talep import *  # noqa: F401,F403
+from .medya import *  # noqa: F401,F403

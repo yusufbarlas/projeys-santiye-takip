@@ -213,6 +213,99 @@ def creatable_santiyeler(user):
     return Santiye.objects.filter(id__in=ids, is_active=True)
 
 
+# --- YÜKLENEN DOSYALARIN GÖRÜNÜRLÜĞÜ (C10) ---
+#
+# 23 Tem'de bulundu: /media/ altındaki TÜM fotoğraf ve videolar hiçbir yetki
+# kontrolünden geçmeden sunuluyordu — adresi bilen giriş bile yapmadan açabiliyordu.
+# Üstelik MEDIA_ROOT tüm kiracılar için TEK olduğundan bu, firmalar arasında da
+# geçerliydi.
+#
+# KURAL: dosyanın görünürlüğü, BAĞLI OLDUĞU KAYDIN görünürlüğüdür. Buraya ayrı bir
+# yetki mantığı YAZILMAZ; yoldan sahibi kayda gidilir ve karar yine
+# gorunur_kusurlar/gorunur_cimerler'e sorulur. Ayrı yazılsaydı iki kural zamanla
+# ayrışır ve panelde görünmeyen bir kaydın fotoğrafı açılabilir hale gelirdi —
+# bu projede tam olarak bu sınıftan bir hata yaşandı (dışa aktarım uçları).
+#
+# KİRACI İZOLASYONU BEDAVA GELİR: aşağıdaki sorgular aktif firma veritabanında
+# çalışır (bkz. tenant.py). Başka firmanın dosyası bu DB'de bulunamaz, dolayısıyla
+# erişim kendiliğinden reddedilir.
+
+def _medya_klasoru(yol):
+    """'kusurlar/baslangic/foto.jpg' -> 'kusurlar/baslangic/'"""
+    return yol.rsplit('/', 1)[0] + '/' if '/' in yol else ''
+
+
+def _kusur_medya_haritasi():
+    """Klasör -> [(model, dosya alanı, kayıt id alanı)]. `upload_to` ile BİREBİR aynı
+    olmalı; yeni bir medya alanı eklenirse buraya da eklenmelidir (test korur).
+
+    Ayrımı sondaki '/' yapar: 'kusurlar/baslangic/' ile 'kusurlar/baslangic_kanit/'
+    farklı anahtarlardır."""
+    from ..models import (KusurIlkGorseli, KusurOnarimGorseli, KusurKontrolGorseli,
+                          KusurBaslangicKaniti, CimerSikayetIlkGorseli,
+                          CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli,
+                          CimerSikayetBaslangicKaniti)
+    return {
+        # --- Kusur ---
+        'kusurlar/baslangic/':        ('kusur', [(Kusur, 'initial_image', 'id'),
+                                                 (KusurIlkGorseli, 'image', 'defect_id')]),
+        'kusurlar/tamamlanan/':       ('kusur', [(Kusur, 'completed_image', 'id'),
+                                                 (KusurOnarimGorseli, 'image', 'defect_id')]),
+        'kusurlar/tamamlanan_video/': ('kusur', [(KusurOnarimGorseli, 'video', 'defect_id')]),
+        'kusurlar/kontrol/':          ('kusur', [(KusurKontrolGorseli, 'image', 'defect_id')]),
+        'kusurlar/baslangic_kanit/':  ('kusur', [(KusurBaslangicKaniti, 'image', 'defect_id')]),
+        'kusurlar/baslangic_video/':  ('kusur', [(KusurBaslangicKaniti, 'video', 'defect_id')]),
+        # --- CİMER (ikiz) ---
+        'cimer/baslangic/':           ('cimer', [(CimerSikayetIlkGorseli, 'image', 'defect_id')]),
+        'cimer/tamamlanan/':          ('cimer', [(CimerSikayetOnarimGorseli, 'image', 'defect_id')]),
+        'cimer/tamamlanan_video/':    ('cimer', [(CimerSikayetOnarimGorseli, 'video', 'defect_id')]),
+        'cimer/kontrol/':             ('cimer', [(CimerSikayetKontrolGorseli, 'image', 'defect_id')]),
+        'cimer/baslangic_kanit/':     ('cimer', [(CimerSikayetBaslangicKaniti, 'image', 'defect_id')]),
+        'cimer/baslangic_video/':     ('cimer', [(CimerSikayetBaslangicKaniti, 'video', 'defect_id')]),
+    }
+
+
+def medya_erisebilir(user, yol):
+    """`yol` (MEDIA_ROOT'a göreli) bu kullanıcıya açık mı?
+
+    Bilinmeyen/eşleşmeyen yol için False döner — yani varsayılan KAPALIDIR.
+    Yeni bir medya alanı eklenip haritaya yazılmazsa dosya açılmaz; sessizce
+    herkese açılmaktansa görünmemesi doğru olan davranıştır."""
+    if not user.is_authenticated:
+        return False
+
+    klasor = _medya_klasoru(yol)
+
+    # 1) Kusur / CİMER medyası: kararı kaydın görünürlüğü verir.
+    kayit = _kusur_medya_haritasi().get(klasor)
+    if kayit:
+        tur, kaynaklar = kayit
+        for model, dosya_alani, id_alani in kaynaklar:
+            kayit_id = (model.objects.filter(**{dosya_alani: yol})
+                        .values_list(id_alani, flat=True).first())
+            if kayit_id:
+                gorunur = gorunur_kusurlar(user) if tur == 'kusur' else gorunur_cimerler(user)
+                return gorunur.filter(pk=kayit_id).exists()
+        return False
+
+    # 2) Şantiye kapağı: o şantiyeyi görebilen görebilir.
+    if klasor == 'santiyeler/kapak/':
+        santiye_id = Santiye.objects.filter(kapak=yol).values_list('id', flat=True).first()
+        if not santiye_id:
+            return False
+        ids = visible_santiye_ids(user)
+        return ids is None or santiye_id in ids
+
+    # 3) Personel fotoğrafı: aynı firmanın giriş yapmış kullanıcısı görebilir.
+    #    (Ekip listelerinde zaten birbirlerine gösteriliyor. Sorgu aktif firma
+    #    veritabanında çalıştığı için başka firmanın dosyası bulunamaz.)
+    if klasor == 'personel/':
+        from ..models import UserProfile
+        return UserProfile.objects.filter(foto=yol).exists()
+
+    return False
+
+
 # Sadece Yönetici (admin) erişimi için Mixin
 class AdminRequiredMixin(UserPassesTestMixin):
     def test_func(self):
