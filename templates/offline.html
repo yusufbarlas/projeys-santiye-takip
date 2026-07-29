@@ -1,10 +1,10 @@
-{% load static %}<!DOCTYPE html>
+{% load static cache_bust %}<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Çevrimdışı · Şantiye Takip</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static_v 'css/styles.css' %}">
     <style>
         .cd-kutu { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
                    justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }
@@ -16,7 +16,7 @@
 </head>
 <body>
     <div class="cd-kutu">
-        <img class="cd-ikon" src="{% static 'icons/icon-192.png' %}" alt="Şantiye Takip">
+        <img class="cd-ikon" src="{% static_v 'icons/icon-192.png' %}" alt="Şantiye Takip">
         <h1>Çevrimdışısınız</h1>
         <p>İnternet bağlantısı bulunamadı. Bağlantı gelince sayfayı yenileyin —
            kaydettiğiniz veriler için internet gerekir.</p>

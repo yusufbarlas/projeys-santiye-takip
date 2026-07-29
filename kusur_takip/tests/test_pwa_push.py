@@ -49,6 +49,86 @@ class PWATest(TestCase):
         self.assertContains(r, 'apple-touch-icon')
 
 
+class OnbellekSurumlemeTest(TestCase):
+    """O6 — service worker önbelleği damgalı adresle çalışmalı.
+
+    Korunan hata: `cache.match(istek, { ignoreSearch: true })` adresin ?v=<mtime>
+    damgasını YOK SAYIYORDU. Sonuç: styles.css değişip adresi değiştiği hâlde
+    service worker eski kopyayı "aynı dosya" sanıp vermeye devam ediyor, yeni
+    tasarım kullanıcıya HİÇ ulaşmıyordu. Tek çare `SURUM`'u elle artırıp tüm
+    kabuğu silmekti — bir dosya değişince her şeyin yeniden inmesinin sebebi buydu.
+
+    Bu testler iki şeyi korur: (1) ignoreSearch geri gelmesin, (2) kullanıcıya
+    giden her statik adres damgalı olsun — damgasız kalan bir varlık sessizce
+    bayatlar ve bunu kimse fark etmez.
+    """
+
+    def setUp(self):
+        self.client = Client()
+
+    def _sw(self):
+        return self.client.get(reverse('service_worker')).content.decode()
+
+    def _sw_kod(self):
+        """sw.js'in yalnız KODU — açıklama satırları atılmış.
+
+        Gerekli, çünkü dosyanın başındaki O6 açıklaması hatayı anlatabilmek için
+        'ignoreSearch' kelimesini kaçınılmaz olarak yazıyor. Ham metinde arama
+        yapan bir test, açıklamayı kusur sanıp kalıcı olarak kırmızı kalırdı.
+        """
+        return '\n'.join(
+            s for s in self._sw().splitlines() if not s.strip().startswith('//')
+        )
+
+    def test_ignoresearch_kullanilmaz(self):
+        """ignoreSearch damgayı yok sayar → kalıcı bayatlama. Asla geri gelmemeli."""
+        self.assertNotIn('ignoreSearch', self._sw_kod())
+
+    def test_cekirdek_varliklar_damgali(self):
+        """Önden saklanan çekirdek damgasız olursa bir daha hiç tazelenmez."""
+        kod = self._sw_kod()
+        for varlik in ('css/styles.css', 'icons/icon-192.png', 'icons/icon-512.png'):
+            satirlar = [s for s in kod.splitlines() if varlik in s]
+            self.assertTrue(satirlar, f'{varlik} çekirdekte bulunamadı')
+            for s in satirlar:
+                self.assertIn('?v=', s, f'{varlik} damgasız — sessizce bayatlar')
+
+    def test_sw_damgasi_dosyanin_gercek_damgasiyla_ayni(self):
+        """sw.js içindeki damga `static_v`'nin ürettiğiyle birebir aynı olmalı.
+
+        Bu eşitlik, service worker'ın KENDİ KENDİNİ sürümlemesini sağlar: styles.css
+        değişince damga değişir, damga sw.js'in içinde olduğu için sw.js'in baytları
+        değişir, tarayıcı farkı görüp yeni service worker'ı kendiliğinden kurar.
+        Elle `SURUM` artırma zorunluluğunu ortadan kaldıran mekanizma budur.
+        """
+        from kusur_takip.templatetags.cache_bust import static_v
+        beklenen = static_v('css/styles.css')
+        self.assertIn('?v=', beklenen, 'static_v damga üretmedi — dosya yolu yanlış olabilir')
+        self.assertIn(beklenen, self._sw())
+
+    def test_eski_surum_temizligi_var(self):
+        """Birebir eşleşmede her sürüm ayrı kayıt olur; temizlenmezse önbellek şişer."""
+        self.assertIn('eskiSurumleriBirak', self._sw())
+
+    def test_manifest_ikonlari_damgali(self):
+        import json
+        veri = json.loads(self.client.get(reverse('manifest')).content.decode())
+        for ikon in veri['icons']:
+            self.assertIn('?v=', ikon['src'], f"{ikon['src']} damgasız")
+
+    def test_offline_sayfasi_damgali_statik_kullanir(self):
+        """Çevrimdışı sayfası da önbellekten gelir; damgasız CSS'i sonsuza dek bayat kalır."""
+        icerik = self.client.get(reverse('offline')).content.decode()
+        self.assertIn('css/styles.css?v=', icerik)
+        self.assertIn('icons/icon-192.png?v=', icerik)
+
+    def test_base_apple_touch_icon_damgali(self):
+        User.objects.create_superuser('admin_v', 'v@v.com', 'Sifre12345!')
+        self.client.login(username='admin_v', password='Sifre12345!')
+        icerik = self.client.get(reverse('dashboard')).content.decode()
+        self.assertIn('apple-touch-icon.png?v=', icerik)
+
+
 
 class PushBildirimTest(TestCase):
     """Web push abonelik uçları + bildirim entegrasyonu.
