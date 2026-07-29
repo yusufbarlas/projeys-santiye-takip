@@ -3,25 +3,42 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 28 Temmuz 2026 gecesi — oturum sonu (kullanıcı dinlenmeye gitti)
+**Son güncelleme:** 29 Temmuz 2026 — oturum sonu (kullanıcı terminali kapattı)
 
 ## ⏭️ BURADAN DEVAM ET
 
-> **Bekleyen KOD deploy'u YOK.** 28 Tem'de **5 deploy** yapıldı, hepsi doğrulandı.
-> Canlıdaki kod = `05d5df0`. Yerel `main` bunun üstünde yalnız **belge commit'leri**
-> taşır (kod birebir aynı, deploy gerekmez). 371 test iki turda yeşil.
+> ### 🔴 BEKLEYEN DEPLOY VAR — canlı ile yerel AYNI DEĞİL
 >
-> **Sıradaki iş: C17 — ONAY BEKLİYOR.** Görev Ata sayfası 1.269 `<option>` basıyor
-> (48 KB HTML, ölçüldü: 174 ms tarayıcı yükü). Sunucu tarafı bitti (0,221 sn) ama
-> kullanıcı "diğerlerine göre hâlâ yavaş" diyor ve sebebi bu. Kullanıcı **onay
-> vermedi** — "C17 mi yoksa G5'e mi dönelim" sorusu açık.
+> | | Durum |
+> |---|---|
+> | **Canlıdaki kod** | `05d5df0` (28 Tem gecesi) |
+> | **Yerel `main`** | `b0c33ac` — **O6 canlıya İNMEDİ** |
+> | **Testler** | **378**, iki turda yeşil (29 Tem) |
+> | **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (**private**) — 29 Tem kuruldu |
 >
-> Yanında iki küçük iş var, C17 ile aynı deploy'a binebilir:
-> **C16** (gunicorn log gürültüsü, 10 dk) ve `YAPILACAKLAR.md` bakımı.
+> ### Sıradaki iş: **O1** (~20 dk) — kullanıcı FAZ 0'ı ONAYLADI
+>
+> O6 bitti ve commit'lendi ama **bilerek deploy edilmedi**: O1 ile aynı deploy'a
+> binecek. Gerekçe — bugünkü deploy `restart` kullanıyor ve uçuşan istekleri
+> düşürüyor; O1 tam da bunu düzeltiyor. İkisi birlikte inince **bu, kesinti içeren
+> SON deploy olur.**
 >
 > **Deploy'u kullanıcı `!` ile Git Bash'ten çalıştırır** (Claude'un yazma yapan
 > `ssh`'ı izin sınıflandırıcısınca bloklanıyor; salt-okunur `ssh` ve `curl` geçiyor —
-> doğrulamayı Claude yapabiliyor).
+> doğrulamayı Claude yapabiliyor). **`git push` de PowerShell'den ÇALIŞMAZ**
+> ("Could not resolve host", DNS sağlamken) — Git Bash'ten yapılır.
+
+### 🎯 29 Temmuz'da kararlaştırılan YÖN
+
+Kullanıcı "devops" derken **iki şey** istedi: **güvenlik** ve **akıcılık** (kesintisiz
+canlıya alma). 50 firma / çoklu kullanıcı ölçeği İSTEMEDİ. Bu yüzden:
+
+**YAPILMAYACAK:** Docker · Kubernetes · ikinci sunucu · blue-green · Terraform ·
+staging. Gerekçe: bunlar *çok sunucu* sorununu çözer; tek VDS'te karşılığı yok ve
+istenen kesintisizlik tek satırla (O1) elde ediliyor. Bunlar "5. firma" işleridir.
+
+**YAPILACAK:** O1-O6 (Operasyon serisi, aşağıda). Yeni seri açıldı çünkü
+**numaralar kimliktir** — mevcut C ve D numaraları bozulmadı.
 
 ### 📏 28 Tem'de ÖLÇÜLEN GERÇEK SAYILAR (tahmin değil)
 
@@ -70,24 +87,232 @@ kullanıcının **canlı testi**.
 Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, **ne zaman** ve
 **ne işe yaradığı** ile burada dursun; "nerde kaldık" denince hepsi önüne gelsin, unutmasın.
 
-## 🔴 AKTİF / KARAR BEKLEYEN
+# 🚦 FAZ PLANI — 29 Tem'de kullanıcıyla kararlaştırıldı
+
+Sıra ölçütü: **güvenlik + akıcılık**, hedef **canlı test**.
+
+## FAZ 0 — canlı testten ÖNCE (~4,5 saat) ✅ ONAYLANDI
+
+| Sıra | İş | Durum | Ne işe yarar | Sağlamlık |
+|---|---|---|---|---|
+| 1 | **O6** — PWA önbellek düzeltmesi | ✅ **BİTTİ** `b0c33ac` — deploy BEKLİYOR | Aşağıda ayrıntı | 🟢 8 test korur |
+| 2 | **O1** — `ExecReload` + HUP | ⬅️ **SIRADAKİ**, 20 dk | Aşağıda ayrıntı | 🟢 Çok yüksek |
+| 3 | **O2** — `yayinla.sh` | 1,5 sa | Aşağıda ayrıntı | 🟡→🟢 4 katlı emniyet |
+| 4 | **O3** — sahiplik ayrımı | 20 dk | Aşağıda ayrıntı | 🟢 Ayrım netse |
+| 5 | **C16** + **T4** | 30 dk | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
+| 6 | **C17** — Görev Ata option | 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+
+## FAZ 1 — 🎯 CANLI TEST
+
+Kullanıcının kendi elleriyle gerçek kullanım denemesi. **Ön koşul:** FAZ 0.
+
+## FAZ 2 — testten dönen geri bildirime göre
+
+| İş | Süre | Ne işe yarar |
+|---|---|---|
+| **O5** — CI (GitHub Actions) | 1 sa | Her push'ta 378 test otomatik; kırmızıysa deploy yok. **O2'den SONRA** olmalı |
+| **G5** — Kayıt düzenleme | 1,5 sa | Şef + kısım şefi, usta işe başlamadan kaydı düzeltebilsin |
+| **C18** — Yük testi | 1 sa | *"1000 kullanıcı kaldırır mı?"* — **cevabı BİLMİYORUZ** |
+
+## FAZ 3 — 🔐 "artık veriler gerçek" günü (hepsi ZORUNLU)
+
+Sentry · **O4** (yedek dışarı) · `/security-review` · `SECRET_KEY` döndür · D3 Gizlilik/Şartlar
+
+## FAZ 4 — büyüme (tetikçisi gelince)
+
+G10b · gerçek app (TWA/Capacitor) · sahipsiz 24 medya · C2 · C3 · C4 · D4 · D5 · D2 ·
+disk büyütme (%60'ta) · CLAUDE.md güncelleme
+
+---
+
+# 🔧 O SERİSİ — Operasyon (29 Tem'de açıldı)
+
+## O6 — PWA önbelleği ✅ BİTTİ (`b0c33ac`), DEPLOY BEKLİYOR
+
+**Sorun:** `sw.js`'te `cache.match(istek, { ignoreSearch: true })`. `static_v` her
+statiğe `?v=<mtime>` damgası basıyor — dosya değişince ADRES değişiyor. Ama
+`ignoreSearch` damgayı **yok saydığı** için service worker eski kopyayı "aynı dosya"
+sanıp vermeye devam ediyordu. **Kalıcı bayatlama.** Tek çıkış yolu `SURUM`'u elle
+artırıp TÜM kabuğu silmekti → *"her yeni şeyde PWA'yı yeniden indiriyoruz"* şikâyetinin
+sebebi buydu. Sessiz tarafı: sürümü artırmayı unutan kişi, değişikliğin kullanıcıya
+**hiç ulaşmadığını** fark etmiyordu.
+
+**Çözüm:** `ignoreSearch` kaldırıldı (birebir eşleşme) · `CEKIRDEK` artık `static_v`
+kullanıyor · damgalı adres → önce önbellek, damgasız → önbelleği ver + arkada tazele ·
+`eskiSurumleriBirak()` eski damgalı kopyaları düşürüyor · damga yayıldı
+(apple-touch-icon, `offline.html`, manifest ikonları, push ikonu).
+
+**Kazanç:** ⭐ **`SURUM` artık kendi kendine ilerliyor.** Damgalar `sw.js`'in İÇİNDE
+olduğu için varlık değişince `sw.js`'in baytları değişiyor → tarayıcı yeni SW'yi
+kendiliğinden kuruyor. Elle artırma zorunluluğu **bitti**, unutma hatası **bitti**,
+bir dosya değişince **yalnız o dosya** iniyor.
+
+**⚠️ `SURUM` st-v8 → st-v9 yapıldı, BİLEREK:** `ignoreSearch` döneminden kalan bozuk
+kopyalar cihazlarda duruyor. Bu sürüm inince **bir kez daha** tam kabuk yenilenmesi
+olacak — **sonuncusu.** Kullanıcıya söylendi.
+
+**Sağlamlık:** 8 yeni test (`OnbellekSurumlemeTest`). `ignoreSearch` geri gelirse ya da
+bir statik damgasız kalırsa test kırmızı olur. Testler açıklama satırlarını ayıklar
+(`_sw_kod()`) — yoksa hatayı ANLATAN yorum, hatanın kendisi sanılırdı.
+
+## O1 — `ExecReload` + HUP ⬅️ SIRADAKİ (20 dk)
+
+**Sorun:** `deploy/santiye.service`'te **`ExecReload` YOK** → tek seçenek `restart` →
+uçuşan istekler düşer. Bu yüzden *"kullanıcı veri girişindeyken deploy YAPILMAZ"* notu
+var. Canlı test tam da "kullanırken hata çıkacak, hemen düzeltilecek" demek.
+
+**Çözüm:** `ExecReload=/bin/kill -s HUP $MAINPID`. gunicorn master dinleyen soketi
+bırakmaz, eski worker'lar işini bitirir, yeniler yeni kodla açılır. **Kesinti pratikte sıfır.**
+
+**Ön koşul DOĞRULANDI:** `--preload` **yok** (`santiye.service:33-40`) → HUP yeni kodu
+alır. `--preload` olsaydı çalışmazdı. `--graceful-timeout 30` zaten var.
+
+**Sınırı (dürüstlük):** Bu, **migration kaynaklı** kesintiyi çözmez. Geriye uyumsuz
+şema değişikliğinde (sütun silme/ad değiştirme) eski worker'lar çöker. Çözümü betik
+değil **disiplin**: migration'ı ikiye böl (önce ekle → kod geçsin → sonra sil).
+`DEPLOY.md`'ye yazılacak.
+
+## O2 — `yayinla.sh` (1,5 sa) — TEK KOMUTLA DEPLOY
+
+Akış: **yedek al → gönder → temizleyerek aç → `compileall` → migrate → HUP →
+gerçekten indi mi doğrula → bozuksa otomatik geri al.**
+
+### ⚠️⚠️ TUZAK 1 — "silinenleri temizle" ÖLÜMCÜL olabilir
+
+`/opt/santiye` içinde **git'te olmayan** üç şey yaşıyor:
+
+```
+/opt/santiye/media/                       ← MEDIA_ROOT (settings.py:164) — TÜM foto/video kanıtı
+/opt/santiye/venv/                        ← 68 MB sanal ortam
+/opt/santiye/santiye_takip/local_settings.py  ← DB şifresi + SECRET_KEY + VAPID
+```
+
+Dikkatsiz bir `rsync --delete` bunları **çöp sayıp siler**: 1.078 dairenin tüm
+fotoğrafları gider, site veritabanına bağlanamaz.
+
+**ÇÖZÜM — dışlama listesi DEĞİL, ters mantık.** Dışlama yetersizdir; bir gün birini
+yazmayı unutursun ve fark etmezsin.
+
+> **Kural: betik yalnızca KENDİ indirdiği dosyayı silebilir.**
+
+Her deploy indirdiği dosyaların listesini sunucuda saklar (`.deploy-listesi`):
+`silinecekler = (önceki liste) − (bu liste)`. `media/`, `venv/`, `local_settings.py`
+hiçbir zaman listede olmadı → **matematiksel olarak** silme kümesine giremezler.
+
+**4 kat emniyet:**
+1. **İlk çalıştırma:** önceki liste yok → hiçbir şey silmez, sadece listeyi yazar
+2. **`--kuru` modu:** hiçbir şeye dokunmaz, "şunları silecektim" der. **İlk gerçek
+   kullanımdan ÖNCE kullanıcıyla birlikte okunacak**
+3. **Bekçi deseni:** silme kümesinde `media/`, `venv/`, `local_settings*`, `*.sql.gz`
+   geçerse **deploy tamamen durur** (olmaması gereken şey; olduysa bir hata var)
+4. **Sayı tavanı:** 50'den fazla dosya silinecekse durur ve sorar (normalde 0-3)
+
+Ayrıca **her deploy kendinden önce DB yedeği alır.**
+
+### ⚠️ TUZAK 2 — bkz. O3
+
+### `.pyc` ayrıntısı — `compileall` NEDEN var
+
+Kod dizini yazılamaz olunca Python `.pyc` yazamaz: **hata vermez, uyarı vermez,
+sessizce atlar.** Kötü olan yavaşlık değil **sessizliği** (bkz. `yedek.sh`'nin
+"SESSİZ BAŞARISIZLIK YASAK" kuralı). Sizde özellikle önemli çünkü
+`santiye.service:37` `--max-requests 1000` ile worker'ları düzenli yeniliyor →
+maliyet her gün ödenir.
+
+**Çözüm:** deploy sırası **1.** kod açılır (root) → **2.** `python -m compileall -q`
+(root) → **3.** izinler kilitlenir → **4.** HUP. `.pyc`'ler root tarafından üretilir,
+uygulama sadece okur.
+
+**Yanlış `.pyc` riski YOK:** Python her `.pyc`'ye kaynağın damgasını yazar; tutmazsa
+`.pyc`'yi yok sayıp kaynaktan derler → en kötü ihtimalle *yavaş*, **asla eski kod
+çalışmaz.** Öksüz `.pyc`'ler Python 3'te import edilmez (zararsız), yine de temizlenecek.
+
+**Alternatif `PYTHONDONTWRITEBYTECODE=1` ELENDİ:** sessizliği bitirir ama önbelleği
+kalıcı olarak kapatır — sorunu çözmek yerine kabullenmek olurdu.
+
+**⚠️ ÖLÇÜLMEDİ:** `compileall`'lı/`compileall`'sız worker açılış farkı **ölçülecek**,
+tahmin söylenmeyecek (28 Tem dersi).
+
+## O3 — Sahiplik ayrımı (20 dk)
+
+### ⚠️ TUZAK 2 — toptan `chown -R root` foto yüklemeyi KIRAR
+
+`media/` bu klasörün İÇİNDE ve Django oraya **yazmak zorunda**. Toptan chown →
+usta işi bitirir, foto yükler → "Permission denied" → kanıt yüklenemez, iş kapanamaz.
+
+**ÇÖZÜM — "kod okunur, veri yazılır" ayrımı:**
+
+| Yol | Sahip | İzin | Neden |
+|---|---|---|---|
+| `/opt/santiye/` (kod) | `root:santiye` | `755` — okur, **yazamaz** | Açık bulan kalıcı arka kapı bırakamaz |
+| `/opt/santiye/media/` | `santiye:santiye` | `775` — **yazar** | Yükleme çalışmaya devam eder |
+| `local_settings.py` | `root:santiye` | `640` — dünyaya kapalı | DB şifresi + SECRET_KEY + VAPID |
+| `venv/` | `root:santiye` | `755` | gunicorn buradan koşar |
+
+**Kabul testi:** `chown` sonrası ilk iş **fotoğraf yükleme denemesi**. Çalışmazsa geri alınır.
+
+## O4 — Yedeğin ikinci kopyası sunucu DIŞINA → FAZ 3
+
+**Kanıtlanmış bulgu:** `deploy/yedek.sh` çok iyi yazılmış (gzip bütünlüğü doğrulanıyor,
+sessiz başarısızlık yasak, temizlik yalnız her şey başarılıysa) **ama tek bir `rsync`/
+`rclone`/`scp` satırı yok** — yedekler `/opt/backups`'ta kalıyor. Tek çıkış yolu
+`DEPLOY.md:95`'teki **elle** komut.
+
+**⚠️ 29 Tem'de FİKİR DEĞİŞTİ — sebebiyle birlikte:** Sabah "en büyük risk, hemen yap"
+denmişti. İki şey bunu değiştirdi: (1) kod GitHub'a alındı → riskin *kod* yarısı kapandı,
+(2) veri kullanıcının kendi ifadesiyle **göstermelik** ("sadece sunum için"). Bugün
+sunucu ölse kaybedilen şey yeniden girilebilir demo verisi. Bu yüzden **FAZ 3'e**
+(Sentry ile aynı kapı) taşındı. Veri gerçekleşirse **derhal öne alınır.**
+
+### ❓ CEVAPSIZ SORU — O4 bunu bekliyor
+
+**Yedeğin ikinci kopyası nereye?** Seçenekler sunuldu, kullanıcı **cevaplamadı**:
+1. **Kendi bilgisayarına** — bedava, KVKK sorunu yok; ama bilgisayar açıkken çalışır
+2. **Şifreli bulut deposu** — tam otomatik, ayda birkaç dolar; şifreli olduğu için
+   KVKK riski büyük ölçüde kapanır
+3. **Türkiye'de ikinci sunucu** — en temiz, veri yurt dışına hiç çıkmaz, ek ücret
+
+**KVKK bağlamı:** fotoğraflarda daire adresi + hak sahibi adı + telefon var.
+TOKİ ile çalışan sistemde bu **hukuki** karar, teknik değil.
+
+## O5 — CI (GitHub Actions) → FAZ 2
+
+Her push'ta sanal makinede PostgreSQL + 378 test; kırmızıysa deploy adımı hiç çalışmaz.
+Kullanıcının kendi *"iki tur yeşil görmeden commit yok"* kuralını otomatikleştirir.
+**Ön koşulu O2** — CI'ın çağıracağı betiğin önce var olması gerekir.
+Private repo GitHub Free'de aylık 2.000 dakika Actions veriyor; test takımı ~7 dk.
+
+**⚠️ Risk:** yanlış kurulan CI **yanlış güven** verir (yeşil görünüp aslında koşmamak).
+
+---
+
+# 📋 TAM LİSTE — diğer işler
+
+## 🔴 KARAR BEKLEYEN
 
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
-| **C17 — Görev Ata 1.269 option** | ⬅️ **ONAY BEKLİYOR** — "C17 mi, G5 mi?" sorusu açık | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI, widget'ın hepsini basması gerekmiyor — daraltmayı zaten JS yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 saat |
-| **C16 — gunicorn log gürültüsü** | C17 ile aynı deploy'a binebilir | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri, bugünkü işlerden DEĞİL). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm: `--no-control-socket`. **Davranış değişikliği SIFIR** (özellik zaten hiç çalışmıyor). `/home/santiye` açmak tercih EDİLMEDİ: o, şu an kapalı bir özelliği AÇAR. 10 dk |
-| **C18 — Yük testi** | 💬 **KONUŞULACAK** — kullanıcı "listeye ekle ama gene konuşalım" dedi, ONAY YOK | Kullanıcının sorusu: *"1000 kullanıcı işlem yapsa sorun olur mu?"* **CEVABI BİLMİYORUZ** — hiç yük testi yapılmadı. Bugünkü en yoğun an 2 kişiydi. C7 tavanı 3→12 eşzamanlı isteğe çıkardı ama bu hesap, ölçüm değil. Sanal kullanıcılarla kademeli yük bindirip "kaç eşzamanlı kullanıcıda süre bozuluyor" eğrisini çıkarmak ~1 saat. Sonuç, sunucuyu ne zaman büyütmek gerektiğini **rakamla** söyler. **Not:** 1000 kayıtlı kullanıcı ≠ 1000 eşzamanlı (tepe saatte genelde %5-10'u). Ertelenen **C3** maddesiyle aynı konu — birleştirilebilir |
-| **Sahipsiz 24 medya dosyası** | Karar sende | ~15 MB, hiçbir kayıt göstermiyor, C10'dan sonra açılamıyor da. Silme DİKKATLİ yapılmalı: "veritabanında yok" her zaman "çöp" demek değil — önce kuru çalışmayla listelenip gözden geçirilmeli |
-| **Gerçek app** (App Store/Play) | Kullanıcı **TWA mı Capacitor mı** seçince | Uygulamayı mağazadan indirilebilir gerçek app yapmak. Kullanıcı "es geçme" dedi. Bkz. memory `gercek-app-plani` |
-| **Sentry** (hata izleme) | Canlı test / 1000 kullanıcı öncesi; "veriler gerçek" gününde ZORUNLU | Hataları kullanıcı söylemeden otomatik yakalamak. sentry.io'da hesap + DSN gerek |
-| ~~C5 yavaşlık~~ ✅ | **BİTTİ 28 Tem** | nginx gzip/önbellek + Font Awesome içeri + C6/C7/C8/C10/C14 — hepsi canlıda ve ölçüldü |
-| ~~C12 video sıkıştırma~~ ❌ | **İPTAL — kullanıcı kararı** | Video da sıkıştırılmayacak; medya kanıttır, bozulmaz. Disk sorunu olursa **depolama sunucusu** alınacak. Kullanıcı istemedikçe gündeme GETİRME |
+| **O4 yedek yeri** | ⬅️ **CEVAPSIZ** — yukarıdaki 3 seçenek | Sunucu ölse bile veri dursun |
+| **Gerçek app** (App Store/Play) | ⬅️ **CEVAPSIZ** — TWA mı Capacitor mı | Kullanıcı **"es geçme"** dedi. Bkz. memory `gercek-app-plani`. Şu an PWA |
+| **C18 — Yük testi** | 💬 KONUŞULACAK — "listeye ekle ama gene konuşalım", ONAY YOK | *"1000 kullanıcı işlem yapsa sorun olur mu?"* **CEVABI BİLMİYORUZ.** En yoğun an 2 kişiydi. C7 tavanı 3→12 yaptı ama bu **hesap, ölçüm değil**. ~1 sa. **Not:** 1000 kayıtlı ≠ 1000 eşzamanlı (tepede %5-10). Ertelenen **C3** ile aynı konu |
+| **Sahipsiz 24 medya dosyası** | Karar sende | ~15 MB, hiçbir kayıt göstermiyor. Silme DİKKATLİ: "veritabanında yok" ≠ "çöp" — önce kuru çalışma |
+| **Sentry** | FAZ 3'te ZORUNLU | Hataları kullanıcı söylemeden yakalamak. **Her oturum hatırlatılacak** |
+| ~~C5 yavaşlık~~ ✅ | BİTTİ 28 Tem | nginx gzip/önbellek + FA içeri + C6/C7/C8/C10/C14 |
+| ~~C12 video sıkıştırma~~ ❌ | İPTAL — kullanıcı kararı | Medya kanıttır, bozulmaz. Kullanıcı istemedikçe **gündeme GETİRME** |
+
+## 🟢 KÜÇÜK İŞLER
+
+| İş | Ne zaman | Ne işe yarar |
+|---|---|---|
+| **C16 — gunicorn log gürültüsü** | FAZ 0, T4 ile aynı deploy | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm `--no-control-socket`. **Davranış değişikliği SIFIR.** `/home/santiye` açmak tercih EDİLMEDİ (kapalı bir özelliği AÇAR). 10 dk |
+| **T4 — SQLite kalıntıları** | FAZ 0, C16 ile birlikte | `apps.py:4-16` WAL pragma sinyali + `apps.py:21-34` SQLite sürücü yaması + `apps.py:84-86` bağlantı + `SqliteEszamanlilikTest` + depodaki `db*.sqlite3`. Hepsi "SQLite değilse atla" korumalı → **bugün hiçbiri çalışmıyor**, ölü kod. Kazanç: `apps.py` küçülür, "atlandı" satırı kaybolur, yeni gelen SQLite kullanıldığını sanmaz. **20 dk, davranış değişikliği sıfır** |
+| **C17 — Görev Ata 1.269 option** | FAZ 0 son | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI; daraltmayı JS zaten yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 sa |
 
 ## 🟡 PLANLI GELİŞTİRME (G serisi)
 
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
-| **G5 — Kayıt düzenleme** | **Sıradaki** iş | Şef + kısım şefi, açılmış kusuru/CİMER'i (usta işe başlamadan) düzeltebilsin |
+| **G5 — Kayıt düzenleme** | **FAZ 2** (canlı testten SONRA) | Şef + kısım şefi, açılmış kusuru/CİMER'i (usta işe başlamadan) düzeltebilsin. ⚠️ 29 Tem'de testten SONRAYA alındı: testin daha acil bir şey göstermesi muhtemel |
 | **G10b — Tam zaman tüneli** | En son (additive) | Kusur altında ilk tespitten son cevaba her şey forum gibi; hiçbir şey silinmez |
 
 ## 🟠 GERÇEK VERİ KAPISI — "artık veriler gerçek" dendiği gün ZORUNLU
@@ -107,7 +332,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 |---|---|---|
 | **Disk büyütme / depolama sunucusu** | Disk %60'a gelince (bugün **%15**) — C11 uyarıyı `SON_DURUM.txt`'ye düşürecek | ⭐ **KULLANICININ SEÇTİĞİ ÇÖZÜM:** "işlemcisi kötü ama diski devasa olan bir depolama sunucusu alırız". Kod değişikliği **sıfır**. ⚠️ Depolama sunucusu da bir **dosya sistemi** olacağı için C10'un X-Accel çözümü o gün de çalışır — presigned URL'e geçmek GEREKMEZ |
 | **Medya nesne depolamaya (S3)** | ⬇️ **GÜNDEMDEN DÜŞTÜ** — yukarıdaki çözüm tercih edildi. Muhtemelen hiç gelmeyecek | Kullanıcı "canımı sıktı" dedi, alternatifler sunuldu. Sıra: disk izleme (C11 ✅) → yedek ayrımı (C13 ✅) → **disk büyütme** → nesne depolama EN SON. KVKK engeli de var (fotoğrafta daire adresi + hak sahibi adı; yurt dışı bölge hukuki karar). Bkz. memory `medya-bozulmaz-karari` |
-| CI — GitHub Actions | 🔓 **Ön koşul açıldı** (uzak depo 29 Tem kuruldu) — kullanıcı isteyince | Her push'ta 371 testi otomatik koşmak. Kilidi açılan ikinci iş: pre-commit hook |
+| CI — GitHub Actions (**O5**) | 🔓 Ön koşul açıldı (uzak depo 29 Tem) → **FAZ 2** | Her push'ta 378 testi otomatik koşmak. Kilidi açılan ikinci iş: pre-commit hook |
 | PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
 | django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
 | Coverage ölçümü | CI kurulunca | Testin kodun ne kadarını kapsadığı |
@@ -125,7 +350,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 | İş | Ne işe yarar |
 |---|---|
-| **Gözle bak: G7, G6, G8, G9** | Canlıda ama hiç denenmedi — çalıştığını doğrulamak |
+| ~~Gözle bak: G7, G6, G8, G9~~ ✅ | **BİTTİ — 28 Tem, kullanıcı baktı.** Dördü de canlıda çalışıyor |
 | **Telefon:** `intek.projeys.com` ana ekrana ekle + bildirim izni | PWA + push'u kendi telefonunda kurmak |
 | **VS Code:** Reload Window + PostgreSQL şifresi | Geliştirme ortamını tamamlamak |
 | **Yedeği kendi bilgisayarına indir** (ayda bir) | Sunucu kaybına karşı elde yedek |
@@ -142,9 +367,18 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | **`05d5df0`** — 28 Tem gecesi. C6+C7+C8+C10+C11+C13+C14+C15 ve bekleyen Font Awesome, hepsi indi ve doğrulandı |
-| **Yerel `main`** | **canlı ile AYNI** — bekleyen deploy yok |
-| **Testler** | **371**, iki turda da yeşil |
+| **Canlıdaki uygulama** | **`05d5df0`** — 28 Tem gecesi. C6+C7+C8+C10+C11+C13+C14+C15 ve Font Awesome, hepsi indi ve doğrulandı |
+| **Yerel `main`** | 🔴 **`b0c33ac` — ÖNDE.** O6 (PWA önbelleği) canlıya **İNMEDİ** |
+| **Testler** | **378**, iki turda da yeşil (29 Tem) |
+| **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (private), yerel ile senkron |
+
+### 📦 PLANLANAN DEPLOY SIRASI (29 Tem'de kararlaştırıldı)
+
+| # | İçerik | Neden birlikte / ayrı |
+|---|---|---|
+| **1** | **O6 + O1** | O1 bittiğinde inecek. Bugünkü deploy `restart` kullanıyor (istekler düşer); O1 bunu düzeltiyor → **bu, kesinti içeren SON deploy olur** |
+| **2** | **C16 + T4** | İkisi de **görünmez** → kural gereği toplanabilir. Yeni `yayinla.sh` betiğinin **ilk denek işi**; ters giderse görünmez bir şeyde ters gider, kolay geri alınır |
+| **3** | **C17** | **Görünür** değişiklik → kural gereği tek başına |
 
 ### 28 Temmuz — 5 deploy, hepsi doğrulandı
 
@@ -211,7 +445,7 @@ Telefon testi service worker'ı işaret ederse C5 küçülür ve G5'e dönülür
 23 Tem deploy edildi ve doğrulandı. G9 bilerek G5'ten önce yapıldı çünkü düzenleme
 formunda usta seçimi var. Sıradaki iş G5.
 
-**Canlıda gözle denenmedi:** G7, G6, G8, **G9** — dördü de canlıda, hiçbiri denenmedi.
+**✅ Canlıda gözle DENENDİ (28 Tem, kullanıcı):** G7, G6, G8, G9 — dördü de çalışıyor.
 
 ### ⏸️ C5 — Yavaşlık incelemesi (23 Tem, ONAY BEKLİYOR, canlıya HİÇBİR ŞEY İNMEDİ)
 
@@ -347,16 +581,18 @@ uygulama ikonsuz açılıyordu.
 
 **⚠️ Deploy `systemctl restart santiye` ister → uçuşan istekler düşer. Kullanıcı veri
 girişindeyken YAPILMAZ; "dur" dediğinde inecek.**
+→ ⭐ **Bu kısıt O1 ile KALKIYOR** (FAZ 0, sıradaki iş). O1'den sonra deploy `HUP` ile
+yapılacak ve uçuşan istekler düşmeyecek.
 
 #### Sonraki adımlar (henüz yapılmadı)
 
 - **Diğer dış bağımlılıklar:** `fancybox` (kusur/CİMER detayı — sunumda gösterilecek
   fotoğraf galerisi!) ve `chart.js` (İş Analizi) hâlâ jsdelivr'dan geliyor.
-- **`sw.js` gizli tuzağı:** `cache.match(istek, { ignoreSearch: true })` (satır ~51)
-  `?v=` sorgu dizisini **yok sayıyor** → `static_v`'nin önbellek kırması SW üzerinden
-  çalışmıyor. Dosyadaki "styles.css değiştiyse SÜRÜMÜ ARTIR" uyarısının gerçek sebebi
-  bu. Tasarım tutarlı ama kırılgan: sürümü artırmayı unutan biri, değişikliğin
-  kullanıcıya hiç ulaşmadığını fark etmez.
+- ~~**`sw.js` gizli tuzağı:** `ignoreSearch: true`~~ ✅ **ÇÖZÜLDÜ — O6, 29 Tem
+  (`b0c33ac`).** Yukarıdaki O6 bölümüne bak. Bu madde 28 Tem'de "sonraki adım" olarak
+  not düşülmüştü; kullanıcı 29 Tem'de *"her yeni şeyde PWA indiremeyiz, saçmalık"*
+  deyince önceliklendirildi ve kökten düzeltildi. **`SURUM`'u elle artırma zorunluluğu
+  da bu düzeltmeyle ortadan kalktı.** ⚠️ Deploy BEKLİYOR.
 - **Sürümlemeyi her yere yay.** `?v=<mtime>` şu an yalnız `styles.css`, `push.js` ve
   FA'da; ikonlar sürümsüz. Hepsi geçirilirse önbellek 30 gün değil **1 yıl
   `immutable`** yapılabilir.
