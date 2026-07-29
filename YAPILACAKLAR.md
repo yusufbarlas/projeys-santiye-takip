@@ -107,7 +107,7 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 |---|---|---|
 | **Disk büyütme / depolama sunucusu** | Disk %60'a gelince (bugün **%15**) — C11 uyarıyı `SON_DURUM.txt`'ye düşürecek | ⭐ **KULLANICININ SEÇTİĞİ ÇÖZÜM:** "işlemcisi kötü ama diski devasa olan bir depolama sunucusu alırız". Kod değişikliği **sıfır**. ⚠️ Depolama sunucusu da bir **dosya sistemi** olacağı için C10'un X-Accel çözümü o gün de çalışır — presigned URL'e geçmek GEREKMEZ |
 | **Medya nesne depolamaya (S3)** | ⬇️ **GÜNDEMDEN DÜŞTÜ** — yukarıdaki çözüm tercih edildi. Muhtemelen hiç gelmeyecek | Kullanıcı "canımı sıktı" dedi, alternatifler sunuldu. Sıra: disk izleme (C11 ✅) → yedek ayrımı (C13 ✅) → **disk büyütme** → nesne depolama EN SON. KVKK engeli de var (fotoğrafta daire adresi + hak sahibi adı; yurt dışı bölge hukuki karar). Bkz. memory `medya-bozulmaz-karari` |
-| CI — GitHub Actions | Uzak repo kurulunca (kullanıcı istemedi) | Her push'ta testleri otomatik koşmak |
+| CI — GitHub Actions | 🔓 **Ön koşul açıldı** (uzak depo 29 Tem kuruldu) — kullanıcı isteyince | Her push'ta 371 testi otomatik koşmak. Kilidi açılan ikinci iş: pre-commit hook |
 | PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
 | django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
 | Coverage ölçümü | CI kurulunca | Testin kodun ne kadarını kapsadığı |
@@ -174,7 +174,7 @@ Görünmez düzeltmeler toplanabilir, ama **üçten fazlasını bir arada indirm
 | **İstisna** | Yedek betiği sunucuda **elle kuruldu**, o iş canlıda çalışıyor |
 | **Testler** | **371 test**, iki turda da yeşil (28 Tem gecesi) |
 | **Canlı veri** | 28 Tem gecesi veritabanından SAYILDI: **1.078 daire · 69 blok · 6 ada · 31 mahal · 32 kullanıcı · 34 kusur**. Medya 24 MB / 48 dosya (**video 0**, 24 dosya sahipsiz). Disk %15. (Anlık sayı için canlıdan bak, buradaki rakam bayatlar — **ve log'dan değil veritabanından say**, bkz. yukarıdaki ders.) **Gerçek veri kapısı açılmıyor** — kullanıcı kararı: "sadece sunum için, sorun yok" |
-| **Uzak depo** | Yok. **Kullanıcı istemedi — o istemeden gündeme getirme.** |
+| **Uzak depo** | ✅ **VAR — 29 Tem:** `yusufbarlas/projeys-santiye-takip` (**private**). 119 commit'in tamamı gitti, uzak HEAD = yerel HEAD. `local_settings.py` uzakta **404** (DB şifresi gitmedi) — doğrulandı. ⚠️ **Public'e ÇEVRİLMEZ:** `deploy/setup2.sh:100` düz metin `FIRMA_ADMIN_SIFRESI` ve `settings.py:24` gömülü geliştirme `SECRET_KEY`'i taşıyor. ⚠️ **`git push` PowerShell'den ÇALIŞMIYOR** ("Could not resolve host", DNS sağlamken; `gh` çalışıyor) — push **Git Bash**'ten yapılır, deploy komutlarıyla aynı kural. **Deploy yöntemi DEĞİŞMEDİ** (`git archive` + `scp`); canlı sunucu GitHub'dan haberdar değil |
 
 ### ⚠️ CANLIDAKİ VERİ GÖSTERMELİK
 
@@ -451,7 +451,7 @@ Bir kez yeniden numaralandırıldı ve kullanıcının takip ettiği numaralar d
 |---|---|---|
 | 1 | Yedeğin geri yüklendiğini kanıtla | ✅ Bitti — canlıda |
 | 2 | Yedeği kim tetikliyor, bul | ✅ Bitti — canlıda |
-| 3 | Uzak depo (private GitHub) | ❌ **KULLANICI İSTEMEDİ** — o istemeden açma |
+| 3 | Uzak depo (private GitHub) | ✅ **Bitti — 29 Tem** `yusufbarlas/projeys-santiye-takip` (private) |
 | 4 | Sentry (hata izleme) | ⏸️ ERTELENDİ — kullanıcı erteledi |
 | 5 | Arama sunucuya | ✅ Bitti — canlıda |
 | 6 | Excel'de şişen hücreler | ✅ Bitti — canlıda |
