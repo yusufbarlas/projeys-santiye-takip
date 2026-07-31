@@ -107,3 +107,121 @@ class SystemdUnitTest(SimpleTestCase):
         self.assertIn('--graceful-timeout', _unit_direktifleri(),
                       "--graceful-timeout yok: HUP sonrası eski worker'ların "
                       "işini bitirmesi garanti değil.")
+
+
+YAYINLA_BETIGI = os.path.join(DEPO_KOKU, 'deploy', 'yayinla.sh')
+
+
+def _yayinla_kodu():
+    """yayinla.sh'i YORUMSUZ döndürür.
+
+    Ayıklama şart: betiğin açıklama satırlarında `rsync --delete`, `rm -rf` ve
+    `media/` gibi TEHLİKELİ desenler tam da tehlikeli oldukları için geçiyor.
+    Yorumlar ayıklanmazsa test, tuzağı ANLATAN yorumu tuzağın kendisi sanar.
+    (Aynı hata O6'da bir kez yaşandı, O1'de tekrarlanmaması için ayıklanıyor.)
+    """
+    satirlar = []
+    for satir in io.open(YAYINLA_BETIGI, encoding='utf-8').read().splitlines():
+        if satir.lstrip().startswith('#'):
+            continue
+        satirlar.append(satir)
+    return '\n'.join(satirlar)
+
+
+class YayinlaBetigiTest(SimpleTestCase):
+    """O2 — deploy betiğinin DÖRT KATLI emniyeti sökülmemeli.
+
+    Bu betik yanlış çalışırsa 113 MB fotoğraf kanıtı (1.078 dairenin
+    tamamı), 154 MB venv ve DB şifresini taşıyan local_settings.py silinir.
+    Emniyetler 31 Tem'de kum havuzunda tek tek sınandı; aşağıdaki testler
+    onların SÖKÜLMEDİĞİNİ denetler.
+    """
+
+    def test_betik_var(self):
+        self.assertTrue(os.path.exists(YAYINLA_BETIGI),
+                        "deploy/yayinla.sh yok.")
+
+    def test_bekci_yasakli_yollari_koruyor(self):
+        """Bekçi: media/venv/local_settings silme kümesine girerse deploy durur."""
+        kod = _yayinla_kodu()
+        self.assertIn('YASAKLI_DESENLER', kod, "Bekçi deseni tanımı yok.")
+        for korunan in ('media/', 'venv/', 'local_settings'):
+            self.assertIn(
+                korunan, kod.split('YASAKLI_DESENLER', 1)[1].split('\n', 1)[0],
+                f"Bekçi listesinde {korunan} YOK — silinebilir hale gelir.")
+
+    def test_silme_tavani_var(self):
+        """Normalde 0-3 dosya silinir; tavan, yanlış paketi yakalar."""
+        self.assertIn('SILME_TAVANI', _yayinla_kodu(),
+                      "Silme tavanı kaldırılmış.")
+
+    def test_kuru_mod_var(self):
+        """--kuru olmadan betik ilk kez körlemesine çalıştırılmak zorunda kalır."""
+        self.assertIn('--kuru', _yayinla_kodu(), "--kuru modu kaldırılmış.")
+
+    def test_deploy_oncesi_yedek_aliniyor(self):
+        self.assertIn('yedek.sh', _yayinla_kodu(),
+                      "Deploy öncesi yedek çağrısı kaldırılmış.")
+
+    def test_TOPTAN_SILME_KOMUTU_KULLANILMAZ(self):
+        """⚠️ Tasarımın kalbi: betik yalnızca KENDİ indirdiği dosyayı siler.
+
+        `rsync --delete` ya da uygulama dizinine `rm -rf` eklenirse bu güvence
+        çöker — ve çöktüğü gün fark edilmez, çünkü deploy başarılı görünür.
+        Dışlama listesiyle korunma bilinçli olarak REDDEDİLDİ: bir gün birini
+        yazmayı unutursun ve fark etmezsin.
+        """
+        kod = _yayinla_kodu()
+        self.assertNotIn('--delete', kod,
+                         "rsync --delete eklenmiş: media/, venv/ ve "
+                         "local_settings.py silinebilir hale gelir.")
+        self.assertNotIn('rm -rf', kod,
+                         "rm -rf eklenmiş — silme kümesi mantığı devre dışı kalır.")
+
+    def test_kendini_ezme_korumasi_var(self):
+        """Betik $APP içinde yaşıyor ve $APP'i açıyor; bash betiği çalıştırdıkça
+        okur, dosya altından değişirse ÖNGÖRÜLEMEZ davranır."""
+        self.assertIn('YAYINLA_KURTARILDI', _yayinla_kodu(),
+                      "Kendini ezme koruması (KENDINI_KURTAR) kaldırılmış.")
+
+    def test_MEDIA_YAZILABILIR_KALIR(self):
+        """⚠️ O3'ün TUZAĞI — bu test kırmızıysa saha fotoğraf yükleyemez.
+
+        media/ kod dizininin İÇİNDE ve Django oraya yazmak ZORUNDA. Toptan
+        `chown -R root` yapılırsa usta işi bitirir, fotoğrafı yükler ve
+        "Permission denied" alır: kanıt yüklenemez, iş kapanamaz.
+
+        Betik kodu root'a alırken media/'yı AYRI ele almalı ve santiye'ye
+        geri vermeli. Bu satır silinirse buradan anlaşılır.
+        """
+        kod = _yayinla_kodu()
+        self.assertIn('chown -R santiye:santiye "$APP/media"', kod,
+                      "media/ santiye'ye geri verilmiyor — foto yükleme kırılır.")
+        self.assertIn('chown -R root:santiye "$APP"', kod,
+                      "Kod dizini root'a alınmıyor — O3'ün amacı kayboldu.")
+
+    def test_compileall_izinleri_kilitlemeden_ONCE_calisir(self):
+        """Sıra önemli: kod dizini salt okunur olduktan sonra Python .pyc
+        yazamaz ve bunu SESSİZCE atlar (hata da uyarı da vermez).
+        Bu yüzden compileall, izin kilitlemesinden ÖNCE gelmeli.
+        """
+        kod = _yayinla_kodu()
+        self.assertIn('compileall', kod, "compileall kaldırılmış.")
+        self.assertLess(
+            kod.index('compileall'), kod.index('izinleri_uygula   #'),
+            "compileall, izinler kilitlendikten SONRA çalışıyor — .pyc üretemez "
+            "ve bunu sessizce atlar.")
+
+    def test_izin_mantigi_TEK_yerde(self):
+        """İzinler hem normal yolda hem geri alma yolunda uygulanır. İki ayrı
+        kopya olsaydı biri gün gelir güncellenmeden kalırdı — geri alma
+        sonrası izinler yanlış olurdu ve kimse fark etmezdi."""
+        kod = _yayinla_kodu()
+        self.assertIn('izinleri_uygula()', kod, "İzin fonksiyonu yok.")
+        # 1 tanım + 2 çağrı (normal yol ve geri alma yolu) = en az 3 geçiş.
+        # Geri alma çağrısı satır başında değil (`... && izinleri_uygula`),
+        # bu yüzden satır başı değil GEÇİŞ sayılır.
+        self.assertGreaterEqual(
+            kod.count('izinleri_uygula'), 3,
+            "izinleri_uygula tanım + iki çağrı (normal ve geri alma) olarak geçmeli; "
+            "geri alma yolunda izinler uygulanmazsa kod santiye'ye ait kalır.")

@@ -60,6 +60,57 @@ ADMIN_SIFRE='...' /root/harden.sh     # SSH anahtarı + ufw + günlük yedek + a
 cd /opt/santiye && runuser -u santiye -- venv/bin/python manage.py yeni_firma intek "İntek Yapı"
 ```
 
+## Deploy — `yayinla.sh` (O2/O3, 31 Tem 2026)
+
+```bash
+# yerelde
+git archive HEAD -o /tmp/s.tar
+scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
+
+# sunucuda — ILK KEZ MUTLAKA --kuru ile
+ssh -i ~/.ssh/santiye_vds root@185.22.184.182 'bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru'
+# ciktisi okunup dogrulandiktan sonra:
+ssh -i ~/.ssh/santiye_vds root@185.22.184.182 'bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar'
+```
+
+Akış: **yedek → geri dönüş arşivi → kod aç → eskimişleri sil → `compileall` →
+izinler → migrate → HUP → doğrula → bozuksa geri al.**
+
+### Betiğin dört katlı emniyeti — neden var
+
+`/opt/santiye` içinde git'te **olmayan** üç şey yaşıyor: `media/` (113 MB, tüm foto
+kanıtı), `venv/` (154 MB), `local_settings.py` (DB şifresi + SECRET_KEY + VAPID).
+Dikkatsiz bir `rsync --delete` bunları siler.
+
+> **Kural: betik yalnızca KENDİ indirdiği dosyayı silebilir.**
+> `silinecekler = (önceki deploy'un listesi) − (bu deploy'un listesi)`
+> Bu üçü hiçbir listede olmadı → **matematiksel olarak** silme kümesine giremezler.
+
+1. **İlk çalıştırma:** önceki liste yok → hiçbir şey silmez
+2. **`--kuru`:** hiçbir şeye dokunmaz, ne yapacağını söyler
+3. **Bekçi:** `media/`, `venv/`, `local_settings*`, `*.sql.gz` silme kümesine
+   girerse deploy **tamamen durur** (çıkış kodu 1)
+4. **Tavan:** 50'den fazla dosya silinecekse durur (normalde 0-3)
+
+Ayrıca her deploy **kendinden önce DB yedeği alır**.
+
+### İzin modeli — "kod okunur, veri yazılır"
+
+| Yol | Sahip | İzin |
+|---|---|---|
+| `/opt/santiye` (kod) | `root:santiye` | 755 / 644 |
+| **`/opt/santiye/media/`** | **`santiye:santiye`** | **775 / 664** |
+| `local_settings.py` | `root:santiye` | 640 |
+| `/etc/systemd/system/santiye.service` | `root:root` | 644 |
+
+⚠️ **`media/` AYRI ele alınır ve yazılabilir kalır.** Toptan `chown -R root`
+yapılırsa usta fotoğrafı yükleyemez ("Permission denied"), kanıt girilemez, iş
+kapanamaz. **Kabul testi:** betiğin ilk çalıştırmasından sonra bir usta hesabıyla
+**fotoğraf yükleme denemesi**. Çalışmazsa `chown -R santiye:santiye /opt/santiye`.
+
+⚠️ **`compileall` izinler kilitlenmeden ÖNCE çalışır.** Kod dizini salt okunur
+olunca Python `.pyc` yazamaz ve bunu **hata da uyarı da vermeden sessizce atlar.**
+
 ## Güncelleme (deploy) — **`restart` DEĞİL `reload`** (O1, 31 Tem 2026)
 
 `santiye.service` artık `ExecReload=/bin/kill -s HUP $MAINPID` taşıyor. Kod güncellerken:
