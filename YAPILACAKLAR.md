@@ -3,7 +3,7 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 29 Temmuz 2026 — oturum sonu (kullanıcı terminali kapattı)
+**Son güncelleme:** 31 Temmuz 2026 — O7 + G11 eklendi, G5 FAZ 0'a taşındı, FAZ 0 iki güne bölündü
 
 ## ⏭️ BURADAN DEVAM ET
 
@@ -17,6 +17,8 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > | **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (**private**) — 29 Tem kuruldu |
 >
 > ### Sıradaki iş: **O1** (~20 dk) — kullanıcı FAZ 0'ı ONAYLADI
+>
+> **31 Tem sırası (onaylandı):** O1 → **O7** → O2 → O3 → C16+T4 → C17 · **yarın:** G11 → G5
 >
 > O6 bitti ve commit'lendi ama **bilerek deploy edilmedi**: O1 ile aynı deploy'a
 > binecek. Gerekçe — bugünkü deploy `restart` kullanıyor ve uçuşan istekleri
@@ -42,9 +44,31 @@ istenen kesintisizlik tek satırla (O1) elde ediliyor. Bunlar "5. firma" işleri
 
 ### 📏 28 Tem'de ÖLÇÜLEN GERÇEK SAYILAR (tahmin değil)
 
-Canlı veri: **1.078 daire · 69 blok · 6 ada · 31 mahal · 32 kullanıcı · 34 kusur.**
-Disk %15 (57 GB'ın 8,1 GB'i, 47 GB boş). Medya 24 MB / 48 dosya, **video 0**.
-Medyanın 24 dosyası **sahipsiz** (hiçbir kayıt göstermiyor; C10'dan sonra açılamıyor da).
+Canlı veri (**28 Tem** sayımı, DB'den): **1.078 daire · 69 blok · 6 ada · 31 mahal ·
+32 kullanıcı · 34 kusur.** Medyanın 24 dosyası **sahipsiz** (hiçbir kayıt göstermiyor;
+C10'dan sonra açılamıyor da).
+
+### 🔄 31 Tem'de YENİDEN ÖLÇÜLDÜ — medya rakamı BAYATTI
+
+Burada "Medya 24 MB / 48 dosya" yazıyordu. **31 Tem'de sunucudan sayıldı:**
+
+| | 28 Tem | **31 Tem** |
+|---|---|---|
+| Medya (türev hariç) | 24 MB / 48 dosya | **113 MB / 81 dosya** |
+| Türevler | 240 KB / 24 | 680 KB / 58 |
+| Video | 0 | **0** (hâlâ) |
+| Disk | %15 | **%16** (47 GB boş) |
+
+Günlük dağılım: 21 Tem→18 · 22→7 · 23→2 · 25→1 · 27→1 · 28→18 · **29→19 · 30→15**.
+Yani 29-30 Tem'de **34 dosya / ~89 MB** eklendi — dosya başına ~2,6 MB, "medya asla
+küçültülmez" kararıyla tutarlı (ham telefon fotoğrafı).
+
+⚠️ **Projeksiyon YAPILMIYOR** (28 Tem dersi): bu hız gösterimlik kullanımın hızıdır,
+gerçek kullanımınki değil. Bugünkü tek somut sonuç: disk hâlâ %16, C11'in %60 eşiği uzak.
+**Video hâlâ 0** — tek bir 200 MB'lık video, iki günlük fotoğraf birikimine denk.
+
+⚠️ Not: 81 dosyanın 58'inin türevi var, **23'ünün yok**. Sebebi araştırılmadı
+(sahipsiz dosyalar / türev üretilmeyen tipler olabilir) — iş açılmadı, yalnız gözlem.
 
 | Ölçüm | Önce | Sonra |
 |---|---|---|
@@ -91,16 +115,34 @@ Kullanıcının isteği (25 Tem): bekleyen · ertelenen · yapılacak her iş, *
 
 Sıra ölçütü: **güvenlik + akıcılık**, hedef **canlı test**.
 
-## FAZ 0 — canlı testten ÖNCE (~4,5 saat) ✅ ONAYLANDI
+## FAZ 0 — canlı testten ÖNCE ✅ ONAYLANDI
+
+**31 Tem'de büyüdü:** O7 (yeni, ölçüldü) + G11 (yeni özellik) eklendi, G5 FAZ 2'den buraya
+taşındı. Toplam ~4,5 sa değil **~10 saat** → kullanıcıyla **iki güne bölündü** (aşağıda).
+
+### 🗓️ BUGÜN (31 Tem) — operasyon, ~4 sa 10 dk
 
 | Sıra | İş | Durum | Ne işe yarar | Sağlamlık |
 |---|---|---|---|---|
 | 1 | **O6** — PWA önbellek düzeltmesi | ✅ **BİTTİ** `b0c33ac` — deploy BEKLİYOR | Aşağıda ayrıntı | 🟢 8 test korur |
-| 2 | **O1** — `ExecReload` + HUP | ⬅️ **SIRADAKİ**, 20 dk | Aşağıda ayrıntı | 🟢 Çok yüksek |
-| 3 | **O2** — `yayinla.sh` | 1,5 sa | Aşağıda ayrıntı | 🟡→🟢 4 katlı emniyet |
-| 4 | **O3** — sahiplik ayrımı | 20 dk | Aşağıda ayrıntı | 🟢 Ayrım netse |
-| 5 | **C16** + **T4** | 30 dk | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
-| 6 | **C17** — Görev Ata option | 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+| 2 | **O1** — `ExecReload` + HUP | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı | 🟢 5 test korur |
+| 3 | **O7** — PWA kabuk önbelleği | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı — **ölçüldü, %55 israf** | 🟢 4 test korur |
+| 4 | **O2** — `yayinla.sh` | ⬅️ **SIRADAKİ**, 1,5 sa | Aşağıda ayrıntı | 🟡→🟢 4 katlı emniyet |
+| 5 | **O3** — sahiplik ayrımı | 20 dk | Aşağıda ayrıntı | 🟢 Ayrım netse |
+| 6 | **C16** + **T4** | 30 dk | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
+| 7 | **C17** — Görev Ata option | 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+
+### 🗓️ YARIN (1 Ağu) — özellik, ~6-8 sa
+
+| Sıra | İş | Süre | Ne işe yarar |
+|---|---|---|---|
+| 1 | **G11** — şef/kısım şefi usta yerine medya + baypas | 🆕 **4-6 sa** | Aşağıda ayrıntı. **Migration var** → ayrı deploy |
+| 2 | **G5** — Kayıt düzenleme | 1,5 sa | FAZ 2'den taşındı |
+
+**Neden bu sıra (31 Tem kararı):** G11 migration içeriyor ve **O1 migration kesintisini
+ÇÖZMÜYOR** (bu sınır zaten yazılıydı). O2'nin dört katlı emniyeti önce hazır olsun ki
+G11'in migration'ı güvenli betikle insin. Kullanıcı bu gerekçeyle "operasyon bugün,
+G11 yarın"ı seçti.
 
 ## FAZ 1 — 🎯 CANLI TEST
 
@@ -111,8 +153,9 @@ Kullanıcının kendi elleriyle gerçek kullanım denemesi. **Ön koşul:** FAZ 
 | İş | Süre | Ne işe yarar |
 |---|---|---|
 | **O5** — CI (GitHub Actions) | 1 sa | Her push'ta 378 test otomatik; kırmızıysa deploy yok. **O2'den SONRA** olmalı |
-| **G5** — Kayıt düzenleme | 1,5 sa | Şef + kısım şefi, usta işe başlamadan kaydı düzeltebilsin |
 | **C18** — Yük testi | 1 sa | *"1000 kullanıcı kaldırır mı?"* — **cevabı BİLMİYORUZ** |
+
+*(**G5** 31 Tem'de buradan **FAZ 0 / yarın**a taşındı — kullanıcı isteği.)*
 
 ## FAZ 3 — 🔐 "artık veriler gerçek" günü (hepsi ZORUNLU)
 
@@ -155,7 +198,75 @@ olacak — **sonuncusu.** Kullanıcıya söylendi.
 bir statik damgasız kalırsa test kırmızı olur. Testler açıklama satırlarını ayıklar
 (`_sw_kod()`) — yoksa hatayı ANLATAN yorum, hatanın kendisi sanılırdı.
 
-## O1 — `ExecReload` + HUP ⬅️ SIRADAKİ (20 dk)
+## O7 — PWA kabuk istekleri önbelleklensin ✅ BİTTİ (31 Tem) — ÖLÇÜLDÜ
+
+**Nasıl bulundu:** kullanıcı "130 istek fazla, bu kadar işlem yapılmadı" dedi ve haklı
+çıktı. **28 Tem'in 1. dersinin aynısı** — log satırı sayısı iş hacmi değildir.
+Bir hafta içinde ikinci kez aynı yere çarpıldı; bu yüzden kullanıcı "çözmemiz şart" dedi.
+
+**Ölçüm (31 Tem, tek kullanıcı 1 saat, canlı nginx log'undan):**
+
+| İstek | Adet | |
+|---|---|---|
+| `GET /sw.js` | **36** | 🔴 israf |
+| `GET /manifest.json` | **36** | 🔴 israf |
+| `GET /` (panel) | 29 | gerçek sayfa görüntüleme |
+| `GET /bildirimler/sayi/` | 15 | tasarım gereği |
+| diğer hepsi | ~14 | |
+
+**29 sayfa görüntüleme → 72 ek istek. Sayfa başına 1 değil 3 Django isteği.**
+
+**Kök neden:** `kusur_takip/urls.py:10,12` — `manifest.json` ve `sw.js` birer **Django
+`TemplateView` rotası**, `/static/` altında DEĞİL. Bu yüzden 28 Tem'de kurulan nginx
+30 günlük önbellek kuralı bunlara **hiç dokunmuyor.** Ölçülen başlıklar:
+
+| | `Cache-Control` | `ETag` | `Vary` |
+|---|---|---|---|
+| `/static/css/styles.css` | ✅ `max-age=2592000` | ✅ | `Accept-Encoding` |
+| `/sw.js` | ❌ **yok** | ❌ **yok** | `Cookie` |
+| `/manifest.json` | ❌ **yok** | ❌ **yok** | `Cookie` |
+
+**Bedeli 670 bayt değil:** `tenant.py:186-207` her istekte çalışıyor ve
+`Firma.objects.using("projeys_master").filter(...)` ile **master DB'ye sorgu atıyor.**
+Yani tek kullanıcının bir saatinde **72 gereksiz gunicorn isteği + 72 gereksiz master-DB
+sorgusu**. Kullanıcı sayısıyla doğrusal büyür.
+
+**Çözüm:** iki yanıta `Cache-Control` ver, `Vary: Cookie`'yi kaldır (bu iki dosya tüm
+kullanıcılar için AYNI).
+
+**⚠️ TUZAK — `sw.js`'i uzun önbelleklersen O6'yı sırtından vurursun.** O6 tam da
+"değişiklik cihaza kendiliğinden ulaşsın" diye yapıldı. Tarayıcılar `sw.js` için
+`max-age`'i **en fazla 24 saat** onurlandırır. Bu yüzden:
+- `sw.js` → **kısa** (~300 sn): israfın çoğu gider, güncelleme gecikmesi 5 dk'yı geçmez
+- `manifest.json` → **uzun** (D4 "firma başına PWA adı" gelene kadar sorun yok)
+
+### ✅ NASIL YAPILDI (31 Tem)
+
+Görünümler `urls.py`'deki çıplak `TemplateView`'dan **`views/pwa.py`**'ye alındı
+(gerekçe ve süreler orada yazılı). Uygulanan değerler, yerel olarak **ölçüldü**:
+
+| Adres | `Cache-Control` |
+|---|---|
+| `/manifest.json` | `max-age=86400` (1 gün) |
+| `/sw.js` | `max-age=300` (5 dk) |
+| `/offline/` | (yok — zaten SW önbelleğinde) |
+
+**`manifest.json` doğrulaması YAPILDI:** şablon okundu, kullanıcıya özel **hiçbir veri
+yok** (sabit metin + ikon yolları) → uzun önbellek güvenli.
+
+**⚠️ `Vary: Cookie` KALDIRILMADI — kapsam bilerek daraltıldı.** Sebep: `SessionMiddleware`
+view'dan SONRA çalışıp başlığı geri ekliyor; silmek için global middleware gerekirdi —
+her isteğin maliyetini düşürmek için her isteğe maliyet eklemek olurdu. Kazancı da
+marjinal: `Vary: Cookie` önbelleği çerez DEĞERİNE göre böler, çerez bir oturum boyunca
+sabittir. Asıl engel `Cache-Control`'ün yokluğuydu ve o çözüldü (~%82'si).
+
+**Sağlamlık:** 4 test (`OnbellekSurumlemeTest` değil — `OnbellekBasligiTest`).
+Bilerek bozularak kırmızı olduğu kanıtlandı: `cache_control` kaldırıldı → 3 FAIL + 1 ERROR;
+`sw.js` süresi 6 saate çıkarıldı → FAIL (**O6'yı koruyan test**).
+
+**⚠️ Kalan:** canlıda `curl -I` ile doğrulanacak — deploy indikten SONRA (302 yetmez).
+
+## O1 — `ExecReload` + HUP ✅ BİTTİ (31 Tem)
 
 **Sorun:** `deploy/santiye.service`'te **`ExecReload` YOK** → tek seçenek `restart` →
 uçuşan istekler düşer. Bu yüzden *"kullanıcı veri girişindeyken deploy YAPILMAZ"* notu
@@ -170,7 +281,25 @@ alır. `--preload` olsaydı çalışmazdı. `--graceful-timeout 30` zaten var.
 **Sınırı (dürüstlük):** Bu, **migration kaynaklı** kesintiyi çözmez. Geriye uyumsuz
 şema değişikliğinde (sütun silme/ad değiştirme) eski worker'lar çöker. Çözümü betik
 değil **disiplin**: migration'ı ikiye böl (önce ekle → kod geçsin → sonra sil).
-`DEPLOY.md`'ye yazılacak.
+✅ `DEPLOY.md`'ye **yazıldı** (yeni "Güncelleme (deploy)" bölümü).
+
+### ✅ NASIL YAPILDI (31 Tem)
+
+`deploy/santiye.service` → `ExecReload=/bin/kill -s HUP $MAINPID` + gerekçe/sınır yorumları.
+`deploy/DEPLOY.md` → yeni bölüm: `reload` yordamı, `reload`'un YETMEDİĞİ iki durum
+(unit dosyası değişimi → `daemon-reload`+`restart`; migration → üçe bölme disiplini),
+doğrulama komutları.
+
+**Canlıda doğrulananlar (tahmin değil, `ssh` ile okundu):**
+- Canlı unit dosyası depodakiyle **birebir aynı** → nginx'teki "canlı ≠ şablon" tuzağı burada YOK
+- `/etc/systemd/system/santiye.service.d/` **drop-in yok**
+- `--preload` hem unit dosyasında hem **çalışan süreçte** (`ps`) yok → HUP yeni kodu alır
+
+**Sağlamlık:** 5 test (`kusur_takip/tests/test_deploy.py` — yeni dosya, kendi iş alanı).
+Testler unit dosyasının **yorumlarını ayıklar**; yoksa `--preload`'u ANLATAN yorum,
+`--preload`'un kendisi sanılırdı (O6'da yaşanan hatanın aynısı).
+Bilerek bozularak kırmızı olduğu kanıtlandı: `--preload` eklendi → FAIL ·
+`ExecReload` silindi → 2 FAIL · `HUP`→`TERM` → FAIL.
 
 ## O2 — `yayinla.sh` (1,5 sa) — TEK KOMUTLA DEPLOY
 
@@ -234,6 +363,39 @@ kalıcı olarak kapatır — sorunu çözmek yerine kabullenmek olurdu.
 tahmin söylenmeyecek (28 Tem dersi).
 
 ## O3 — Sahiplik ayrımı (20 dk)
+
+### 🔴 31 Tem'de BULUNAN AÇIK — unit dosyası `santiye` tarafından YAZILABİLİR
+
+O1 çalışılırken tesadüfen bulundu, **ölçüldü ve doğrulandı**:
+
+```
+-rw-rw-r--  santiye:santiye  /etc/systemd/system/santiye.service
+su -s /bin/sh santiye -c "test -w /etc/systemd/system/santiye.service"  ->  EVET-YAZABILIR
+```
+Kıyas: `nginx.service` → `root:root 644`. Bu, `/etc/systemd/system` altındaki
+**tek root-dışı sahipli dosya** (`find ... ! -user root` ile tarandı).
+
+**Neden önemli — YETKİ YÜKSELTME yolu:** servis `User=santiye` ile koşuyor. Uygulama
+bir gün ele geçirilirse (yükleme açığı, bağımlılık zafiyeti…) saldırgan `santiye`
+yetkisiyle bu dosyayı yeniden yazar, `User=santiye` satırını siler ve **bir sonraki
+restart/yeniden başlatmada kodu root olarak** çalışır.
+
+**Dürüst şiddet değerlendirmesi:** tek başına uzaktan sömürülebilir DEĞİL — önce
+uygulamada kod çalıştırma gerekir. Ama tam olarak O3'ün var oluş sebebi olan sınırı
+(uygulama ≠ root) ortadan kaldırıyor: "uygulama ele geçti" → "sunucu ele geçti".
+
+**Nasıl oluştu:** `setup2.sh:123` `install -m 644` kullanıyor (bu doğru, `root:root 644`
+üretir). Demek ki dosya sonradan **santiye kullanıcısıyla** elle kopyalanmış (664 umask
+izi). Yani betik değil, elle deploy alışkanlığı üretmiş — **O2'nin çözmesi gereken
+sınıftan bir hata.**
+
+**Düzeltme (tek satır, restart GEREKTİRMEZ):**
+```bash
+chown root:root /etc/systemd/system/santiye.service && chmod 644 /etc/systemd/system/santiye.service
+```
+⚠️ **O2'ye şart:** `yayinla.sh` unit dosyasını `install -o root -g root -m 644` ile
+kurmalı; yoksa bu açık her deploy'da geri gelir.
+⚠️ Bu komut **yazma** işlemi → Claude çalıştıramaz, kullanıcı `!` ile Git Bash'ten yapar.
 
 ### ⚠️ TUZAK 2 — toptan `chown -R root` foto yüklemeyi KIRAR
 
@@ -312,8 +474,98 @@ Private repo GitHub Free'de aylık 2.000 dakika Actions veriyor; test takımı ~
 
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
-| **G5 — Kayıt düzenleme** | **FAZ 2** (canlı testten SONRA) | Şef + kısım şefi, açılmış kusuru/CİMER'i (usta işe başlamadan) düzeltebilsin. ⚠️ 29 Tem'de testten SONRAYA alındı: testin daha acil bir şey göstermesi muhtemel |
+| **G11 — Usta yerine medya + baypas** | 🆕 **FAZ 0 / yarın (1 Ağu)**, 4-6 sa | Aşağıda tam ayrıntı. **Migration var** |
+| **G5 — Kayıt düzenleme** | **FAZ 0 / yarın (1 Ağu)**, 1,5 sa | Şef + kısım şefi, açılmış kusuru/CİMER'i (usta işe başlamadan) düzeltebilsin. 29 Tem'de FAZ 2'ye alınmıştı, **31 Tem'de kullanıcı isteğiyle FAZ 0'a geri geldi** |
 | **G10b — Tam zaman tüneli** | En son (additive) | Kusur altında ilk tespitten son cevaba her şey forum gibi; hiçbir şey silinmez |
+
+### G11 — Şef/Kısım Şefi usta yerine foto/video yükleyip baypas eder 🆕 (31 Tem, 4-6 sa)
+
+**Kullanıcının isteği (birebir):** kısım şefi ustanın yanındaysa ya da ustadan haber
+aldıysa, **usta onarımın son hâlini koymamış olsa bile** kendi foto/videosunu ekleyip
+baypas edebilsin. Şef de aynısını yapabilsin — **ama şef DİREKT baypas eder.**
+
+**⚠️ Bu, CLAUDE.md'deki bir TEMEL KURALI değiştirir — bilerek, kullanıcı kararıyla:**
+> *"Şef kontrol eder, usta/personel iş yapar. Şef saha işi yapmaz (tamamlanma fotoğrafı
+> yüklemez)."*
+
+Kural bugün üç yerde kilitli: `kurulum.py:32,40` (`can_upload_completed_image=False`),
+`test_gorunurluk.py:389` (`assertFalse`), `views/kusur.py:190,219` (`atanan_usta_mi`).
+
+#### Durum akışına eklenen İKİ geçiş
+
+```
+BUGÜN:
+  OPEN --(usta: basla)--> IN_PROGRESS --(usta: complete)--> MASTER_CONTROL
+       --(kısım şefi: approve + kontrol fotoğrafı)--> AWAITING_APPROVAL
+       --(şef: approve)--> CLOSED
+  MASTER_CONTROL --(şef: direct_close)--> CLOSED         ← baypas ZATEN var (kusur.py:330)
+
+G11 İLE — İKİSİ DE DOĞRUDAN KAPATIR:
+  OPEN / IN_PROGRESS --(KISIM ŞEFİ: baypas + onarım foto/video)--> CLOSED
+  OPEN / IN_PROGRESS --(ŞEF:        baypas + onarım foto/video)--> CLOSED
+```
+
+**⚠️ 31 Tem'de bir kez YANLIŞ yazıldı, kullanıcı düzeltti — eski hâline dönme.**
+Claude, kullanıcının *"şef direk baypas edebiliyor"* cümlesinden "kısım şefi şef onayına
+gönderir" diye okumuştu. Kullanıcının cevabı: **"hayır, kısım şefi baypas ederse komple
+iş kapanır."** İkisi de `CLOSED`.
+
+**Bunun kabul edilen bedeli:** kısım şefi bugün `can_close_defect=False` olmasına rağmen
+baypas yoluyla **fiilen kusur kapatabilir hâle gelir** ve kayıt **tek imzayla** kapanır
+(şef onayı devreye girmez). Kullanıcı bunu bilerek seçti — gerekçesi: kısım şefi zaten
+yalnız kendi şantiyesinde, yalnız kendine bağlı ustaların kayıtlarını görüyor; ustanın
+yanındayken ya da ustadan haber aldığında işi orada bitirebilmeli.
+
+⚠️ **Yetki alanının ADI bunu dürüstçe söylemeli**, yoksa rol ekranında
+`can_close_defect=False` gören yönetici kısım şefinin kapatamadığını sanır:
+`usta_yerine_tamamlayip_kapatabilir` → *"Usta Yerine Foto/Video Yükleyip Kusuru
+Kapatabilir"*.
+
+#### Yetki kapıları — YENİSİ GEREKMİYOR, hepsi kodda var
+
+| Rol | Kapı | Kaynak |
+|---|---|---|
+| Kısım Şefi | `kusur.assigned_to.userprofile.parent_manager == user` | `kusur.py:254` — kullanıcının dediği "kendine bağlı ustalar" sınırı |
+| Kısım Şefi | + şantiye izolasyonu | `can_access_record` |
+| Şef | `can_close_defect` veya rol `Şantiye Şefi` | `kusur.py:275, 334` |
+
+Tek yeni şey rol yetkisi (**rol adına sabitleme yok**, ekrandan açılıp kapansın):
+```python
+usta_yerine_tamamlayip_kapatabilir = BooleanField(default=False,
+    verbose_name="Usta Yerine Foto/Video Yükleyip Kusuru Kapatabilir")
+# kurulum.py: Şantiye Şefi=True, Kısım Şefi=True, Usta/Personel=False
+```
+Adı uzun ama **kapatma yetkisi verdiğini gizlemiyor** (yukarıdaki uyarı).
+⚠️ **`can_upload_completed_image`'i şefe AÇMA.** O bayrak "ben saha işçisiyim" demek;
+açılırsa şef usta havuzlarına ve akışın her yerine sızar. Ayrı alan şart.
+
+#### İkinci parça: her adımda isteğe bağlı medya
+Şef + kısım şefi, **durumu değiştirmeden** kayda foto/video ekleyebilir (başlangıç
+kanıtı, onarım, kontrol). Baypastan bağımsız çalışır.
+
+#### ⚠️ EN KRİTİK — kanıtın kimin olduğu kaybolur
+
+`KusurOnarimGorseli`, `KusurBaslangicKaniti`, `KusurKontrolGorseli`, `KusurIlkGorseli`
+(ve CİMER ikizleri) modellerinin hiçbirinde **yükleyen alanı YOK**. Bugün sorun değil,
+çünkü kimin yüklediği **akıştan belli**: onarım görselini yalnız atanan usta koyabiliyor.
+
+**G11 bu çıkarımı SESSİZCE yalanlar** — şefin koyduğu foto ile ustanın koyduğu foto
+veritabanında ayırt edilemez hâle gelir. Fotoğraflar TOKİ'ye karşı kanıt; bir yıl sonra
+kapanmış kusura bakan kişi işi ustanın mı yaptığını, şefin mi baypas ettiğini bilemez.
+
+**Çözüm (G11'e dahil):** 8 medya modeline `yukleyen = FK(User, null=True, SET_NULL)` +
+detay sayfasında *"şef tarafından usta yerine yüklendi"* rozeti + `KusurGecmisi`'ne
+baypas satırı. Kullanıcı bu eklemeye itiraz etmedi.
+
+#### Dokunulan yerler (ikiz kuralı gereği ÇİFT)
+`models.py` (8 model + `SantiyeRolu` + migration) · `views/kusur.py` + `views/cimer.py` ·
+`forms/kusur.py` + `forms/cimer.py` · `kusur_detay.html` + `cimer_detay.html` ·
+`kurulum.py` · **`test_gorunurluk.py:389` DEĞİŞECEK** + ~12 yeni test.
+
+#### Açık uç (yarın netleşecek)
+`PENDING_ASSIGN` (usta hiç atanmamış, TOKİ/UBM bildirimi) baypas edilebilir mi?
+Orada "usta yerine" diyecek usta yok — muhtemelen kapsam dışı, ama `assigned_to=None`
+koruması yazılmalı (bugün `kusur.py:254` bu durumda `AttributeError` verir).
 
 ## 🟠 GERÇEK VERİ KAPISI — "artık veriler gerçek" dendiği gün ZORUNLU
 

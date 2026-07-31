@@ -17,12 +17,12 @@ Sanal ortam `venv/` içindedir; komutları onun python'u ile çalıştır:
 .\venv\Scripts\python.exe manage.py runserver          # Sunucu → http://127.0.0.1:8000/
 .\venv\Scripts\python.exe manage.py migrate            # Şema
 .\venv\Scripts\python.exe manage.py kurulum            # Rolleri + demo kullanıcıları kurar (idempotent)
-.\venv\Scripts\python.exe manage.py test kusur_takip   # 233 test (~3,5 dk, PostgreSQL)
+.\venv\Scripts\python.exe manage.py test kusur_takip   # 387 test (~10 dk, PostgreSQL)
 .\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk   # Tek konu
 .\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk.SinifAdi.test_metodu
 ```
 
-Testler `tests/` **paketinde**, konuya göre 13 dosyada — tek test çalıştırırken yol artık
+Testler `tests/` **paketinde**, konuya göre 24 dosyada — tek test çalıştırırken yol artık
 modül adını da içerir. `tests/__init__.py` bilerek **boştur**: alt modüller oraya import
 edilirse unittest aynı sınıfı hem paketten hem kendi dosyasından toplar ve her test iki kez
 çalışır.
@@ -48,7 +48,7 @@ yoğunluk) uzun kalabilir; mantık yoğun dosyalar bu sayıya varmadan bölünme
 ayrılmaz. Kural `tests/test_yapi.py` ile otomatik denetlenir.
 
 ### Ekranlar `views/` paketinde
-`views.py` yoktur; ekranlar konuya göre 14 modüldedir. En önemlisi **`views/kapsam.py`** —
+`views.py` yoktur; ekranlar konuya göre 16 modüldedir. En önemlisi **`views/kapsam.py`** —
 görünürlük kuralları orada yaşar (aşağıya bak). `views/__init__.py` hepsini yeniden dışa
 açar, bu yüzden `from .views import X` her yerde çalışmaya devam eder.
 Yeni ekranı ilgili modüle yaz; yeni bir iş alanıysa yeni modül aç ve `__init__.py`'ye ekle.
