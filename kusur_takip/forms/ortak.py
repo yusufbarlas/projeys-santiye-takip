@@ -44,6 +44,52 @@ class KonumAlanlariMixin(forms.Form):
         # şantiye zaten ayrıca seçildiğinden __str__'in ekstra bağlamı burada gereksiz.
         for alan in ('ada', 'blok', 'daire', 'mahal'):
             self.fields[alan].label_from_instance = lambda obj: obj.ad
+        # C17: ÇİZİMİ daralt. queryset'e DOKUNULMAZ (yukarıdaki satırlar geniş kalır).
+        for alan in ('ada', 'blok', 'daire', 'mahal'):
+            self._cizimi_daralt(alan)
+
+    def _cizimi_daralt(self, alan):
+        """HTML'e yalnız boş etiket + SEÇİLİ kaydı basar (C17, 31 Tem 2026).
+
+        ÖLÇÜM: Görev Ata sayfası 1.269 `<option>` çiziyordu — 48 KB HTML,
+        tarayıcıda 174 ms. Bu emeğin TAMAMI boşa gidiyordu:
+        `parts/konum_cascading.html` sayfa yüklenir yüklenmez
+        (`:59 yenileAdaMahal()`) her select'in `innerHTML`'ini siliyor (`:25`)
+        ve seçenekleri AJAX'tan yeniden dolduruyor. Dördü de (ada/blok/daire/
+        mahal) her koşulda siliniyor — yani sunucunun bastığı option'lar
+        indiriliyor, ayrıştırılıyor ve anında çöpe atılıyordu.
+
+        ⚠️ EN KRİTİK AYRIM — `field.queryset` GENİŞ KALIR.
+        Daraltılan yalnızca `widget.choices`, yani ÇİZİM. Doğrulama
+        `queryset` üzerinden yapıldığı için JS bypass edilse bile başka
+        şantiyenin dairesi REDDEDİLMEYE devam eder (bkz. `clean` ve
+        şantiye izolasyonu testleri). Bu ayrım kaybolursa izolasyon delinir.
+
+        Seçili kayıt neden yine de basılıyor: form hatayla geri döndüğünde JS,
+        o an seçili değeri `sel.value` ile okuyup koruyor
+        (`konum_cascading.html:21`) — ve okuma SİLMEDEN ÖNCE oluyor. Yani
+        seçili option'ın HTML'de bulunması şart; basılmazsa kullanıcının
+        girdiği daire sessizce kaybolur.
+
+        ⚠️ Kabul edilen bedel: JS kapalıysa bu dört alan boş kalır (önceden
+        doluydu). Uygulama zaten PWA ve cascading tasarımı baştan JS'e dayanıyor.
+        """
+        alan_obj = self.fields[alan]
+        ham = (self.data.get(self.add_prefix(alan)) if self.is_bound
+               else self.initial.get(alan, alan_obj.initial))
+
+        secenekler = []
+        if alan_obj.empty_label is not None:
+            secenekler.append(('', alan_obj.empty_label))
+        if ham:
+            pk = getattr(ham, 'pk', ham)
+            try:
+                nesne = alan_obj.queryset.filter(pk=pk).first()
+            except (ValueError, TypeError):
+                nesne = None          # elle kurcalanmış POST: geçersiz pk
+            if nesne is not None:
+                secenekler.append((nesne.pk, alan_obj.label_from_instance(nesne)))
+        alan_obj.widget.choices = secenekler
 
     def clean(self):
         cleaned = super().clean()
