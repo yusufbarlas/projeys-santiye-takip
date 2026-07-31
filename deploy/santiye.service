@@ -30,8 +30,20 @@ WorkingDirectory=/opt/santiye
 # %(L)s = istegin toplam suresi (saniye). DIKKAT: systemd'de '%' bir belirtec (specifier)
 # baslaticidir; literal '%' icin '%%' YAZILMALIDIR — tek '%' ile systemd
 # "Unknown specifier" uyarisi verir ve bicim bozulur.
+# --- GUNLUK GURULTUSU (C16, 31 Tem) ---
+# Her baslatmada ve her HUP'ta journald'a su satir dusuyordu:
+#   [ERROR] Control server error: [Errno 13] Permission denied: '/home/santiye'
+# Sebep: gunicorn 26 kontrol soketini varsayilan olarak /run/user/<uid> altina
+# acmaya calisir; servis kullanicisinin oturumu olmadigi icin /run/user/998
+# YOKTUR ve gunicorn $HOME'a (/home/santiye) duser — orasi da yok.
+# Zararsiz ama C6'dan beri erisim kayitlari da journald'da: surekli tekrar eden
+# KIRMIZI bir satir, gercek bir hatayi gizler. Sessizlestirmek degil, KAPATMAK
+# dogru olan — kontrol soketi kullanilmiyor.
+# /home/santiye'yi ACMAK tercih EDILMEDI: kapali bir ozelligi acmis olurduk.
+# Davranis degisikligi SIFIR.
 ExecStart=/opt/santiye/venv/bin/gunicorn \
     --workers 3 --threads 4 --worker-class gthread \
+    --no-control-socket \
     --bind 127.0.0.1:8001 \
     --timeout 120 --graceful-timeout 30 \
     --max-requests 1000 --max-requests-jitter 100 \
