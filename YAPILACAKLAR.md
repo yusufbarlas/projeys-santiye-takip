@@ -3,90 +3,115 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 31 Temmuz 2026 — O7 + G11 eklendi, G5 FAZ 0'a taşındı, FAZ 0 iki güne bölündü
+**Son güncelleme:** 31 Temmuz 2026 (gece) — FAZ 0'ın operasyon yarısı **CANLIDA ve DOĞRULANDI**
 
 ## ⏭️ BURADAN DEVAM ET
 
-> # 🔴 31 TEM OTURUM SONU — İLK ÜÇ İŞ BUNLAR
+> # 🟢 FAZ 0 / OPERASYON BİTTİ — SIRADAKİ İŞ **G11**
 >
-> ### ✅ TESTLER TEMİZ — kural sağlandı
-> **401 test, iki turda da `OK`** (31 Tem). Kod tarafında yapılacak bir şey yok.
-> *(C17 commit mesajında "2. tur bitmedi" yazıyor — o commit atıldıktan hemen
-> sonra bitti ve yeşil çıktı. Commit mesajı geçmiş kaydı olduğu için
-> değiştirilmedi; doğrusu burasıdır.)*
+> ### ✅ 31 TEM: 7 iş canlıya indi, hepsi ölçülerek doğrulandı
 >
-> ### 1️⃣ DEPLOY — üç adım, sırası ÖNEMLİ
+> Canlı **`7dfc483`** = yerel `main` = uzak `main`. **Üçü de aynı.**
+> Uzak depo 10 commit geride kalmıştı, aynı gün push edildi (`ls-remote` ile teyit).
 >
-> Canlı **`0c1b385`** · yerel `main` öndedir.
-> Kesin sayıyı komutla al (bu satır bayatlar):
-> `git rev-list --count 0c1b385..HEAD`
+> ### 🎉 `yayinla.sh` CANLIDA GERÇEKTEN ÇALIŞTI — artık "denenmemiş" değil
 >
-> **A) Görünmezler (eski yöntem, `restart` — unit dosyası değişti):**
-> ```
-> cd /c/santiye_takip && git archive 5a1c086 -o /tmp/s.tar && scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
-> ```
-> ```
-> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "cd /opt/santiye && tar -xf /tmp/s.tar && chown -R santiye:santiye /opt/santiye && install -o root -g root -m 644 /opt/santiye/deploy/santiye.service /etc/systemd/system/santiye.service && systemctl daemon-reload && systemctl restart santiye && systemctl is-active santiye"
-> ```
-> `5a1c086` bilerek seçildi: **C17 içermiyor** (doğrulandı, `_cizimi_daralt` yok).
-> Bu paket `yayinla.sh`'i sunucuya taşır + C16 + T4.
+> Belgede uzun süre *"betik canlıda hiç çalıştırılmadı"* uyarısı vardı. **Kalktı.**
+> Kuru koşu + gerçek koşu yapıldı, ölçülen sonuçlar:
 >
-> **B) Betiğin İLK koşusu — MUTLAKA `--kuru`, çıktı BİRLİKTE okunacak:**
-> ```
-> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru"
-> ```
-> İlk çalıştırma olduğu için "hiçbir şey silinmeyecek" demeli.
+> | Adım | Sonuç |
+> |---|---|
+> | Paket bütünlüğü | 211 dosya, yereldeki tar ile aynı sayı |
+> | İlk çalıştırma | 0 dosya silindi (beklenen), liste yazıldı (**211 satır**) |
+> | DB yedeği | alındı (`/opt/backups`) |
+> | `compileall` | **325 ms** ← "ölçülecek" denen sayı, artık elimizde |
+> | Yeniden yükleme | **`reload` (HUP) — kesintisiz.** O1'in ilk gerçek kullanımı |
+> | Doğrulama | servis `active` + HTTP **200** |
 >
-> **C) C17 (görünür, tek başına) — yeni betikle:**
-> ```
-> cd /c/santiye_takip && git archive HEAD -o /tmp/s2.tar && scp -i ~/.ssh/santiye_vds /tmp/s2.tar root@185.22.184.182:/tmp/s2.tar
-> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s2.tar --kuru"   # once kuru!
-> ```
+> ### ✅ O3 KABUL TESTİ GEÇTİ — TUZAK 2 kanıtlandı
 >
-> ### 2️⃣ O3 KABUL TESTİ — betik gerçek koştuktan HEMEN SONRA
-> **Usta hesabıyla fotoğraf yükle.** Çalışmazsa:
-> `chown -R santiye:santiye /opt/santiye` ile geri al.
-> Bu, TUZAK 2'nin (toptan chown foto yüklemeyi kırar) **tek gerçek kanıtı** —
-> betik doğru yazıldı ama **canlıda hiç çalıştırılmadı**.
+> Kullanıcı usta hesabıyla girdi, **"İşe Başla" + fotoğraf yükledi, çalıştı.**
+> Yani kod dizini `root:santiye` (uygulama kendi kodunu **yazamaz**) iken
+> `media/` yazılabilir kaldı. O3'ün bedeli ödenmedi.
+>
+> | Yol | Önce | Sonra | `santiye` yazabiliyor mu |
+> |---|---|---|---|
+> | `/opt/santiye` (kod) | `santiye:santiye 755` | **`root:santiye 755`** | ❌ HAYIR ← istenen |
+> | `media/` (157 dosya) | `santiye:santiye 755` | **`santiye:santiye 775`** | ✅ EVET ← istenen |
+> | `local_settings.py` | `santiye:santiye 600` | **`root:santiye 640`** | — |
+>
+> Filesystem'de gerçek yazma denemesi yapıldı + **20 alt klasörün 20'si** yazılabilir.
+> Medya **157 → 157**, tek dosya kaybolmadı.
+> ⚠️ Belgede "81 dosya" yazıyordu, **bayatmış** — doğrusu 157.
+>
+> ### ✅ O7'nin bekleyen canlı doğrulaması da kapandı
+>
+> | | Ölçülen (`curl -I`) |
+> |---|---|
+> | `/sw.js` | `Cache-Control: max-age=300` ✅ |
+> | `/manifest.json` | `Cache-Control: max-age=86400` ✅ |
+>
+> ### ✅ C17 canlıda ÖLÇÜLDÜ — göze görünmez, ölçüye görünür
+>
+> Kullanıcı haklı olarak *"bunlar zaten oluyordu, ne değişti"* dedi. Ölçüldü:
+>
+> | select | option | bayt |
+> |---|---|---|
+> | `ada` / `blok` / `daire` / `mahal` | **1 + 1 + 1 + 1 = 4** | **592 bayt** |
+>
+> Önce ~1.269 option / ~48 KB idi. **Sayfa kabaca yarıya indi.**
+> Gözle görünmemesi tasarımın kendisi: o option'ları JS zaten siliyordu
+> (`konum_cascading.html:25`), yani iniyor → ayrıştırılıyor → çöpe atılıyordu.
+>
+> ### 🔴 GÜVENLİK AÇIĞI KAPANDI VE CANLIDA DOĞRULANDI
+> `/etc/systemd/system/santiye.service` artık **`root:root 644`**;
+> `su -s /bin/sh santiye -c "test -w ..."` → **YAZAMIYOR**. Yetki yükseltme
+> yolu kapandı, `yayinla.sh` her deployda bunu zorluyor.
+>
+> ### 🔧 İLK GERÇEK KOŞUDA BİR KUSUR BULUNDU VE DÜZELTİLDİ
+>
+> Deploy çıktısında `Warning: The unit file ... changed on disk` çıktı ve
+> `NeedDaemonReload=yes` **kalıcı** kaldı. Sebep: `install` içerik aynı olsa bile
+> dosyayı yeniden yazıyor → **mtime değişiyor**; systemd içeriğe değil mtime'a
+> bakıyor. Betik ise `daemon-reload`'u `UNIT_DEGISTI`ye bağlamıştı.
+> **Davranışsal zararı yok**, ama uyarı her deployda tekrar ederdi — C16 ile
+> sustuğumuz gürültü sınıfının aynısı.
+> **Düzeltme:** `daemon-reload` artık koşulsuz (`yayinla.sh:325`).
+> 1 yeni test kilitledi (**402 test**), bilerek bozulup kırmızı olduğu kanıtlandı.
+>
+> ### 📌 KÜÇÜK BULGU — `.py` dosyaları sunucuda CRLF
+> `core.autocrlf=true` + `.gitattributes` yalnız `deploy/*.sh|conf|service`'i
+> LF'e zorluyor → `git archive` `.py`'leri **CRLF** paketliyor. Python CRLF'i
+> sorunsuz okur, **gerçek sorun yok** ve hep böyleydi. Ama:
+> ⚠️ **Doğrulama yaparken `.py` için ham sha256 karşılaştırma YANILTIR** —
+> CR ayıklanarak karşılaştırılmalı (`tr -d '\r'`).
+> ⚠️ `deploy/` dışına Linux'ta çalışacak bir betik konursa `.gitattributes`'a eklenmeli.
 >
 > ---
 >
-> ### ✅ 31 TEM'DE BİTENLER (7 iş)
->
-> | | Ölçülen sonuç |
-> |---|---|
-> | **O6·O1·O7** | ✅ **CANLIDA**, doğrulandı |
-> | **O2** `yayinla.sh` | kum havuzunda 6 senaryo + çıkış kodları |
-> | **O3** sahiplik | `media/` yazılabilir kalıyor · `compileall` kilitten önce |
-> | **C16** | bayrak canlıda doğrulandı (gunicorn 26.0.0) |
-> | **T4** | `apps.py` 88→58 · "skipped=1" kayboldu |
-> | **C17** | **1.269 → 4 option**, 48 KB → 614 bayt, **üç ekranda** |
->
-> **Testler 378 → 401.** Hepsi bilerek bozulup **kırmızı olduğu kanıtlandı.**
->
-> ### 🔴 GÜVENLİK AÇIĞI BULUNDU VE KAPATILDI (31 Tem)
-> `/etc/systemd/system/santiye.service` `santiye:santiye 664` idi ve `santiye`
-> kullanıcısı ona **YAZABILIYORDU** (komutla doğrulandı). Servis `User=santiye`
-> ile koştuğu için yetki yükseltme yolu: uygulama ele geçerse unit dosyası
-> yeniden yazılır → sonraki restart'ta **root**. Artık `root:root 644` ve
-> `yayinla.sh` her deploy'da bunu zorluyor.
+> ### 🗓️ SIRADAKİ: **G11** (4-6 sa) → **G5** (1,5 sa)
+> G11 ayrıntısı aşağıda "G serisi" bölümünde. **Kısım şefi de baypas edince
+> kusur DOĞRUDAN KAPANIR** (kullanıcı 31 Tem'de düzeltti).
+> ⚠️ **G11'de migration var** → tek başına deploy edilecek.
+> ⭐ Artık deploy tek komut: `yayinla.sh` (önce `--kuru`).
 >
 > ### ❓ CEVAPSIZ — kullanıcıya soruldu, cevap gelmedi
 > **7 adet `db*.sqlite3` (~3 MB, 13-18 Tem) silinsin mi?** Git'te DEĞİLLER,
 > silinmesi **geri alınamaz** — bu yüzden dokunulmadı. T4'ün kod kısmı bitti.
->
-> ### 🗓️ YARIN: **G11** (4-6 sa) → **G5** (1,5 sa)
-> G11 ayrıntısı aşağıda "G serisi" bölümünde. **Kısım şefi de baypas edince
-> kusur DOĞRUDAN KAPANIR** (kullanıcı 31 Tem'de düzeltti).
 
-> ### ✅ CANLI = YEREL — 31 Tem'de deploy edildi ve DOĞRULANDI
+> ### ✅ CANLI = YEREL = UZAK — 31 Tem gecesi, üçü de aynı
 >
 > | | Durum |
 > |---|---|
-> | **Canlıdaki kod** | **`0c1b385`** — O6 + O1 + O7 indi (31 Tem 11:27 UTC) |
-> | **Yerel `main`** | `0c1b385` — aynı |
-> | **Testler** | **387**, iki turda yeşil (31 Tem) |
+> | **Canlıdaki kod** | **`7dfc483`** — O2+O3+C16+T4+C17 indi (31 Tem akşamı) |
+> | **Yerel `main`** | `7dfc483` — aynı |
+> | **Uzak `main`** | `7dfc483` — aynı (`git ls-remote` ile teyit) |
+> | **Testler** | **402**, iki turda yeşil (31 Tem) |
 > | **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (**private**) — 29 Tem kuruldu |
+>
+> ⚠️ **Ders:** uzak depo 10 commit geride kalmıştı ve bu belgede *"yerel ile
+> senkron"* yazıyordu. Deploy'dan önce `git rev-list --count origin/main..HEAD`
+> ile bakılmalı — belgedeki satır bayatlar.
 >
 > **Kanıtlar (302'ye güvenilmedi):** `sw.js` → `Cache-Control: max-age=300` ·
 > `manifest.json` → `max-age=86400` · canlı `sw.js`'te `SURUM='st-v9'`,
@@ -154,7 +179,7 @@ Burada "Medya 24 MB / 48 dosya" yazıyordu. **31 Tem'de sunucudan sayıldı:**
 
 | | 28 Tem | **31 Tem** |
 |---|---|---|
-| Medya (türev hariç) | 24 MB / 48 dosya | **113 MB / 81 dosya** |
+| Medya (türev hariç) | 24 MB / 48 dosya | 113 MB / 81 dosya (**31 Tem gecesi: 157**) |
 | Türevler | 240 KB / 24 | 680 KB / 58 |
 | Video | 0 | **0** (hâlâ) |
 | Disk | %15 | **%16** (47 GB boş) |
@@ -220,17 +245,17 @@ Sıra ölçütü: **güvenlik + akıcılık**, hedef **canlı test**.
 **31 Tem'de büyüdü:** O7 (yeni, ölçüldü) + G11 (yeni özellik) eklendi, G5 FAZ 2'den buraya
 taşındı. Toplam ~4,5 sa değil **~10 saat** → kullanıcıyla **iki güne bölündü** (aşağıda).
 
-### 🗓️ BUGÜN (31 Tem) — operasyon, ~4 sa 10 dk
+### ✅ 31 TEM — operasyon yarısı BİTTİ ve CANLIDA
 
-| Sıra | İş | Durum | Ne işe yarar | Sağlamlık |
-|---|---|---|---|---|
-| 1 | **O6** — PWA önbellek düzeltmesi | ✅ **BİTTİ** `b0c33ac` — deploy BEKLİYOR | Aşağıda ayrıntı | 🟢 8 test korur |
-| 2 | **O1** — `ExecReload` + HUP | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı | 🟢 5 test korur |
-| 3 | **O7** — PWA kabuk önbelleği | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı — **ölçüldü, %55 israf** | 🟢 4 test korur |
-| 4 | **O2** — `yayinla.sh` | ✅ **BİTTİ** (31 Tem) — kum havuzunda sınandı | Aşağıda ayrıntı | 🟢 7 test korur |
-| 5 | **O3** — sahiplik ayrımı | ✅ **BİTTİ** (31 Tem) — betiğe işlendi | Aşağıda ayrıntı | 🟢 3 test korur |
-| 6 | **C16** + **T4** | ✅ **BİTTİ** (31 Tem) | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
-| 7 | **C17** — Görev Ata option | ✅ **BİTTİ** (31 Tem) — **ölçüldü: 1.269 → 4 option** | Canlı testte kullanıcının göreceği yavaşlık | 🟢 5 test korur |
+| Sıra | İş | Durum | Sağlamlık |
+|---|---|---|---|
+| 1 | **O6** — PWA önbellek düzeltmesi | ✅ **CANLIDA**, doğrulandı | 🟢 8 test korur |
+| 2 | **O1** — `ExecReload` + HUP | ✅ **CANLIDA** — ilk gerçek `reload` deploy'u yapıldı | 🟢 5 test korur |
+| 3 | **O7** — PWA kabuk önbelleği | ✅ **CANLIDA** — `curl -I` ile doğrulandı | 🟢 4 test korur |
+| 4 | **O2** — `yayinla.sh` | ✅ **CANLIDA GERÇEKTEN ÇALIŞTI** — kuru + gerçek koşu | 🟢 8 test korur |
+| 5 | **O3** — sahiplik ayrımı | ✅ **CANLIDA** — **kabul testi GEÇTİ** (usta foto yükledi) | 🟢 3 test korur |
+| 6 | **C16** + **T4** | ✅ **CANLIDA** | 🟢 |
+| 7 | **C17** — Görev Ata option | ✅ **CANLIDA** — canlıda ölçüldü: **4 option / 592 bayt** | 🟢 5 test korur |
 
 ### ✅ C17 — ÖLÇÜLEN SONUÇ (31 Tem)
 
@@ -255,11 +280,12 @@ de aynı `KonumAlanlariMixin`'i kullanıyor → **üç ekran birden** düzeldi.
 C17 kapatıldı → 1 FAIL · **queryset de daraltıldı (yanlış çözüm) → 3 FAIL**
 (geçerli daire reddedilir ve seçim kaybolur) · seçili kayıt basılmadı → 1 FAIL.
 
-> ⚠️ **O2/O3 CANLIDA HİÇ ÇALIŞTIRILMADI.** Betiği yazan tarafın sunucuya yazma izni
-> yok; tüm doğrulama **yerel kum havuzunda** yapıldı. İlk gerçek kullanım **mutlaka
-> `--kuru`** olacak ve çıktısı kullanıcıyla birlikte okunacak (aşağıda yordam var).
+> ✅ **O2/O3 ARTIK CANLIDA ÇALIŞTI** (31 Tem akşamı). Bu satırda uzun süre
+> *"canlıda hiç çalıştırılmadı"* uyarısı vardı — **kalktı.** Kuru koşu okundu,
+> gerçek koşu yapıldı, O3 kabul testi (usta foto yükleme) **geçti.**
+> Sonuçlar yukarıda "BURADAN DEVAM ET" bölümünde.
 
-### 🗓️ YARIN (1 Ağu) — özellik, ~6-8 sa
+### 🗓️ SIRADAKİ (1 Ağu) — özellik, ~6-8 sa
 
 | Sıra | İş | Süre | Ne işe yarar |
 |---|---|---|---|
@@ -279,7 +305,7 @@ Kullanıcının kendi elleriyle gerçek kullanım denemesi. **Ön koşul:** FAZ 
 
 | İş | Süre | Ne işe yarar |
 |---|---|---|
-| **O5** — CI (GitHub Actions) | 1 sa | Her push'ta 378 test otomatik; kırmızıysa deploy yok. **O2'den SONRA** olmalı |
+| **O5** — CI (GitHub Actions) | 1 sa | Her push'ta 402 test otomatik; kırmızıysa deploy yok. **Ön koşulu O2 artık HAZIR** |
 | **C18** — Yük testi | 1 sa | *"1000 kullanıcı kaldırır mı?"* — **cevabı BİLMİYORUZ** |
 
 *(**G5** 31 Tem'de buradan **FAZ 0 / yarın**a taşındı — kullanıcı isteği.)*
@@ -297,7 +323,7 @@ disk büyütme (%60'ta) · CLAUDE.md güncelleme
 
 # 🔧 O SERİSİ — Operasyon (29 Tem'de açıldı)
 
-## O6 — PWA önbelleği ✅ BİTTİ (`b0c33ac`), DEPLOY BEKLİYOR
+## O6 — PWA önbelleği ✅ BİTTİ (`b0c33ac`) — **CANLIDA** (31 Tem)
 
 **Sorun:** `sw.js`'te `cache.match(istek, { ignoreSearch: true })`. `static_v` her
 statiğe `?v=<mtime>` damgası basıyor — dosya değişince ADRES değişiyor. Ama
@@ -433,7 +459,7 @@ Bilerek bozularak kırmızı olduğu kanıtlandı: `--preload` eklendi → FAIL 
 ### ✅ NASIL YAPILDI + KUM HAVUZU SONUÇLARI
 
 `deploy/yayinla.sh` (330+ satır) yazıldı. Sunucuda root ile çalışır, yerelden çağrılır.
-**Sunucuda hiç denenmedi** — yazan tarafın yazma izni yok. Bunun yerine yollar ortam
+**O gün sunucuda denenmemişti** — yazan tarafın yazma izni yok. Bunun yerine yollar ortam
 değişkeniyle ezilebilir yapıldı (`APP=...`) ve **en tehlikeli mantık yerel kum havuzunda
 tek tek sınandı.** `--kuru` modu root istemez, çünkü hiçbir şey değiştirmez.
 
@@ -550,11 +576,13 @@ kilitlenir → HUP. Süre **ölçülüp yazdırılıyor**, tahmin edilmiyor (28 
 `compileall`'ın kilitlemeden ÖNCE olduğu · izin mantığının tek yerde durduğu.
 `media` koruması bilerek bozulunca kırmızı olduğu kanıtlandı.
 
-### ⚠️ KABUL TESTİ HENÜZ YAPILMADI — İLK ÇALIŞTIRMADAN SONRA ŞART
+### ✅ KABUL TESTİ YAPILDI VE GEÇTİ (31 Tem)
 
-Betik canlıda ilk kez çalıştıktan **hemen sonra** bir usta hesabıyla **fotoğraf
-yükleme denemesi** yapılacak. Çalışmazsa `chown -R santiye:santiye /opt/santiye`
-ile geri alınır. Bu, TUZAK 2'nin tek gerçek kanıtıdır.
+Betik canlıda ilk gerçek koşusunu yaptıktan hemen sonra kullanıcı **usta hesabıyla
+girdi, "İşe Başla" + fotoğraf yükledi — çalıştı.** TUZAK 2'nin gerçek kanıtı bu.
+Ayrıca filesystem seviyesinde de doğrulandı: `media/` ve **20 alt klasörünün 20'si**
+`santiye` tarafından yazılabilir, kod dizini **yazılamaz**, medya **157 → 157**
+(kayıp yok). Bozulsaydı geri alma: `chown -R santiye:santiye /opt/santiye`.
 
 ## O3 — ÖZGÜN PLAN (referans)
 
@@ -633,7 +661,7 @@ TOKİ ile çalışan sistemde bu **hukuki** karar, teknik değil.
 
 ## O5 — CI (GitHub Actions) → FAZ 2
 
-Her push'ta sanal makinede PostgreSQL + 378 test; kırmızıysa deploy adımı hiç çalışmaz.
+Her push'ta sanal makinede PostgreSQL + 402 test; kırmızıysa deploy adımı hiç çalışmaz.
 Kullanıcının kendi *"iki tur yeşil görmeden commit yok"* kuralını otomatikleştirir.
 **Ön koşulu O2** — CI'ın çağıracağı betiğin önce var olması gerekir.
 Private repo GitHub Free'de aylık 2.000 dakika Actions veriyor; test takımı ~7 dk.
@@ -781,7 +809,7 @@ koruması yazılmalı (bugün `kusur.py:254` bu durumda `AttributeError` verir).
 |---|---|---|
 | **Disk büyütme / depolama sunucusu** | Disk %60'a gelince (bugün **%15**) — C11 uyarıyı `SON_DURUM.txt`'ye düşürecek | ⭐ **KULLANICININ SEÇTİĞİ ÇÖZÜM:** "işlemcisi kötü ama diski devasa olan bir depolama sunucusu alırız". Kod değişikliği **sıfır**. ⚠️ Depolama sunucusu da bir **dosya sistemi** olacağı için C10'un X-Accel çözümü o gün de çalışır — presigned URL'e geçmek GEREKMEZ |
 | **Medya nesne depolamaya (S3)** | ⬇️ **GÜNDEMDEN DÜŞTÜ** — yukarıdaki çözüm tercih edildi. Muhtemelen hiç gelmeyecek | Kullanıcı "canımı sıktı" dedi, alternatifler sunuldu. Sıra: disk izleme (C11 ✅) → yedek ayrımı (C13 ✅) → **disk büyütme** → nesne depolama EN SON. KVKK engeli de var (fotoğrafta daire adresi + hak sahibi adı; yurt dışı bölge hukuki karar). Bkz. memory `medya-bozulmaz-karari` |
-| CI — GitHub Actions (**O5**) | 🔓 Ön koşul açıldı (uzak depo 29 Tem) → **FAZ 2** | Her push'ta 378 testi otomatik koşmak. Kilidi açılan ikinci iş: pre-commit hook |
+| CI — GitHub Actions (**O5**) | 🔓 Ön koşul açıldı (uzak depo 29 Tem) → **FAZ 2** | Her push'ta 402 testi otomatik koşmak. Kilidi açılan ikinci iş: pre-commit hook |
 | PostgreSQL yavaş sorgu logu | "Yavaş" şikâyeti gelince | Hangi sorgu yavaş, bulmak |
 | django-debug-toolbar | Sonraki büyük sorgu/ekran işinden önce | Sayfa başına sorgu sayısını görmek |
 | Coverage ölçümü | CI kurulunca | Testin kodun ne kadarını kapsadığı |
@@ -816,18 +844,26 @@ bozuk olduğu fark edilmez.
 
 | | Durum |
 |---|---|
-| **Canlıdaki uygulama** | **`05d5df0`** — 28 Tem gecesi. C6+C7+C8+C10+C11+C13+C14+C15 ve Font Awesome, hepsi indi ve doğrulandı |
-| **Yerel `main`** | 🔴 **`b0c33ac` — ÖNDE.** O6 (PWA önbelleği) canlıya **İNMEDİ** |
-| **Testler** | **378**, iki turda da yeşil (29 Tem) |
-| **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (private), yerel ile senkron |
+| **Canlıdaki uygulama** | **`7dfc483`** — 31 Tem gecesi. O6+O1+O7+O2+O3+C16+T4+C17, hepsi indi ve **ölçülerek** doğrulandı |
+| **Yerel `main`** | `7dfc483` — **aynı**, fark yok |
+| **Testler** | **402**, iki turda da yeşil (31 Tem) |
+| **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (private), `ls-remote` ile teyit edildi |
 
-### 📦 PLANLANAN DEPLOY SIRASI (29 Tem'de kararlaştırıldı)
+### 📦 31 TEM DEPLOY — planlanan 3 aşama 2'ye indirildi (sebebiyle)
 
-| # | İçerik | Neden birlikte / ayrı |
+Plan A/B/C şeklindeydi (görünmezler → betiğin kuru koşusu → C17 ayrı). Uygulanan:
+
+| # | Ne yapıldı | Neden |
 |---|---|---|
-| **1** | **O6 + O1** | O1 bittiğinde inecek. Bugünkü deploy `restart` kullanıyor (istekler düşer); O1 bunu düzeltiyor → **bu, kesinti içeren SON deploy olur** |
-| **2** | **C16 + T4** | İkisi de **görünmez** → kural gereği toplanabilir. Yeni `yayinla.sh` betiğinin **ilk denek işi**; ters giderse görünmez bir şeyde ters gider, kolay geri alınır |
-| **3** | **C17** | **Görünür** değişiklik → kural gereği tek başına |
+| **1** | **HEAD tek seferde**, eski yöntem + `restart` | Migration YOK, çalışma anını etkileyen yalnız 2 dosya (`apps.py`, `forms/ortak.py`). Unit dosyası değiştiği için (C16) `restart` zaten şarttı |
+| **2** | `yayinla.sh` **kuru**, sonra **gerçek** — aynı paketle | ⭐ Kod o an değişmiyor (birebir aynı sürüm) → betik bir şey bozarsa **sebebi tartışmasız betiktir**. Betiğin ilk gerçek koşusu için mümkün olan en küçük patlama yarıçapı |
+
+**Neden özgün plandan sapıldı:** özgün plan betiğin ilk gerçek koşusunu C17 ile
+birlikte yapacaktı — bozulursa iki şüpheli olurdu. Yukarıdaki sıra hem daha az
+komut hem tek şüpheli. Kullanıcı onayladı.
+
+**Deploy kuralı korunuyor:** görünür değişiklik gözle kontrol edildi (C17 →
+Görev Ata açılırları), migration olsaydı ayrı inerdi (**G11 öyle inecek**).
 
 ### 28 Temmuz — 5 deploy, hepsi doğrulandı
 

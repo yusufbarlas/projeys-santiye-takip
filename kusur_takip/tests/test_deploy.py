@@ -212,6 +212,32 @@ class YayinlaBetigiTest(SimpleTestCase):
             "compileall, izinler kilitlendikten SONRA çalışıyor — .pyc üretemez "
             "ve bunu sessizce atlar.")
 
+    def test_daemon_reload_KOSULSUZ_calisir(self):
+        """31 Tem — betiğin ilk gerçek koşusunda ölçülen kusurun kilidi.
+
+        Betik unit dosyasını her deployda `install` ile yeniden yazar (bu
+        doğru: `root:root 644`'ü zorlar). Ama `install` içerik aynı olsa bile
+        dosyayı yeniden yazar → **mtime değişir**. systemd içeriğe değil
+        mtime'a bakar ve `NeedDaemonReload=yes`'e düşer.
+
+        Eskiden `daemon-reload` yalnız içerik değiştiyse çalışıyordu; canlıda
+        içerik aynıyken uyarı basıldı ve **kalıcı** oldu. Davranışsal zararı
+        yok, ama uyarı her deployda tekrar ederdi — C16 ile sustuğumuz gürültü
+        sınıfının aynısı (sürekli tekrar eden satır gerçek hatayı gizler).
+        """
+        kod = _yayinla_kodu()
+        self.assertIn('systemctl daemon-reload', kod,
+                      "daemon-reload çağrısı yok: unit dosyası yeniden yazıldığı "
+                      "halde systemd onu okumaz, NeedDaemonReload=yes'te kalır.")
+        for satir in kod.splitlines():
+            if 'systemctl daemon-reload' not in satir:
+                continue
+            self.assertNotIn(
+                'UNIT_DEGISTI', satir,
+                "daemon-reload yine UNIT_DEGISTI koşuluna bağlanmış. install "
+                "mtime'ı her deployda değiştirdiği için içerik aynı olsa da "
+                "systemd uyarı basar ve uyarı kalıcı olur.")
+
     def test_izin_mantigi_TEK_yerde(self):
         """İzinler hem normal yolda hem geri alma yolunda uygulanır. İki ayrı
         kopya olsaydı biri gün gelir güncellenmeden kalırdı — geri alma

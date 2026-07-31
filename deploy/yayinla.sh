@@ -312,7 +312,21 @@ if [ -f "$UNIT_KAYNAK" ]; then
   install -o root -g root -m 644 "$UNIT_KAYNAK" "$UNIT_HEDEF" \
     && basarili "Unit dosyasi kuruldu (root:root 644)" \
     || olumcul "Unit dosyasi kurulamadi."
-  [ "$UNIT_DEGISTI" -eq 1 ] && systemctl daemon-reload && bilgi "daemon-reload yapildi"
+  # daemon-reload KOSULSUZ calisir — UNIT_DEGISTI'ye BAGLANMAZ.
+  # 31 Tem'de betigin ilk gercek kosusunda olculdu: icerik birebir AYNIYDI
+  # (UNIT_DEGISTI=0) ama systemd yine de "unit file changed on disk" uyarisi
+  # bastı ve NeedDaemonReload=yes KALICI oldu. Sebep: install icerik ayni olsa
+  # bile dosyayi yeniden yazar, yani mtime her deployda degisir; systemd
+  # icerige degil mtime'a bakar.
+  # Davranissal zarari yok (icerik ayni) ama uyari HER deployda tekrar ederdi —
+  # C16 ile sustugumuz gurultu sinifinin aynisi: surekli tekrar eden bir satir
+  # gercek hatayi gizler. daemon-reload servisleri yeniden BASLATMAZ, kesinti
+  # yaratmaz; kosula baglamanin bir kazanci yok.
+  if systemctl daemon-reload; then
+    bilgi "daemon-reload yapildi (unit dosyasi her deployda yeniden yazilir)"
+  else
+    uyari "daemon-reload BASARISIZ — systemd unit dosyasini yeniden okumadi."
+  fi
 fi
 
 # ------------------------------------------------------- 7) migrate + yeniden yukle
