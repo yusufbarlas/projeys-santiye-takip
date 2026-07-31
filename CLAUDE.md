@@ -17,7 +17,7 @@ Sanal ortam `venv/` içindedir; komutları onun python'u ile çalıştır:
 .\venv\Scripts\python.exe manage.py runserver          # Sunucu → http://127.0.0.1:8000/
 .\venv\Scripts\python.exe manage.py migrate            # Şema
 .\venv\Scripts\python.exe manage.py kurulum            # Rolleri + demo kullanıcıları kurar (idempotent)
-.\venv\Scripts\python.exe manage.py test kusur_takip   # 387 test (~10 dk, PostgreSQL)
+.\venv\Scripts\python.exe manage.py test kusur_takip   # 401 test (~10 dk, PostgreSQL)
 .\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk   # Tek konu
 .\venv\Scripts\python.exe manage.py test kusur_takip.tests.test_gorunurluk.SinifAdi.test_metodu
 ```

@@ -7,6 +7,78 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 ## ⏭️ BURADAN DEVAM ET
 
+> # 🔴 31 TEM OTURUM SONU — İLK ÜÇ İŞ BUNLAR
+>
+> ### 1️⃣ TESTİ TEKRAR KOŞ (commit'lendi ama 2. tur bitmedi)
+> ```powershell
+> .\venv\Scripts\python.exe manage.py test kusur_takip   # 401 test, ~10 dk
+> ```
+> C17 commit'lendiğinde **1. tur 401 OK**'ti, 2. tur koşarken terminal kapandı.
+> Kural gereği **deploy öncesi iki tur yeşil görülmeli.** Kırmızı çıkarsa
+> `git log -1` C17'yi gösterir, oradan başla.
+>
+> ### 2️⃣ DEPLOY — üç adım, sırası ÖNEMLİ
+>
+> Canlı `0c1b385` · yerel `41703ae`. **4 commit inmedi.**
+>
+> **A) Görünmezler (eski yöntem, `restart` — unit dosyası değişti):**
+> ```
+> cd /c/santiye_takip && git archive 5a1c086 -o /tmp/s.tar && scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
+> ```
+> ```
+> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "cd /opt/santiye && tar -xf /tmp/s.tar && chown -R santiye:santiye /opt/santiye && install -o root -g root -m 644 /opt/santiye/deploy/santiye.service /etc/systemd/system/santiye.service && systemctl daemon-reload && systemctl restart santiye && systemctl is-active santiye"
+> ```
+> `5a1c086` bilerek seçildi: **C17 içermiyor** (doğrulandı, `_cizimi_daralt` yok).
+> Bu paket `yayinla.sh`'i sunucuya taşır + C16 + T4.
+>
+> **B) Betiğin İLK koşusu — MUTLAKA `--kuru`, çıktı BİRLİKTE okunacak:**
+> ```
+> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru"
+> ```
+> İlk çalıştırma olduğu için "hiçbir şey silinmeyecek" demeli.
+>
+> **C) C17 (görünür, tek başına) — yeni betikle:**
+> ```
+> cd /c/santiye_takip && git archive HEAD -o /tmp/s2.tar && scp -i ~/.ssh/santiye_vds /tmp/s2.tar root@185.22.184.182:/tmp/s2.tar
+> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s2.tar --kuru"   # once kuru!
+> ```
+>
+> ### 3️⃣ O3 KABUL TESTİ — betik gerçek koştuktan HEMEN SONRA
+> **Usta hesabıyla fotoğraf yükle.** Çalışmazsa:
+> `chown -R santiye:santiye /opt/santiye` ile geri al.
+> Bu, TUZAK 2'nin (toptan chown foto yüklemeyi kırar) **tek gerçek kanıtı** —
+> betik doğru yazıldı ama **canlıda hiç çalıştırılmadı**.
+>
+> ---
+>
+> ### ✅ 31 TEM'DE BİTENLER (7 iş)
+>
+> | | Ölçülen sonuç |
+> |---|---|
+> | **O6·O1·O7** | ✅ **CANLIDA**, doğrulandı |
+> | **O2** `yayinla.sh` | kum havuzunda 6 senaryo + çıkış kodları |
+> | **O3** sahiplik | `media/` yazılabilir kalıyor · `compileall` kilitten önce |
+> | **C16** | bayrak canlıda doğrulandı (gunicorn 26.0.0) |
+> | **T4** | `apps.py` 88→58 · "skipped=1" kayboldu |
+> | **C17** | **1.269 → 4 option**, 48 KB → 614 bayt, **üç ekranda** |
+>
+> **Testler 378 → 401.** Hepsi bilerek bozulup **kırmızı olduğu kanıtlandı.**
+>
+> ### 🔴 GÜVENLİK AÇIĞI BULUNDU VE KAPATILDI (31 Tem)
+> `/etc/systemd/system/santiye.service` `santiye:santiye 664` idi ve `santiye`
+> kullanıcısı ona **YAZABILIYORDU** (komutla doğrulandı). Servis `User=santiye`
+> ile koştuğu için yetki yükseltme yolu: uygulama ele geçerse unit dosyası
+> yeniden yazılır → sonraki restart'ta **root**. Artık `root:root 644` ve
+> `yayinla.sh` her deploy'da bunu zorluyor.
+>
+> ### ❓ CEVAPSIZ — kullanıcıya soruldu, cevap gelmedi
+> **7 adet `db*.sqlite3` (~3 MB, 13-18 Tem) silinsin mi?** Git'te DEĞİLLER,
+> silinmesi **geri alınamaz** — bu yüzden dokunulmadı. T4'ün kod kısmı bitti.
+>
+> ### 🗓️ YARIN: **G11** (4-6 sa) → **G5** (1,5 sa)
+> G11 ayrıntısı aşağıda "G serisi" bölümünde. **Kısım şefi de baypas edince
+> kusur DOĞRUDAN KAPANIR** (kullanıcı 31 Tem'de düzeltti).
+
 > ### ✅ CANLI = YEREL — 31 Tem'de deploy edildi ve DOĞRULANDI
 >
 > | | Durum |
@@ -158,7 +230,30 @@ taşındı. Toplam ~4,5 sa değil **~10 saat** → kullanıcıyla **iki güne b�
 | 4 | **O2** — `yayinla.sh` | ✅ **BİTTİ** (31 Tem) — kum havuzunda sınandı | Aşağıda ayrıntı | 🟢 7 test korur |
 | 5 | **O3** — sahiplik ayrımı | ✅ **BİTTİ** (31 Tem) — betiğe işlendi | Aşağıda ayrıntı | 🟢 3 test korur |
 | 6 | **C16** + **T4** | ✅ **BİTTİ** (31 Tem) | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
-| 7 | **C17** — Görev Ata option | ⬅️ **SIRADAKİ**, 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+| 7 | **C17** — Görev Ata option | ✅ **BİTTİ** (31 Tem) — **ölçüldü: 1.269 → 4 option** | Canlı testte kullanıcının göreceği yavaşlık | 🟢 5 test korur |
+
+### ✅ C17 — ÖLÇÜLEN SONUÇ (31 Tem)
+
+1.080 daire · 72 blok · 6 ada · 31 mahal ile:
+
+| | Önce | Sonra |
+|---|---|---|
+| Çizilen `<option>` | ~1.269 | **4** |
+| HTML boyutu | ~48 KB | **614 bayt** |
+| `daire` queryset | 1.080 | **1.080** (doğrulama için GENİŞ kaldı) |
+| Hatalı POST'ta seçili daire | — | **HTML'de ✅** (2 option) |
+
+**Sebep kesinleşti:** `parts/konum_cascading.html:25` her sayfa yüklemesinde
+(`:59 yenileAdaMahal()`) her select'in `innerHTML`'ini siliyor ve AJAX'tan
+yeniden dolduruyor. Yani sunucunun bastığı option'lar **indiriliyor,
+ayrıştırılıyor ve anında çöpe atılıyordu** — dördü de, her koşulda.
+
+**Yalnız Görev Ata değil:** `KusurEkleForm` ve ikizi `CimerSikayetEkleForm`
+de aynı `KonumAlanlariMixin`'i kullanıyor → **üç ekran birden** düzeldi.
+
+**Testle kilitlendi (5 test).** Bilerek bozularak kırmızı oldukları kanıtlandı:
+C17 kapatıldı → 1 FAIL · **queryset de daraltıldı (yanlış çözüm) → 3 FAIL**
+(geçerli daire reddedilir ve seçim kaybolur) · seçili kayıt basılmadı → 1 FAIL.
 
 > ⚠️ **O2/O3 CANLIDA HİÇ ÇALIŞTIRILMADI.** Betiği yazan tarafın sunucuya yazma izni
 > yok; tüm doğrulama **yerel kum havuzunda** yapıldı. İlk gerçek kullanım **mutlaka
