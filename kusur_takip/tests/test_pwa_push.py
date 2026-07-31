@@ -212,21 +212,11 @@ class PushBildirimTest(TestCase):
 
 
 
-class SqliteEszamanlilikTest(TestCase):
-    """SQLite WAL modu: çok worker + web push yazmalarında 'database is locked' önlenir."""
-
-    def test_wal_modu_aktif(self):
-        from django.db import connection
-        if connection.vendor != 'sqlite':
-            self.skipTest('SQLite değil')
-        with connection.cursor() as cur:
-            cur.execute('PRAGMA journal_mode;')
-            mode = cur.fetchone()[0].lower()
-        # Test veritabanı bellek-içi olabilir ('memory'); WAL yalnızca dosya tabanlı
-        # (üretim) veritabanında geçerlidir — connection_created sinyali orada WAL kurar.
-        if mode == 'memory':
-            self.skipTest('Bellek-içi test veritabanı — WAL yalnızca dosya tabanlıda')
-        self.assertEqual(mode, 'wal')
+# T4 (31 Tem 2026): SqliteEszamanlilikTest buradan KALDIRILDI.
+# Test, motor SQLite değilse kendini atlıyordu — ve yerel, canlı, firma
+# veritabanlarının hepsi PostgreSQL. Yani her koşuda "skipped=1" sayısını
+# tek başına o üretiyordu: hiçbir şey doğrulamayan, ama sürekli görünen bir satır.
+# Koruduğu kod (apps.py'deki WAL/IMMEDIATE yamaları) da aynı commit'te silindi.
 
 
 class OnbellekBasligiTest(TestCase):
