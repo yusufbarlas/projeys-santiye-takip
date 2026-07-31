@@ -227,3 +227,69 @@ class SqliteEszamanlilikTest(TestCase):
         if mode == 'memory':
             self.skipTest('Bellek-içi test veritabanı — WAL yalnızca dosya tabanlıda')
         self.assertEqual(mode, 'wal')
+
+
+class OnbellekBasligiTest(TestCase):
+    """O7 (31 Tem) — PWA kabuk adresleri tarayıcı önbelleğine alınabilmeli.
+
+    Korunan ölçüm: bu başlıklar YOKKEN tek kullanıcının bir saatinde
+    `sw.js` 36, `manifest.json` 36 kez indi — 29 sayfa görüntüleme için
+    72 gereksiz istek (ve `tenant.py` yüzünden 72 gereksiz master-DB sorgusu).
+    Başlık silinirse o israf sessizce geri gelir; bu testler onu yakalar.
+    """
+
+    def setUp(self):
+        self.client = Client()
+
+    @staticmethod
+    def _max_age(response):
+        """Cache-Control içindeki max-age'i saniye olarak döndürür (yoksa None)."""
+        import re
+        cc = response.get('Cache-Control', '')
+        m = re.search(r'max-age=(\d+)', cc)
+        return int(m.group(1)) if m else None
+
+    def test_manifest_onbelleklenebilir(self):
+        r = self.client.get(reverse('manifest'))
+        sure = self._max_age(r)
+        self.assertIsNotNone(
+            sure,
+            "manifest.json'da Cache-Control/max-age YOK — tarayıcı her gezinmede "
+            "yeniden indirir (O7 öncesi durum, ölçülen israfın yarısı).")
+        self.assertGreaterEqual(
+            sure, 60 * 60,
+            "manifest.json içeriği sabit; bu kadar kısa önbellek kazancı yok eder.")
+
+    def test_service_worker_onbelleklenebilir(self):
+        r = self.client.get(reverse('service_worker'))
+        self.assertIsNotNone(
+            self._max_age(r),
+            "sw.js'te Cache-Control/max-age YOK — her gezinmede yeniden iner.")
+
+    def test_service_worker_onbellegi_KISA_kalmali(self):
+        """⚠️ Bu testin varlık sebebi O6'yı korumak.
+
+        O6, `SURUM`u elle artırma zorunluluğunu kaldırdı: bir varlık değişince
+        `sw.js`in baytları değişiyor ve tarayıcı yeni service worker'ı kendiliğinden
+        kuruyor. `sw.js` uzun süre önbellekte tutulursa bu mekanizma **çalışmaz** —
+        deploy edilen düzeltme, süre dolana kadar kullanıcıya HİÇ ulaşmaz.
+        Sessiz hata: her şey yeşil görünür, kullanıcı eski kodu kullanmaya devam eder.
+
+        Tarayıcılar service worker betiği için max-age'i zaten en fazla 24 saat
+        onurlandırır; alt sınır bizim kendi kararımızdır.
+        """
+        sure = self._max_age(self.client.get(reverse('service_worker')))
+        self.assertIsNotNone(sure, "sw.js'te max-age yok")
+        self.assertLessEqual(
+            sure, 60 * 60,
+            f"sw.js önbelleği {sure} sn — çok uzun. Deploy edilen bir düzeltmenin "
+            "cihaza inmesi bu kadar gecikir ve O6'nın kendiliğinden güncelleme "
+            "kazanımı kaybolur.")
+
+    def test_manifest_sw_den_UZUN_onbelleklenir(self):
+        """İkisi aynı süreye çekilirse biri yanlıştır: manifest neredeyse hiç
+        değişmez, sw.js her deploy'da değişebilir."""
+        self.assertGreater(
+            self._max_age(self.client.get(reverse('manifest'))),
+            self._max_age(self.client.get(reverse('service_worker'))),
+            "manifest.json, sw.js'ten daha uzun önbelleklenmeli.")
