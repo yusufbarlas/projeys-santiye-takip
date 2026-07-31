@@ -3,37 +3,34 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 31 Temmuz 2026 (gece) — FAZ 0 operasyon CANLIDA · G11 Bölüm 0 bitti
+**Son güncelleme:** 1 Ağustos 2026 — G11 Bölüm 1 bitti (412 test)
 
 ## ⏭️ BURADAN DEVAM ET
 
-> # 🔖 OTURUM SONU KAYDI — 31 Tem gecesi (terminal kapatıldı)
+> # 🔖 1 AĞU — G11 Bölüm 1 BİTTİ, sıra Bölüm 2'de
 >
-> ## 1️⃣ İLK İŞ: yarım kalan Bölüm 1'i bitir
+> ## ✅ Bölüm 1 kapandı — `07b4642`, push edildi
 >
-> ⚠️ **ÇALIŞMA AĞACINDA COMMIT EDİLMEMİŞ İŞ VAR.** Kaybolmadı, diskte duruyor:
+> Yarım kalan iş bitirildi: `kurulum.py` rolleri + rol formu/şablonları + testler.
+> **406 → 412 test, iki turda da yeşil.** Çalışma ağacı temiz.
+> Dört bozma denemesiyle yeni testlerin gerçekten koruduğu kanıtlandı
+> (kısım şefi yetkisi kapatıldı · form alanı çıkarıldı · bir medya modeli
+> tabandan koparıldı · `SET_NULL`→`CASCADE`) — dördü de kırmızı.
 >
-> ```
->  M kusur_takip/models.py
-> ?? kusur_takip/migrations/0029_g11_baypas_ve_yukleyen.py
-> ```
+> ## ⏭️ SIRADAKİ: G11 Bölüm 2
+> Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez).
 >
-> **Bilerek commit edilmedi:** henüz test edilmedi ve kural *"iki tur yeşil
-> görmeden commit yok"*. Ne içerdiği aşağıda (G11 Bölüm 1).
-> **Canlıya hiçbir riski yok** — commit'lenmemiş kod deploy edilmiyor.
->
-> **Yapılacak:** tam takım test (2 tur) → `manage.py check` → commit → push.
->
-> ## 2️⃣ SONRA: G11 Bölüm 2'den devam
->
-> ## 🔴 CANLIYA İNMEYİ BEKLEYEN 2 COMMIT
+> ## 🔴 CANLIYA İNMEYİ BEKLEYEN 3 COMMIT
 >
 > | Commit | İçerik | Aciliyet |
 > |---|---|---|
 > | `377eb6b` | `yayinla.sh` daemon-reload düzeltmesi | düşük (gürültü) |
 > | `18b7844` | **GÜVENLİK — şantiye izolasyonu** | ⚠️ **canlı testten ÖNCE inmeli** |
+> | `07b4642` | G11 Bölüm 1 — **migration var** (`0029`) | G11 bitince toplu iner |
 >
-> Canlı **`7dfc483`**, yerel+uzak **`18b7844`**. Deploy artık tek komut:
+> ⭐ `0029`'un 9 değişikliği de **eklemeli** → geriye uyumlu, `reload` yeter.
+>
+> Canlı **`7dfc483`**, yerel+uzak **`07b4642`**. Deploy artık tek komut:
 > ```
 > cd /c/santiye_takip && git archive HEAD -o /tmp/s.tar && scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
 > ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru"   # once kuru
@@ -52,8 +49,8 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 | Bölüm | İçerik | Durum |
 |---|---|---|
 | **0** | Şantiye izolasyonu açığı (aşağıda) | ✅ **BİTTİ** `18b7844` — 406 test, push edildi |
-| **1** | Model + migration + roller | 🔄 **KOD YAZILDI, TEST EDİLMEDİ** — commit bekliyor |
-| **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ⏳ |
+| **1** | Model + migration + roller | ✅ **BİTTİ** `07b4642` — 412 test, push edildi |
+| **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | 🔄 **SIRADAKİ** |
 | **3** | Baypas — **kusur** (form + view + `KusurGecmisi` satırı) | ⏳ |
 | **4** | Baypas — **CİMER ikizi** | ⏳ |
 | **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ⏳ |
@@ -82,7 +79,7 @@ Kapılar bilerek kaldırılıp **3 test kırmızı** oldu; 4. test (*kendi şant
 şefi kapatabilmeli*) **yeşil kaldı** = kapı gereğinden fazla kapatmıyor.
 **402 → 406 test, tam takım OK.**
 
-## 🔄 BÖLÜM 1 — YAZILDI, TEST EDİLMEDİ (ilk iş bu)
+## ✅ BÖLÜM 1 — BİTTİ (1 Ağu, `07b4642`)
 
 **1. `SantiyeRolu.usta_yerine_tamamlayip_kapatabilir`** (BooleanField, default=False)
 Adı bilerek uzun — *"kapatabilir"* içinde geçiyor çünkü bu yetki
@@ -102,9 +99,20 @@ Soyut taban seçildi çünkü 8 kopya biri gün gelir güncellenmeden kalırdı
 (nullable sütun + varsayılanlı boolean) → ⭐ **geriye uyumlu**, yani G11
 `restart` değil **`reload`** ile inebilir. O1'in bilinen sınırına takılmıyor.
 
-**Bölüm 1'de KALAN:** `kurulum.py` rolleri (Şantiye Şefi=True, Kısım Şefi=True,
-Usta/Personel=False) + `test_gorunurluk.py:389` civarındaki rol testinin
-güncellenmesi + testler.
+**4. Roller** (1 Ağu'da tamamlandı): Şantiye Şefi=True · Kısım Şefi=True ·
+Usta/Personel=False · **TOKİ/UBM=False** — denetçi baypas ederse *kendi denetlediği
+işin kanıtını kendi üretmiş olur*.
+
+**5. Rol formu + `rol_formu.html` + `rol_listesi.html`** — yetki ekrandan
+düzenlenebilir olmalı (CLAUDE.md). Forma eklenmeseydi alan veritabanında var ama
+**erişilemez** olurdu; kimse açamazdı.
+
+**Testler:** yeni `tests/test_yukleyen.py` (6 test, kendi iş alanı) +
+`test_gorunurluk.py` rol testi. **406 → 412, iki turda yeşil.**
+⭐ Medya modelleri **sabit listeyle değil TARANARAK** sınanıyor
+(`__name__.endswith(('Gorseli','Kaniti'))`): yarın dokuzuncu bir medya modeli
+`YukleyenliMedya` yerine `models.Model`'den türerse kanıtın sahibi sessizce
+kaybolurdu — sabit listeli test görmezdi, bu görür.
 
 ## ❓ BÖLÜM 3'ÜN CEVAPLANMIŞ SORUSU — `PENDING_ASSIGN`
 
