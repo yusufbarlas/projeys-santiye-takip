@@ -173,6 +173,20 @@ def kusur_durum_guncelle(request, pk):
     if request.method != 'POST':
         return redirect('kusur_detay', pk=pk)
 
+    # ŞANTİYE İZOLASYONU — 31 Tem'de bulundu ve ÖLÇÜLDÜ (G11 hazırlığı sırasında).
+    #
+    # Bu kapı yoktu: detay sayfası can_access_record ile korunuyordu (yukarıda,
+    # KusurDetayView) ama durum değiştiren bu görünüm korunmuyordu. Yani kullanıcı
+    # ekranda GÖREMEDİĞİ bir kaydı, adresini bilerek POST atıp değiştirebiliyordu.
+    # Sınandı: A şantiyesinin şefi, B şantiyesindeki bir kusuru CLOSED yaptı.
+    #
+    # Alt yetki kontrolleri (aşağıdaki her dal) bunu YAKALAMIYORDU çünkü hepsi
+    # "bu kişi bu İŞLEMİ yapabilir mi" sorusunu soruyor, "bu KAYDA erişebilir mi"
+    # sorusunu değil. İkisi ayrı sorudur ve ikincisi tek merkezde yaşar
+    # (views/kapsam.py — CLAUDE.md'deki en kritik kural).
+    if not can_access_record(user, kusur):
+        return HttpResponseForbidden("Bu kayda erişim yetkiniz yok.")
+
     action = request.POST.get('action')
     old_status = kusur.status
     new_status = old_status

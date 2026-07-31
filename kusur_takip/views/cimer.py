@@ -137,6 +137,12 @@ def cimer_durum_guncelle(request, pk):
     if request.method != 'POST':
         return redirect('cimer_detay', pk=pk)
 
+    # ŞANTİYE İZOLASYONU — ikizi kusur.py'deki ile aynı. Gerekçenin tamamı orada
+    # yazılı: bu kapı yoktu, kullanıcı ekranda GÖREMEDİĞİ kaydı POST ile
+    # değiştirebiliyordu (31 Tem'de ölçülerek doğrulandı).
+    if not can_access_record(user, sikayet):
+        return HttpResponseForbidden("Bu kayda erişim yetkiniz yok.")
+
     action = request.POST.get('action')
     old_status = sikayet.durum
     new_status = old_status
