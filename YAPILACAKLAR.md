@@ -3,9 +3,127 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 31 Temmuz 2026 (gece) — FAZ 0'ın operasyon yarısı **CANLIDA ve DOĞRULANDI**
+**Son güncelleme:** 31 Temmuz 2026 (gece) — FAZ 0 operasyon CANLIDA · G11 Bölüm 0 bitti
 
 ## ⏭️ BURADAN DEVAM ET
+
+> # 🔖 OTURUM SONU KAYDI — 31 Tem gecesi (terminal kapatıldı)
+>
+> ## 1️⃣ İLK İŞ: yarım kalan Bölüm 1'i bitir
+>
+> ⚠️ **ÇALIŞMA AĞACINDA COMMIT EDİLMEMİŞ İŞ VAR.** Kaybolmadı, diskte duruyor:
+>
+> ```
+>  M kusur_takip/models.py
+> ?? kusur_takip/migrations/0029_g11_baypas_ve_yukleyen.py
+> ```
+>
+> **Bilerek commit edilmedi:** henüz test edilmedi ve kural *"iki tur yeşil
+> görmeden commit yok"*. Ne içerdiği aşağıda (G11 Bölüm 1).
+> **Canlıya hiçbir riski yok** — commit'lenmemiş kod deploy edilmiyor.
+>
+> **Yapılacak:** tam takım test (2 tur) → `manage.py check` → commit → push.
+>
+> ## 2️⃣ SONRA: G11 Bölüm 2'den devam
+>
+> ## 🔴 CANLIYA İNMEYİ BEKLEYEN 2 COMMIT
+>
+> | Commit | İçerik | Aciliyet |
+> |---|---|---|
+> | `377eb6b` | `yayinla.sh` daemon-reload düzeltmesi | düşük (gürültü) |
+> | `18b7844` | **GÜVENLİK — şantiye izolasyonu** | ⚠️ **canlı testten ÖNCE inmeli** |
+>
+> Canlı **`7dfc483`**, yerel+uzak **`18b7844`**. Deploy artık tek komut:
+> ```
+> cd /c/santiye_takip && git archive HEAD -o /tmp/s.tar && scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
+> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru"   # once kuru
+> ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar"          # sonra gercek
+> ```
+> Migration yok → **`reload`**, kesintisiz. Deploy'u kullanıcı `!` ile Git Bash'ten çalıştırır.
+
+---
+
+# 🔴 G11 — BÖLÜM PLANI (31 Tem'de kullanıcı isteğiyle parçalandı)
+
+Kullanıcının şartı: **"büyük işse bölümlere ayır, her bölüm sonu test + build,
+sistemin herhangi bir yerindeki koda ve işleyişine engel olmamalı."**
+Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
+
+| Bölüm | İçerik | Durum |
+|---|---|---|
+| **0** | Şantiye izolasyonu açığı (aşağıda) | ✅ **BİTTİ** `18b7844` — 406 test, push edildi |
+| **1** | Model + migration + roller | 🔄 **KOD YAZILDI, TEST EDİLMEDİ** — commit bekliyor |
+| **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ⏳ |
+| **3** | Baypas — **kusur** (form + view + `KusurGecmisi` satırı) | ⏳ |
+| **4** | Baypas — **CİMER ikizi** | ⏳ |
+| **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ⏳ |
+| **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ⏳ |
+
+## ✅ BÖLÜM 0 — BULUNAN GÜVENLİK AÇIĞI (kapatıldı)
+
+G11'e başlarken baypasın üzerine oturacağı kod yolu sınandı. **Ölçülerek
+doğrulandı, tahmin değil:**
+
+> A şantiyesinin şefi, B şantiyesindeki onay bekleyen kusura
+> `POST action=approve` attı → kayıt **CLOSED** oldu.
+
+**Sebep:** `kusur_durum_guncelle` ve ikizi `cimer_durum_guncelle` kaydı `pk` ile
+çekiyor ama `can_access_record`'a **hiç sormuyordu**. Detay sayfası soruyordu
+(`kusur.py:124`, `cimer.py:96`) — yani kullanıcı kaydı **ekranda göremiyor ama
+POST ile değiştirebiliyordu**. Klasik "arayüz gizliyor, uç nokta kontrol etmiyor".
+
+Alt yetki kontrolleri yakalamıyordu çünkü hepsi *"bu kişi bu İŞLEMİ yapabilir mi"*
+sorusunu soruyor; *"bu KAYDA erişebilir mi"* **ayrı** sorudur ve tek merkezde
+yaşar (`views/kapsam.py`) — CLAUDE.md'deki en kritik kural.
+
+**Düzeltme:** iki görünümün de başına `can_access_record` kapısı (ikiz kuralı → çift).
+**Test:** 4 yeni test, `tests/test_durum_izolasyonu.py` (yeni dosya, kendi iş alanı).
+Kapılar bilerek kaldırılıp **3 test kırmızı** oldu; 4. test (*kendi şantiyesinin
+şefi kapatabilmeli*) **yeşil kaldı** = kapı gereğinden fazla kapatmıyor.
+**402 → 406 test, tam takım OK.**
+
+## 🔄 BÖLÜM 1 — YAZILDI, TEST EDİLMEDİ (ilk iş bu)
+
+**1. `SantiyeRolu.usta_yerine_tamamlayip_kapatabilir`** (BooleanField, default=False)
+Adı bilerek uzun — *"kapatabilir"* içinde geçiyor çünkü bu yetki
+`can_close_defect=False` olan Kısım Şefi'ne **fiilen kapatma gücü** veriyor.
+⚠️ `can_upload_completed_image`'e **BAĞLANMADI**: o bayrak "ben saha işçisiyim"
+demek; şefe açılırsa şef usta havuzlarına sızar.
+
+**2. `YukleyenliMedya` soyut tabanı** → 8 medya modeli ondan türüyor.
+`yukleyen = FK(User, SET_NULL, null=True)`.
+Gerekçe: bugüne kadar yükleyen **akıştan çıkarılabiliyordu** (onarım görselini
+yalnız atanan usta koyabilirdi). G11 bunu **sessizce yalanlar** — şefin fotoğrafı
+ile ustanınki ayırt edilemez olur. Fotoğraflar TOKİ'ye karşı kanıt.
+Soyut taban seçildi çünkü 8 kopya biri gün gelir güncellenmeden kalırdı
+(`izinleri_uygula` ile aynı gerekçe). Ayrı tablo/JOIN üretmez.
+
+**3. Migration `0029_g11_baypas_ve_yukleyen`** — 9 değişikliğin hepsi **eklemeli**
+(nullable sütun + varsayılanlı boolean) → ⭐ **geriye uyumlu**, yani G11
+`restart` değil **`reload`** ile inebilir. O1'in bilinen sınırına takılmıyor.
+
+**Bölüm 1'de KALAN:** `kurulum.py` rolleri (Şantiye Şefi=True, Kısım Şefi=True,
+Usta/Personel=False) + `test_gorunurluk.py:389` civarındaki rol testinin
+güncellenmesi + testler.
+
+## ❓ BÖLÜM 3'ÜN CEVAPLANMIŞ SORUSU — `PENDING_ASSIGN`
+
+Kullanıcı 31 Tem'de akışı anlattı: **TOKİ/UBM usta atayamaz** (ustaları bilmezler),
+bildirim admin/şefe gider, **atamayı onlar yapar**, sonra usta görür.
+→ O aşamada "yerine geçilecek usta" **yok**, baypas anlamsız.
+**KARAR: `PENDING_ASSIGN`'da baypas KAPALI.** `assigned_to=None` koruması
+yazılacak (bugün `kusur.py:254` bu durumda `AttributeError` verir).
+Kullanıcının *"bir şeyler unutursak düzeltebilelim"* isteğini **G5** karşılıyor.
+
+## ⚠️ BÖLÜM 3-4 İÇİN NOT — G9 çoklu usta
+
+Mevcut kod kısım şefi kapısında `kusur.assigned_to.userprofile.parent_manager`
+kullanıyor, yani yalnız **temsilci** ustaya bakıyor (`kusur.py:254`).
+Baypas da **aynı kalıbı** izleyecek — tutarlılık için. Farklı yazılırsa baypas,
+onaydan daha geniş yetki verir. (G9'un çoklu usta durumunda bu kapının
+davranışı ayrı bir konudur, G11 kapsamında **değiştirilmiyor**.)
+
+---
 
 > # 🟢 FAZ 0 / OPERASYON BİTTİ — SIRADAKİ İŞ **G11**
 >
