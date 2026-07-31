@@ -60,6 +60,52 @@ ADMIN_SIFRE='...' /root/harden.sh     # SSH anahtarı + ufw + günlük yedek + a
 cd /opt/santiye && runuser -u santiye -- venv/bin/python manage.py yeni_firma intek "İntek Yapı"
 ```
 
+## Güncelleme (deploy) — **`restart` DEĞİL `reload`** (O1, 31 Tem 2026)
+
+`santiye.service` artık `ExecReload=/bin/kill -s HUP $MAINPID` taşıyor. Kod güncellerken:
+
+```bash
+systemctl reload santiye        # ✅ kesintisiz — ucusan istekler DUSMEZ
+systemctl restart santiye       # ❌ artik yalniz asagidaki iki durumda
+```
+
+**HUP ne yapar:** gunicorn master dinleyen soketi bırakmaz; yeni worker'ları **yeni kodla**
+açar, eski worker'lar ellerindeki isteği bitirene kadar yaşar (`--graceful-timeout 30`).
+Kesinti pratikte sıfır.
+
+**Ön koşul:** `ExecStart`'ta **`--preload` OLMAMALI.** Preload'da uygulamayı master import
+eder ve HUP sonrası worker'lar **eski kodu** taşır — değişiklik inmiş *görünür* ama
+inmemiştir. 31 Tem'de hem unit dosyasında hem çalışan süreçte (`ps`) doğrulandı: yok.
+Biri `--preload` eklerse bu bölüm geçersizleşir.
+
+### ⚠️ `reload`'un YETMEDİĞİ iki durum
+
+**1. Unit dosyası değiştiyse** (`santiye.service`'in kendisi):
+```bash
+systemctl daemon-reload && systemctl restart santiye
+```
+HUP yalnız kodu yeniler; gunicorn'un komut satırı argümanları master'da donmuştur.
+
+**2. Geriye uyumsuz MIGRATION varsa** — bunu HUP **çözmez**.
+Migration'ı uygulayıp reload edersen eski worker'lar 30 saniye boyunca **yeni şemaya**
+karşı çalışır; sütun silindiyse/adı değiştiyse o worker'lar çöker.
+
+> **Çözüm betik değil DİSİPLİN: migration'ı ikiye böl.**
+> ① Önce **yalnız ekleyen** migration (yeni sütun `null=True`) → deploy → reload
+> ② Kod yeni sütunu kullanmaya başlasın → deploy → reload
+> ③ Eski sütunu silen migration **en son**, kimse onu okumadığına emin olunca
+>
+> Tek adımda sütun silmek/ad değiştirmek = kesinti. Bu, aracın değil planlamanın işi.
+
+### Doğrulama — 302 KANIT DEĞİLDİR
+```bash
+systemctl show santiye -p ExecReload          # dolu mu
+systemctl status santiye | head -5            # active (running)
+curl -sI https://intek.projeys.com/login/     # 200 + basliklara bak
+```
+Deploy'un gerçekten indiğini görmek için canlı dosyayı `git show HEAD:<yol>` ile
+karşılaştır — durum kodu yeni kodun indiğini göstermez.
+
 ### DNS (Natro paneli)
 Zorunlu iki kayıt — subdomain'ler bunsuz çalışmaz:
 

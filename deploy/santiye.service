@@ -38,6 +38,26 @@ ExecStart=/opt/santiye/venv/bin/gunicorn \
     --access-logfile - \
     --access-logformat '%%(h)s "%%(r)s" %%(s)s %%(b)sb sure=%%(L)ss' \
     santiye_takip.wsgi:application
+# --- KESINTISIZ YAYIN (O1, 31 Tem) ---
+# Onceden ExecReload YOKTU: `systemctl reload santiye` calismiyordu, deploy'un tek
+# secenegi `restart`ti. restart master'i oldurur — o anda ucusan istekler DUSER.
+# "Kullanici veri girisindeyken deploy YAPILMAZ" notu tam olarak bu yuzden vardi.
+#
+# HUP ile gunicorn master dinleyen soketi BIRAKMAZ: yeni worker'lari yeni kodla acar,
+# eski worker'lar ellerindeki istegi bitirene kadar yasar (--graceful-timeout 30).
+# Kesinti pratikte sifir; kuyrukta bekleyen istek dusmez.
+#
+# ON KOSUL — `--preload` OLMAMALI. Preload'da uygulamayi master import eder ve HUP
+# sonrasi worker'lar ESKI kodu tasir; degisiklik inmis gorunur ama inmemistir.
+# 31 Tem'de hem unit dosyasinda hem CALISAN surecte (`ps`) dogrulandi: preload yok.
+# Buraya `--preload` eklenecek olursa bu satir ANLAMSIZ hale gelir — birlikte dusun.
+#
+# SINIRI (durustluk): HUP yalnizca KODU yeniler.
+#   1. Bu unit dosyasi degistiyse  -> `daemon-reload` + `restart` gerekir (HUP yetmez).
+#   2. Geriye uyumsuz MIGRATION varsa -> eski worker'lar yeni semada coker.
+#      Cozumu betik degil DISIPLIN: migration'i ikiye bol (once ekle -> kod gecsin
+#      -> sonra sil). Bkz. deploy/DEPLOY.md.
+ExecReload=/bin/kill -s HUP $MAINPID
 Restart=always
 
 [Install]
