@@ -9,17 +9,17 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 > # 🔴 31 TEM OTURUM SONU — İLK ÜÇ İŞ BUNLAR
 >
-> ### 1️⃣ TESTİ TEKRAR KOŞ (commit'lendi ama 2. tur bitmedi)
-> ```powershell
-> .\venv\Scripts\python.exe manage.py test kusur_takip   # 401 test, ~10 dk
-> ```
-> C17 commit'lendiğinde **1. tur 401 OK**'ti, 2. tur koşarken terminal kapandı.
-> Kural gereği **deploy öncesi iki tur yeşil görülmeli.** Kırmızı çıkarsa
-> `git log -1` C17'yi gösterir, oradan başla.
+> ### ✅ TESTLER TEMİZ — kural sağlandı
+> **401 test, iki turda da `OK`** (31 Tem). Kod tarafında yapılacak bir şey yok.
+> *(C17 commit mesajında "2. tur bitmedi" yazıyor — o commit atıldıktan hemen
+> sonra bitti ve yeşil çıktı. Commit mesajı geçmiş kaydı olduğu için
+> değiştirilmedi; doğrusu burasıdır.)*
 >
-> ### 2️⃣ DEPLOY — üç adım, sırası ÖNEMLİ
+> ### 1️⃣ DEPLOY — üç adım, sırası ÖNEMLİ
 >
-> Canlı `0c1b385` · yerel `41703ae`. **4 commit inmedi.**
+> Canlı **`0c1b385`** · yerel `main` öndedir.
+> Kesin sayıyı komutla al (bu satır bayatlar):
+> `git rev-list --count 0c1b385..HEAD`
 >
 > **A) Görünmezler (eski yöntem, `restart` — unit dosyası değişti):**
 > ```
@@ -43,7 +43,7 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s2.tar --kuru"   # once kuru!
 > ```
 >
-> ### 3️⃣ O3 KABUL TESTİ — betik gerçek koştuktan HEMEN SONRA
+> ### 2️⃣ O3 KABUL TESTİ — betik gerçek koştuktan HEMEN SONRA
 > **Usta hesabıyla fotoğraf yükle.** Çalışmazsa:
 > `chown -R santiye:santiye /opt/santiye` ile geri al.
 > Bu, TUZAK 2'nin (toptan chown foto yüklemeyi kırar) **tek gerçek kanıtı** —
