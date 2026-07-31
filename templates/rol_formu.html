@@ -156,6 +156,20 @@
                                   Geri alınamaz — yalnızca gerçekten gerekiyorsa açın.</span>
                         </div>
                     </div>
+
+                    <!-- Usta Yerine Yükleyip Kapatabilir (G11) -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.usta_yerine_tamamlayip_kapatabilir }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.usta_yerine_tamamlayip_kapatabilir.id_for_label }}">Usta Yerine Foto/Video Yükleyip Kusuru Kapatabilir</label>
+                            <span>Şef veya kısım şefi ustanın yanındayken, usta son hâli yüklememiş olsa bile
+                                  kendi kanıtını yükleyip kaydı <strong>doğrudan kapatır</strong>.
+                                  <strong>“Kusuru Kapatabilir” kapalı olsa bile kapatır</strong> — iki yetkiyi
+                                  ayrı ayrı değerlendirin. Kanıtın kimin yüklediği kayda yazılır.</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 

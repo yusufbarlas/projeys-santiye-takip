@@ -67,8 +67,11 @@
                                 {% if rol.can_delete_defect %}
                                     <span class="perm-badge perm-admin"><i class="fa-solid fa-trash"></i> Kayıt Silebilir</span>
                                 {% endif %}
+                                {% if rol.usta_yerine_tamamlayip_kapatabilir %}
+                                    <span class="perm-badge perm-admin"><i class="fa-solid fa-user-pen"></i> Usta Yerine Yükleyip Kapatabilir</span>
+                                {% endif %}
 
-                                {% if not rol.can_view_all_defects and not rol.can_create_defect and not rol.can_upload_initial_image and not rol.can_upload_completed_image and not rol.can_approve_defect_to_waiting and not rol.can_close_defect and not rol.can_reject_defect and not rol.can_manage_team and not rol.can_delete_defect %}
+                                {% if not rol.can_view_all_defects and not rol.can_create_defect and not rol.can_upload_initial_image and not rol.can_upload_completed_image and not rol.can_approve_defect_to_waiting and not rol.can_close_defect and not rol.can_reject_defect and not rol.can_manage_team and not rol.can_delete_defect and not rol.usta_yerine_tamamlayip_kapatabilir %}
                                     <span class="perm-badge perm-none">Hiçbir yetkisi yok</span>
                                 {% endif %}
                             </div>

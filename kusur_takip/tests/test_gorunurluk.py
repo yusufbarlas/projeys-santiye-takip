@@ -396,11 +396,19 @@ class RolYetkileriTest(TestCase):
         self.assertTrue(kisim.can_approve_defect_to_waiting)
         self.assertFalse(kisim.can_close_defect)
 
+        # G11 baypas: şef ve kısım şefi usta yerine yükleyip kapatabilir.
+        # Kısım Şefi'nde can_close_defect=False olmasına RAĞMEN açık — iki yetki
+        # ayrı sorulardır ve baypas kaydı doğrudan kapatır (31 Tem kullanıcı kararı).
+        self.assertTrue(sef.usta_yerine_tamamlayip_kapatabilir)
+        self.assertTrue(kisim.usta_yerine_tamamlayip_kapatabilir)
+
         # Usta ve Personel: işi yapar, tamamlanma fotoğrafı yükler — onaylayamaz
         for rol in (usta, personel):
             self.assertTrue(rol.can_upload_completed_image)
             self.assertFalse(rol.can_close_defect)
             self.assertFalse(rol.can_manage_team)
+            # Kendi işini zaten yüklüyor; "usta YERİNE" yükleme onda anlamsız
+            self.assertFalse(rol.usta_yerine_tamamlayip_kapatabilir)
 
         # Görünürlük ayrımı: usta kusuru görür, personel görmez (yalnızca puantaj)
         self.assertTrue(usta.can_view_defects)
@@ -411,6 +419,8 @@ class RolYetkileriTest(TestCase):
             rol = SantiyeRolu.objects.get(name=ad)
             self.assertTrue(rol.denetci_kurum)
             self.assertFalse(rol.can_view_all_santiyeler)
+            # Denetçi baypas ederse denetlediği işin kanıtını kendisi üretir
+            self.assertFalse(rol.usta_yerine_tamamlayip_kapatabilir)
 
     def test_personel_rolu_puantaj_girebilir(self):
         from django.core.management import call_command

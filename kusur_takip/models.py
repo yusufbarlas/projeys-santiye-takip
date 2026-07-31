@@ -100,6 +100,21 @@ class SantiyeRolu(models.Model):
     # "kurum ekranlarına erişim" içindir; şantiye kapsamı normaldir (yalnızca atandığı şantiyeyi
     # görür) — can_view_all_santiyeler ile karıştırma.
     denetci_kurum = models.BooleanField(default=False, verbose_name="Denetçi Kurum Yetkilisi (TOKİ/UBM)")
+    # G11: şef / kısım şefi, usta onarımın son hâlini koymamış olsa bile KENDİ
+    # foto-videosunu yükleyip kaydı DOĞRUDAN KAPATABİLİR (baypas).
+    #
+    # ⚠️ Adı bilerek uzun: "kapatabilir" sözcüğü içinde geçiyor çünkü bu yetki,
+    # can_close_defect=False olan Kısım Şefi'ne de fiilen kapatma gücü verir.
+    # Rol ekranında can_close_defect=False gören yönetici, bu alanı görmezse
+    # kısım şefinin kapatamadığını sanır. Kısaltma, o yanılgıyı geri getirir.
+    #
+    # ⚠️ can_upload_completed_image'e BAĞLANMAZ. O bayrak "ben saha işçisiyim"
+    # demektir; şefe açılırsa şef usta havuzlarına ve akışın her yerine sızar.
+    # İş bölümü (şef kontrol eder, usta iş yapar) yalnız BURADA, bilinçli olarak
+    # ve kullanıcı kararıyla deliniyor — başka hiçbir yerde değil.
+    usta_yerine_tamamlayip_kapatabilir = models.BooleanField(
+        default=False,
+        verbose_name="Usta Yerine Foto/Video Yükleyip Kusuru Kapatabilir")
 
     def __str__(self):
         return self.name
@@ -453,7 +468,43 @@ class Kusur(models.Model):
         ]
 
 
-class KusurOnarimGorseli(models.Model):
+class YukleyenliMedya(models.Model):
+    """G11 — kanıtı KİM yükledi. Sekiz medya modelinin ortak tabanı.
+
+    Neden var: bugüne kadar yükleyeni yazmaya gerek yoktu, çünkü **akıştan
+    çıkarılabiliyordu** — onarım görselini yalnız atanan usta koyabiliyordu,
+    kontrol görselini yalnız kısım şefi. G11 bu çıkarımı **sessizce yalanlar**:
+    şef/kısım şefi usta yerine foto-video yükleyebildiği anda, şefin koyduğu
+    fotoğraf ile ustanın koyduğu fotoğraf veritabanında ayırt edilemez hale
+    gelir. Fotoğraflar TOKİ'ye karşı **kanıttır**; bir yıl sonra kapanmış bir
+    kayda bakan kişi işi ustanın mı yaptığını, şefin mi baypas ettiğini
+    bilebilmelidir.
+
+    Neden soyut taban: alan sekiz modelde birebir aynı. Sekiz kopya olsaydı
+    biri gün gelir güncellenmeden kalırdı (aynı gerekçe: `izinleri_uygula`,
+    `views/kapsam.py`). Soyut taban ayrı tablo/JOIN üretmez; sütun her somut
+    tabloya olduğu gibi eklenir.
+
+    `null=True` **zorunlu**: G11'den ÖNCEKİ kayıtlarda bu bilgi YOK ve
+    uydurulamaz. Boş yükleyen "bilinmiyor" demektir, "sistem" değil.
+    `SET_NULL`: personel ayrılınca kanıtın kendisi silinmemeli
+    (bkz. AyrilanPersonel — personel silinmez, ayrılır).
+    """
+    yukleyen = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        # '+' ters bağıntıyı kapatır: sekiz alt sınıf User üzerinde sekiz ayrı
+        # ters ad üretirdi ve hiçbiri kullanılmıyor.
+        related_name='+',
+        verbose_name="Yükleyen",
+    )
+
+    class Meta:
+        abstract = True
+
+
+class KusurOnarimGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         Kusur,
         on_delete=models.CASCADE,
@@ -482,7 +533,7 @@ class KusurOnarimGorseli(models.Model):
         ordering = ['created_at']
 
 
-class KusurKontrolGorseli(models.Model):
+class KusurKontrolGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         Kusur,
         on_delete=models.CASCADE,
@@ -503,7 +554,7 @@ class KusurKontrolGorseli(models.Model):
         ordering = ['created_at']
 
 
-class KusurIlkGorseli(models.Model):
+class KusurIlkGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         Kusur,
         on_delete=models.CASCADE,
@@ -522,7 +573,7 @@ class KusurIlkGorseli(models.Model):
         ordering = ['created_at']
 
 
-class KusurBaslangicKaniti(models.Model):
+class KusurBaslangicKaniti(YukleyenliMedya):
     """İşe başlama (1. aşama) kanıtı: usta sahaya girdiğinde çektiği foto VEYA video.
     Her satır tek bir medya taşır (image DOLU ise foto, video DOLU ise video).
     Video sıkıştırılmaz; boyut/tip doğrulaması formda yapılır (bkz. MahalVideoField)."""
@@ -721,7 +772,7 @@ class CimerSikayet(models.Model):
         ]
 
 
-class CimerSikayetIlkGorseli(models.Model):
+class CimerSikayetIlkGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         CimerSikayet,
         on_delete=models.CASCADE,
@@ -737,7 +788,7 @@ class CimerSikayetIlkGorseli(models.Model):
         ordering = ['created_at']
 
 
-class CimerSikayetBaslangicKaniti(models.Model):
+class CimerSikayetBaslangicKaniti(YukleyenliMedya):
     """İşe başlama (1. aşama) kanıtı — Kusur ikizi. Foto VEYA video (her satır tek medya)."""
     defect = models.ForeignKey(
         CimerSikayet,
@@ -759,7 +810,7 @@ class CimerSikayetBaslangicKaniti(models.Model):
         ordering = ['created_at']
 
 
-class CimerSikayetOnarimGorseli(models.Model):
+class CimerSikayetOnarimGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         CimerSikayet,
         on_delete=models.CASCADE,
@@ -783,7 +834,7 @@ class CimerSikayetOnarimGorseli(models.Model):
         ordering = ['created_at']
 
 
-class CimerSikayetKontrolGorseli(models.Model):
+class CimerSikayetKontrolGorseli(YukleyenliMedya):
     defect = models.ForeignKey(
         CimerSikayet,
         on_delete=models.CASCADE,
