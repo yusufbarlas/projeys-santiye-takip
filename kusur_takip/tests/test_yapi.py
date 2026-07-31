@@ -289,7 +289,12 @@ class TestPaketiTest(SimpleTestCase):
     #: toplanmadığı anlamına gelir (import hatası olan dosya hata vermez,
     #: sadece testleri kaybolur). Yeni test eklendikçe bu sayı artabilir;
     #: azalıyorsa sebebi araştırılmalı.
-    ASGARI_TEST_SAYISI = 240
+    #: 31 Tem 2026: 240'tan 390'a yükseltildi. 240 yazıldığında test sayısı ona
+    #: yakındı; bugün 396 ve aradaki 156'lık boşluk korumayı işlevsiz kılıyordu —
+    #: bir modül import edilemeyip 100 test sessizce kaybolsa test yine YEŞİL
+    #: kalırdı, ki bu tam olarak önlemek için yazılmış olan durumdur.
+    #: Yeni test eklendikçe ARTIRILMALI; azalıyorsa sebebi araştırılmalı.
+    ASGARI_TEST_SAYISI = 390
 
     def test_toplanan_test_sayisi_dusmemis(self):
         import unittest

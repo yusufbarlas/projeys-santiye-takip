@@ -7,14 +7,42 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 ## ⏭️ BURADAN DEVAM ET
 
-> ### 🔴 BEKLEYEN DEPLOY VAR — canlı ile yerel AYNI DEĞİL
+> ### ✅ CANLI = YEREL — 31 Tem'de deploy edildi ve DOĞRULANDI
 >
 > | | Durum |
 > |---|---|
-> | **Canlıdaki kod** | `05d5df0` (28 Tem gecesi) |
-> | **Yerel `main`** | `b0c33ac` — **O6 canlıya İNMEDİ** |
-> | **Testler** | **378**, iki turda yeşil (29 Tem) |
+> | **Canlıdaki kod** | **`0c1b385`** — O6 + O1 + O7 indi (31 Tem 11:27 UTC) |
+> | **Yerel `main`** | `0c1b385` — aynı |
+> | **Testler** | **387**, iki turda yeşil (31 Tem) |
 > | **Uzak depo** | ✅ `yusufbarlas/projeys-santiye-takip` (**private**) — 29 Tem kuruldu |
+>
+> **Kanıtlar (302'ye güvenilmedi):** `sw.js` → `Cache-Control: max-age=300` ·
+> `manifest.json` → `max-age=86400` · canlı `sw.js`'te `SURUM='st-v9'`,
+> `eskiSurumleriBirak`×3, **kodda `ignoreSearch` 0** (yorumlardaki 5 geçiş ayıklandı —
+> O6'nın uyardığı tuzağa düşülmedi) · `ExecReload` dolu ·
+> unit dosyası artık `root:root 644`, `santiye` **yazamıyor**.
+>
+> ### 🎉 O1 CANLIDA SINANDI — kesintisizlik ÖLÇÜLDÜ, iddia değil
+>
+> 75 sn boyunca ~3,5 istek/sn akıtılırken `systemctl reload santiye` çalıştırıldı.
+>
+> | | `restart` (11:27:31) | `reload` (11:30:09) |
+> |---|---|---|
+> | Master | `Shutting down: Master` ❌ | **hayatta** (PID `210175`) ✅ |
+> | Sinyal | `Handling signal: term` | `Handling signal: hup` |
+> | Worker | önce ölür sonra doğar | **önce doğar** sonra eskiler çıkar |
+>
+> Reload anında akış 4-5/sn → 1/sn düştü, **2 sn sonra toparlandı, hiçbir saniye
+> sıfıra inmedi.** 261 istekten 2'si `000` döndü ama **ikisi de sunucuya ULAŞMADI**
+> (nginx o boşluklarda sıfır istek kaydetti) ve ikisi de tam 10 sn sürdü = istemci
+> tarafındaki `--max-time 10` tavanı. **Birincisi reload'dan 40 sn ÖNCEYDİ** — yani
+> hattın taban gürültüsü (aynı gün kullanıcının modem DNS'i ölmüştü, [[bkz. aşağıda]]).
+>
+> **Dürüst sınır:** "hiçbir zaman istek düşmez" ölçülmedi. Ölçülen: *sunucuya ulaşan
+> hiçbir istek başarısız olmadı ve reload boyunca servis hiç durmadı.*
+>
+> ⚠️ **Bundan sonra deploy `systemctl reload santiye`.** `restart` yalnız iki durumda:
+> unit dosyası değiştiyse, ya da geriye uyumsuz migration varsa (bkz. `deploy/DEPLOY.md`).
 >
 > ### Sıradaki iş: **O1** (~20 dk) — kullanıcı FAZ 0'ı ONAYLADI
 >
@@ -127,10 +155,14 @@ taşındı. Toplam ~4,5 sa değil **~10 saat** → kullanıcıyla **iki güne b�
 | 1 | **O6** — PWA önbellek düzeltmesi | ✅ **BİTTİ** `b0c33ac` — deploy BEKLİYOR | Aşağıda ayrıntı | 🟢 8 test korur |
 | 2 | **O1** — `ExecReload` + HUP | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı | 🟢 5 test korur |
 | 3 | **O7** — PWA kabuk önbelleği | ✅ **BİTTİ** (31 Tem) — deploy bekliyor | Aşağıda ayrıntı — **ölçüldü, %55 israf** | 🟢 4 test korur |
-| 4 | **O2** — `yayinla.sh` | ⬅️ **SIRADAKİ**, 1,5 sa | Aşağıda ayrıntı | 🟡→🟢 4 katlı emniyet |
-| 5 | **O3** — sahiplik ayrımı | 20 dk | Aşağıda ayrıntı | 🟢 Ayrım netse |
-| 6 | **C16** + **T4** | 30 dk | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
-| 7 | **C17** — Görev Ata option | 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+| 4 | **O2** — `yayinla.sh` | ✅ **BİTTİ** (31 Tem) — kum havuzunda sınandı | Aşağıda ayrıntı | 🟢 7 test korur |
+| 5 | **O3** — sahiplik ayrımı | ✅ **BİTTİ** (31 Tem) — betiğe işlendi | Aşağıda ayrıntı | 🟢 3 test korur |
+| 6 | **C16** + **T4** | ✅ **BİTTİ** (31 Tem) | Betiğin ilk denek işi (ikisi de görünmez) | 🟢 |
+| 7 | **C17** — Görev Ata option | ⬅️ **SIRADAKİ**, 1 sa | Canlı testte kullanıcının göreceği yavaşlık | 🟡 |
+
+> ⚠️ **O2/O3 CANLIDA HİÇ ÇALIŞTIRILMADI.** Betiği yazan tarafın sunucuya yazma izni
+> yok; tüm doğrulama **yerel kum havuzunda** yapıldı. İlk gerçek kullanım **mutlaka
+> `--kuru`** olacak ve çıktısı kullanıcıyla birlikte okunacak (aşağıda yordam var).
 
 ### 🗓️ YARIN (1 Ağu) — özellik, ~6-8 sa
 
@@ -301,7 +333,46 @@ Testler unit dosyasının **yorumlarını ayıklar**; yoksa `--preload`'u ANLATA
 Bilerek bozularak kırmızı olduğu kanıtlandı: `--preload` eklendi → FAIL ·
 `ExecReload` silindi → 2 FAIL · `HUP`→`TERM` → FAIL.
 
-## O2 — `yayinla.sh` (1,5 sa) — TEK KOMUTLA DEPLOY
+## O2 — `yayinla.sh` ✅ BİTTİ (31 Tem) — TEK KOMUTLA DEPLOY
+
+### ✅ NASIL YAPILDI + KUM HAVUZU SONUÇLARI
+
+`deploy/yayinla.sh` (330+ satır) yazıldı. Sunucuda root ile çalışır, yerelden çağrılır.
+**Sunucuda hiç denenmedi** — yazan tarafın yazma izni yok. Bunun yerine yollar ortam
+değişkeniyle ezilebilir yapıldı (`APP=...`) ve **en tehlikeli mantık yerel kum havuzunda
+tek tek sınandı.** `--kuru` modu root istemez, çünkü hiçbir şey değiştirmez.
+
+| Senaryo | Beklenen | Sonuç |
+|---|---|---|
+| İlk çalıştırma (liste yok) | hiçbir şey silinmez | ✅ 0 silme, uyarı verdi |
+| **Bekçi:** listeye `media/`+`venv/`+`local_settings.py` sızdırıldı | **deploy DURUR** | ✅ üçünü de yakaladı, **çıkış kodu 1** |
+| Normal: pakette olmayan 2 dosya | tam o 2 dosya | ✅ ikisini de doğru buldu |
+| Tavan: 60 dosya silinecek | durur | ✅ durdu, **çıkış kodu 1** |
+| Bozuk paket | durur | ✅ çıkış kodu 1 |
+| Temiz kuru çalışma | devam | ✅ çıkış kodu 0 |
+
+**Çıkış kodları ayrıca doğrulandı** — bekçi tripinde `1` dönüyor. (İlk ölçümde `0`
+görünmüştü ama o `grep`'in kodu; boru hattında `$?` yanıltır.)
+
+### ⚠️ ÇÖZÜLEN EK TUZAK — BETİK KENDİNİ EZİYORDU
+
+Betik `/opt/santiye/deploy/` içinde yaşıyor ama `/opt/santiye`'yi açıyor. **Bash betiği
+baştan sona okumaz, çalıştırdıkça okur** — dosya altından değişirse yorumlayıcı yarım
+kalmış satırlar okur ve öngörülemez davranır. Çözüm: betik `$APP` içinden çalıştığını
+anlarsa kendini `/tmp`'ye kopyalayıp oradan `exec` eder (`KENDINI_KURTAR`), çıkışta
+kopyayı siler. Kum havuzunda doğrulandı: `exec bash /tmp/yayinla.GURBu0.sh`, kalan
+geçici dosya **0**.
+
+### 📋 İLK GERÇEK KULLANIM — YORDAM (kullanıcıyla birlikte)
+
+```
+git archive HEAD -o /tmp/s.tar
+scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
+ssh -i ~/.ssh/santiye_vds root@185.22.184.182 'bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru'
+```
+**Kuru çıktı birlikte okunacak.** Silme listesi beklenen dosyalarsa `--kuru` kaldırılır.
+
+## O2 — ÖZGÜN PLAN (referans)
 
 Akış: **yedek al → gönder → temizleyerek aç → `compileall` → migrate → HUP →
 gerçekten indi mi doğrula → bozuksa otomatik geri al.**
@@ -362,7 +433,35 @@ kalıcı olarak kapatır — sorunu çözmek yerine kabullenmek olurdu.
 **⚠️ ÖLÇÜLMEDİ:** `compileall`'lı/`compileall`'sız worker açılış farkı **ölçülecek**,
 tahmin söylenmeyecek (28 Tem dersi).
 
-## O3 — Sahiplik ayrımı (20 dk)
+## O3 — Sahiplik ayrımı ✅ BİTTİ (31 Tem, betiğe işlendi)
+
+### ✅ NASIL YAPILDI
+
+`yayinla.sh` içinde `izinleri_uygula()` fonksiyonu — **tek yerde**, hem normal yolda
+hem geri alma yolunda çağrılıyor (iki kopya olsaydı biri gün gelir güncellenmeden
+kalır, geri alma sonrası izinler sessizce yanlış olurdu):
+
+| Yol | Sahip | İzin |
+|---|---|---|
+| `/opt/santiye` (kod) | `root:santiye` | dizin 755 · dosya 644 · `*.sh` 755 |
+| `/opt/santiye/media/` | **`santiye:santiye`** | dizin 775 · dosya 664 |
+| `venv/` | `root:santiye` | — |
+| `local_settings.py` | `root:santiye` | **640** |
+
+**`compileall` sırası:** kod açılır → `compileall` (kod hâlâ yazılabilirken) → izinler
+kilitlenir → HUP. Süre **ölçülüp yazdırılıyor**, tahmin edilmiyor (28 Tem dersi).
+
+**Testle kilitlendi (3 test):** `media/`'nın santiye'ye geri verildiği ·
+`compileall`'ın kilitlemeden ÖNCE olduğu · izin mantığının tek yerde durduğu.
+`media` koruması bilerek bozulunca kırmızı olduğu kanıtlandı.
+
+### ⚠️ KABUL TESTİ HENÜZ YAPILMADI — İLK ÇALIŞTIRMADAN SONRA ŞART
+
+Betik canlıda ilk kez çalıştıktan **hemen sonra** bir usta hesabıyla **fotoğraf
+yükleme denemesi** yapılacak. Çalışmazsa `chown -R santiye:santiye /opt/santiye`
+ile geri alınır. Bu, TUZAK 2'nin tek gerçek kanıtıdır.
+
+## O3 — ÖZGÜN PLAN (referans)
 
 ### 🔴 31 Tem'de BULUNAN AÇIK — unit dosyası `santiye` tarafından YAZILABİLİR
 
@@ -466,9 +565,12 @@ Private repo GitHub Free'de aylık 2.000 dakika Actions veriyor; test takımı ~
 
 | İş | Ne zaman | Ne işe yarar |
 |---|---|---|
-| **C16 — gunicorn log gürültüsü** | FAZ 0, T4 ile aynı deploy | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm `--no-control-socket`. **Davranış değişikliği SIFIR.** `/home/santiye` açmak tercih EDİLMEDİ (kapalı bir özelliği AÇAR). 10 dk |
+| ~~**C16 — gunicorn log gürültüsü**~~ ✅ | **BİTTİ 31 Tem.** `--no-control-socket` eklendi. Bayrağın gerçekten var olduğu canlıda doğrulandı (gunicorn **26.0.0**, `--help`: *"Disable control socket"*). Sebep de netleşti: gunicorn 26 kontrol soketini `/run/user/<uid>` altına açmaya çalışıyor, servis kullanıcısının oturumu olmadığı için orası YOK ve `$HOME`'a (`/home/santiye`) düşüyor. Davranış değişikliği sıfır. ⚠️ Unit dosyası değiştiği için sonraki deploy `reload` değil **`restart`** ister — `yayinla.sh` bunu kendi anlıyor |
+| ~~**T4 — SQLite kalıntıları**~~ ✅ | **BİTTİ 31 Tem.** `apps.py` 88 → **58 satır**: `_sqlite_pragmalari_uygula` + `_immediate_transaction_yamasi` + `ready()`'deki iki dal silindi, `SqliteEszamanlilikTest` kaldırıldı. Ölü olduğu **kanıtlandı**: yerel, canlı ve firma DB'lerinin hepsi PostgreSQL (`FIRMA_DB_SABLON = dict(_PG_ORTAK)`). O test, koşulardaki **"skipped=1"in tek kaynağıydı** — hiçbir şey doğrulamıyor ama sürekli görünüyordu. ⚠️ Depodaki 7 adet `db*.sqlite3` (~3 MB) **SİLİNMEDİ** — git'te değiller, silinmesi geri alınamaz, karar kullanıcıda |
+| **C16 — (özgün not)** | FAZ 0, T4 ile aynı deploy | Her restart'ta journald'a "Control server error: /home/santiye" düşüyor (21 Tem'den beri). Zararsız ama C6'dan sonra erişim kayıtları da journald'da — sürekli kırmızı satır gerçek hatayı gizler. Çözüm `--no-control-socket`. **Davranış değişikliği SIFIR.** `/home/santiye` açmak tercih EDİLMEDİ (kapalı bir özelliği AÇAR). 10 dk |
 | **T4 — SQLite kalıntıları** | FAZ 0, C16 ile birlikte | `apps.py:4-16` WAL pragma sinyali + `apps.py:21-34` SQLite sürücü yaması + `apps.py:84-86` bağlantı + `SqliteEszamanlilikTest` + depodaki `db*.sqlite3`. Hepsi "SQLite değilse atla" korumalı → **bugün hiçbiri çalışmıyor**, ölü kod. Kazanç: `apps.py` küçülür, "atlandı" satırı kaybolur, yeni gelen SQLite kullanıldığını sanmaz. **20 dk, davranış değişikliği sıfır** |
-| **C17 — Görev Ata 1.269 option** | FAZ 0 son | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI; daraltmayı JS zaten yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 sa |
+| **C17 — Görev Ata 1.269 option** | ⬅️ FAZ 0 son. **31 Tem'de SEBEBİ KESİNLEŞTİ:** `templates/parts/konum_cascading.html:25` her sayfa yüklemesinde (`:59 yenileAdaMahal()`) `sel.innerHTML = '<option…>'` ile **sunucunun bastığı TÜM option'ları siliyor** ve AJAX'tan yeniden dolduruyor. Yani 1.269 option indiriliyor → ayrıştırılıyor (174 ms) → **anında çöpe atılıyor**. %100 israf, dördü de (ada/blok/daire/mahal) her koşulda siliniyor. **Çözüm:** `field.queryset` GENİŞ kalır (POST doğrulaması; JS bypass edilirse başka şantiyenin dairesi yine reddedilir), yalnız `widget.choices` daraltılır → boş etiket + varsa SEÇİLİ kayıt. Seçim korunması zaten `:21`'deki `sel.value`'dan geliyor (silmeden önce okunuyor), o yüzden seçili option'ın HTML'de bulunması yeterli. ⚠️ **Kabul edilen bedel:** JS kapalıysa bu dört alan boş kalır (bugün doluydu). Uygulama zaten PWA/JS bağımlı. | *(özgün not aşağıda)* |
+| **C17 — (özgün not)** | FAZ 0 son | Sunucu bitti (0,221 sn) ama tarayıcı 1.269 `<option>` çiziyor (48 KB, 174 ms). Queryset POST doğrulaması için geniş KALMALI; daraltmayı JS zaten yapıyor. **Tuzak:** form hatayla dönünce seçili daire kaybolmamalı (testle korunacak). ~1 sa |
 
 ## 🟡 PLANLI GELİŞTİRME (G serisi)
 
