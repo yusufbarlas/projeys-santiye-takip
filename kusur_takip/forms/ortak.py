@@ -9,7 +9,7 @@ from django import forms
 from django.db.models import Q
 from django.contrib.auth.models import User
 
-from ..models import Santiye, Ada, Blok, Daire, Mahal
+from ..models import Santiye, Ada, Blok, Daire, Mahal, UserProfile
 
 
 class KonumAlanlariMixin(forms.Form):
@@ -109,13 +109,33 @@ class KonumAlanlariMixin(forms.Form):
 def santiyelere_gore_filtrele(qs, santiye_ids):
     """Kullanıcı queryset'ini verilen şantiyelere göre süzer.
     Bir kişi birden fazla şantiyede çalışabilir (çoklu atama) — birincil şantiyesi,
-    ek atamaları ve şeflik yaptığı şantiyelerin tümü dikkate alınır."""
+    ek atamaları ve şeflik yaptığı şantiyelerin tümü dikkate alınır.
+
+    ⚡ İKİ ADIMLI — ölçümle gelen bir düzeltme (1 Ağu, canlı).
+    Eskiden tek sorguydu: üç ilişki üzerinden `OR` + `distinct()`. İkisi
+    çoğa-çok olduğu için PostgreSQL iki M2M tablosunu çaprazlıyor, şişen ara
+    sonucu sonra `DISTINCT` ile tekilleştiriyordu.
+
+    ÖLÇÜLDÜ — `/gorev/ata/`:
+        ADMIN         78 ms / 18 sorgu   ← bu süzgece HİÇ uğramaz (kapsam yok)
+        Şantiye Şefi  1938 ms / 26 sorgu ← sorgu sayısı aynı, süre 25 KAT
+    Sorgu sayısı düşük olduğu için bu bir N+1 DEĞİLDİ; tek sorgunun ağırlığıydı.
+    Bu yüzden çözümü de `select_related`/`prefetch_related` değil.
+
+    Şimdi: önce id'ler toplanıyor (üç küçük, indeksli sorgu), sonra tek bir
+    `id__in`. JOIN kurulmadığı için ne satır çoğalması ne `DISTINCT` maliyeti
+    kalıyor. `DISTINCT` de gereksizleşti — küme zaten tekil.
+    """
     ids = list(santiye_ids) or [0]
-    return qs.filter(
-        Q(userprofile__santiyeler__id__in=ids)
-        | Q(userprofile__santiye_id__in=ids)
-        | Q(sef_santiyeler__id__in=ids)
-    ).distinct()
+    kisi_ids = set()
+    kisi_ids.update(
+        UserProfile.objects.filter(santiyeler__id__in=ids).values_list('user_id', flat=True))
+    kisi_ids.update(
+        UserProfile.objects.filter(santiye_id__in=ids).values_list('user_id', flat=True))
+    kisi_ids.update(
+        Santiye.sefler.through.objects.filter(santiye_id__in=ids)
+        .values_list('user_id', flat=True))
+    return qs.filter(id__in=kisi_ids or [0])
 
 
 def kullanici_santiye_adlari(user):

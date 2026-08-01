@@ -212,6 +212,80 @@ işaretlenmeyenler gözden geçirilecek.
 
 ---
 
+# 🗂️ TAM İŞ LİSTESİ + SÜRE TAHMİNLERİ (1 Ağu 2026, oturum sonu)
+
+> Süreler **tahmindir**, ölçüm değil. Sapma olursa söylenecek.
+
+## 🔴 0. YARIM KALAN — FAZ 1.5, çalışma ağacında COMMIT'LENMEMİŞ kod var
+
+Üç düzeltme YAZILDI, ilgili 115 test yeşil, **tam paket koşarken terminal kapandı.**
+Dosyalar diskte duruyor, kaybolmadı. Kaldığı yer:
+
+| Adım | Süre |
+|---|---|
+| ✅ 1. tur KOŞTU ve YEŞİL (470 test, 502 sn) — kalan **yalnız 2. tur** | ~8 dk |
+| Commit + push | 5 dk |
+| Deploy (kuru → gerçek → doğrulama + gerçek `restart`) | 10 dk |
+| Canlıda **yeniden ölçüm** + önce/sonra tablosu | 15 dk |
+| Ölçüm kötüyse ek düzeltme (`only()` vb.) | 0–45 dk |
+
+**Değişen dosyalar:** `views/kapsam.py` · `forms/ortak.py` · `views/baypas.py` ·
+`templatetags/kanit_etiketleri.py` · `templates/kusur_detay.html` · `templates/cimer_detay.html`
+
+## 🎯 1. FAZ 1 — canlı test (KULLANICIDA)
+Yukarıdaki 39 maddelik liste. Kullanıcı çoğunu yaptı, kalanına bakacak. — kendi temposu
+
+## 2. FAZ 2 — testten dönen geri bildirime göre
+| İş | Süre |
+|---|---|
+| **O5** — CI (GitHub Actions): her push'ta 470 test | 1 sa |
+| **C18** — yük testi ("1000 kullanıcı kaldırır mı", CEVAPSIZ) | 1 sa |
+
+## 3. FAZ 3 — "veriler artık gerçek" günü (HEPSİ ZORUNLU)
+| İş | Süre | Not |
+|---|---|---|
+| **Sentry** | 1 sa | ⚠️ tek başına bitmez: sentry.io hesabı + DSN kullanıcıdan |
+| **O4** — yedeğin 2. kopyası sunucu DIŞINA | 1 sa | hedef CEVAPSIZ (bilgisayar / bulut / 2. sunucu) |
+| **/security-review** | 30 dk | |
+| **SECRET_KEY döndürme** | 20 dk | |
+| **D3** — Gizlilik Politikası / Kullanım Şartları | 2 sa | 2. firmadan para alınmadan önce |
+
+## 4. FAZ 4 — büyüme (tetikçisi gelince)
+| İş | Süre |
+|---|---|
+| **G10b** — tam zaman tüneli | 3–4 sa |
+| **Gerçek app** — TWA (~2 sa) / Capacitor (~1 gün) — ⚠️ CEVAPSIZ | 2 sa – 1 gün |
+| **CLAUDE.md güncelleme** — borç BÜYÜDÜ: `forms/` paketi + `views/baypas.py` + `views/duzenle.py` + `templatetags/kanit_etiketleri.py` | 45 dk |
+| **C2** — İş Analizi bellek tavanı (*söz verildi*: 2. büyük firmadan önce) | 2 sa |
+| **C4** — `is_analizi.html` 975 satır, bölünecek | 1 sa |
+| **C3** — ölçek varsayımları | 1 sa |
+| **D4** — PWA adı firma başına | 1 sa |
+| **D2** — demo talebi bildirimi | 1 sa |
+| **D5** — ada benzersizliği regresyon testi | 30 dk |
+| Sahipsiz 24 medya temizliği | 30 dk |
+| Disk büyütme / depolama sunucusu | tetikçi: disk %60 (bugün %16) |
+
+## 5. ERTELENDİ (silinmedi, tetikçisiyle)
+PostgreSQL yavaş sorgu logu · django-debug-toolbar · coverage · pre-commit hook ·
+staging ortamı · medya nesne depolama (gündemden düştü)
+
+## 6. ❓ CEVAPSIZ 4 SORU
+1. 7 adet `db*.sqlite3` (~3 MB) silinsin mi? (git'te DEĞİL, geri alınamaz)
+2. O4 — yedeğin 2. kopyası nereye?
+3. Gerçek app — TWA mı Capacitor mı?
+4. C18 yük testi onayı
+
+## 7. 🟣 KULLANICININ ELLE YAPACAKLARI
+- Telefona PWA + bildirim izni
+- VS Code: Reload Window + PostgreSQL şifresi
+- Yedeği ayda bir kendi bilgisayarına indir
+
+## 8. ⚠️ BİLİNEN AÇIK
+iPhone'a web push bildirimi düşmüyor (web push canlıda çalışıyor, iOS'ta değil)
+
+
+---
+
 # 🔴 G11 — BÖLÜM PLANI (31 Tem'de kullanıcı isteğiyle parçalandı)
 
 Kullanıcının şartı: **"büyük işse bölümlere ayır, her bölüm sonu test + build,

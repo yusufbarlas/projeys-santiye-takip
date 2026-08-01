@@ -20,9 +20,13 @@ register = template.Library()
 
 
 @register.filter
-def usta_yerine(medya):
-    """Kanıtı atanan usta dışında biri mi yükledi?"""
-    return kanit_usta_yerine_mi(medya)
+def usta_yerine(medya, kayit=None):
+    """Kanıtı atanan usta dışında biri mi yükledi?
+
+    Kayıt açıkça verilir (`gorsel|usta_yerine:kusur`): ustaların id kümesi o
+    nesne üzerinde önbelleklenir, böylece sayfadaki her medya için ayrı sorgu
+    atılmaz (1 Ağu'da ölçülen N+1)."""
+    return kanit_usta_yerine_mi(medya, kayit)
 
 
 @register.filter

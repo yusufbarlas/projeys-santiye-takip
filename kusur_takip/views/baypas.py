@@ -28,7 +28,6 @@ from ..models import (
     KusurOnarimGorseli,
 )
 from .kapsam import can_access_record
-from .ortak import atanan_usta_mi
 
 
 def baypas_temsilcisi(kayit):
@@ -97,7 +96,7 @@ def baypas_gecmis_notu(user, kayit, eylem):
     return f"BAYPAS — {yapan}, {yerine} ustası yerine {eylem}."
 
 
-def kanit_usta_yerine_mi(medya):
+def kanit_usta_yerine_mi(medya, kayit=None):
     """Bu kanıtı atanan usta DIŞINDA biri mi yükledi? (rozet için)
 
     Ekranda "usta yerine yüklendi" rozeti bunu gösterir. Kural, yüklendiği
@@ -109,13 +108,37 @@ def kanit_usta_yerine_mi(medya):
     uydurulamaz — "bilinmiyor"u "usta yükledi" ya da "şef yükledi" diye
     göstermek ikisi de yalan olurdu.
 
-    Burada M2M'e bakan `atanan_usta_mi` kullanılır (kapsam kontrolünün aksine):
-    soru "yetkisi var mıydı" değil, "bu kişi işin ustalarından biri mi" —
-    çoklu atamada ikinci usta yüklediyse bu baypas DEĞİLDİR.
+    Soru "yetkisi var mıydı" değil, "bu kişi işin ustalarından biri mi" —
+    çoklu atamada (G9) ikinci usta yüklediyse bu baypas DEĞİLDİR. Bu yüzden
+    temsilci FK'ya değil, ustaların TAMAMINA bakılır (bkz. kayit_usta_idleri).
     """
     if getattr(medya, 'yukleyen_id', None) is None:
         return False
-    return not atanan_usta_mi(medya.defect, medya.yukleyen)
+    return medya.yukleyen_id not in kayit_usta_idleri(kayit if kayit is not None
+                                                      else medya.defect)
+
+
+def kayit_usta_idleri(kayit):
+    """Kaydın ustalarının id kümesi — KAYIT NESNESİ ÜZERİNDE önbelleklenir.
+
+    ⚡ N+1 kapatma (1 Ağu). Rozet aynı gün eklendiğinde her medya için
+    `atanan_usta_mi` çağırıyordu; o da `atanan_ustalar.filter(...).exists()`
+    ile veritabanına gidiyor. 10 fotoğraflı bir kayıtta 10 fazladan sorgu
+    demekti — kendi eklediğim bir yavaşlık.
+
+    Şimdi küme kayıt başına BİR kez hesaplanıyor. Şablon kaydı filtreye
+    açıkça veriyor (`gorsel|usta_yerine:kusur`) çünkü `medya.defect`
+    üzerinden gitmek Django'nun ilişki önbelleğine güvenmek olurdu —
+    çalışır ama sessizce bozulabilir, bu da tam olarak kaçındığımız şey.
+    """
+    onbellek = getattr(kayit, '_baypas_usta_idleri', None)
+    if onbellek is None:
+        onbellek = set(kayit.atanan_ustalar.values_list('id', flat=True))
+        temsilci = baypas_temsilcisi(kayit)
+        if temsilci is not None:
+            onbellek.add(temsilci.id)
+        kayit._baypas_usta_idleri = onbellek
+    return onbellek
 
 
 # ---------------------------------------------------------------------------

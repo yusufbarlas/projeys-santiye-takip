@@ -116,7 +116,7 @@
                                     <img src="{{ kanit.image|turev }}" alt="Başlangıç Kanıtı">
                                 </a>
                             {% endif %}
-                            {% if kanit|usta_yerine %}
+                            {% if kanit|usta_yerine:sikayet %}
                                 <span class="rozet-baypas" title="Bu kanıtı atanan usta değil, {{ kanit|yukleyen_adi }} yükledi">
                                     <i class="fa-solid fa-user-pen"></i> usta yerine
                                 </span>
@@ -169,7 +169,7 @@
                                                 <img src="{{ gorsel.image|turev }}" alt="Onarım Görseli">
                                             </a>
                                         {% endif %}
-                                        {% if gorsel|usta_yerine %}
+                                        {% if gorsel|usta_yerine:sikayet %}
                                             <span class="rozet-baypas" title="Bu kanıtı atanan usta değil, {{ gorsel|yukleyen_adi }} yükledi">
                                                 <i class="fa-solid fa-user-pen"></i> usta yerine
                                             </span>

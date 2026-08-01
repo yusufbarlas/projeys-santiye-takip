@@ -114,6 +114,33 @@ def _kisim_sefi_mi(profile):
     return bool(profile and profile.role and profile.role.name == 'Kısım Şefi')
 
 
+def _konumu_pesinen_getir(qs):
+    """Konum FK'larını ana sorguya JOIN'ler (N+1 kapatma).
+
+    ÖLÇÜLDÜ (1 Ağu, canlı): panel 225 sorgu / 283 ms sürüyordu ve bunun 192'si
+    şu dörtlüydü — sayfadaki 48 kaydın HER BİRİ için ada, blok, daire ve mahal
+    ayrı ayrı sorgulanıyordu. Sebep `Kusur.location` (ikizi `CimerSikayet`):
+        f"{self.ada.ad} - {self.blok.ad} Blok - Daire {self.daire.ad} - ..."
+    Dört FK, kayıt başına dört gidiş-geliş.
+
+    ⭐ Buraya konuldu, panelin sorgusuna DEĞİL: bu yardımcıdan geçen her ekran
+    (panel, iş arşivi, CİMER listesi, detaylar, dışa aktarımlar) tek hamlede
+    düzelsin diye. Tek tek eklenseydi biri gün gelir unutulur ve o sayfa
+    sessizce yavaş kalırdı — `usta_havuzu()`'ndaki prefetch ile aynı gerekçe.
+
+    ⚠️ Yalnız FK/OneToOne: `select_related` çoğa-çok ilişkide çalışmaz ve
+    çalışsaydı satır çoğaltırdı. Bu dördü de FK olduğu için satır sayısı
+    DEĞİŞMEZ; maliyeti yalnız birkaç ek sütun ve o tablolar minik (id, üst FK,
+    ad). `only()/defer()` bilerek KULLANILMADI: ertelenen bir alana şablon
+    sonradan dokunursa Django onu nesne başına ayrı sorguyla çeker ve tam da
+    kapattığımız N+1 sessizce geri gelir.
+
+    `count()`/`aggregate()` çağrılarında Django select_related'ı zaten
+    yok sayar, o yüzden sayım yapan ekranlara ek maliyet binmez.
+    """
+    return qs.select_related('ada', 'blok', 'daire', 'mahal')
+
+
 def gorunur_kusurlar(user, qs=None):
     """Kullanıcının görmeye yetkili olduğu kusurlar (rol + şantiye kapsamı)."""
     qs = Kusur.objects.all() if qs is None else qs
@@ -132,7 +159,7 @@ def gorunur_kusurlar(user, qs=None):
             # satır çoğaltır → distinct() ŞART (projede yaşanmış hata sınıfı).
             qs = qs.filter(Q(assigned_to=user) | Q(atanan_ustalar=user)).distinct()
 
-    return apply_santiye_scope(qs, user)
+    return _konumu_pesinen_getir(apply_santiye_scope(qs, user))
 
 
 def gorunur_cimerler(user, qs=None):
@@ -153,7 +180,7 @@ def gorunur_cimerler(user, qs=None):
                 # G9 ikizi: temsilci FK YA DA M2M üyeliği (bkz. gorunur_kusurlar).
                 qs = qs.filter(Q(atanan_usta=user) | Q(atanan_ustalar=user)).distinct()
 
-    return apply_santiye_scope(qs, user)
+    return _konumu_pesinen_getir(apply_santiye_scope(qs, user))
 
 
 def yalnizca_kendi_isleri(user):
