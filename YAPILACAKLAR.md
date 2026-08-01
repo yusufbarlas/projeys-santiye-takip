@@ -39,9 +39,29 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > görmez, tarama testi görür. Bozma denemesi: bir yerden `yukleyen=` silindi,
 > **ikisi de kırmızı** oldu.
 >
-> ## ⏭️ SIRADAKİ: G11 Bölüm 3 — baypas (kusur)
-> Form + view + `KusurGecmisi` satırı. ⚠️ `PENDING_ASSIGN`'da baypas KAPALI
-> (aşağıdaki karara bak) ve `assigned_to=None` koruması yazılacak.
+> ## ✅ Bölüm 3 kapandı — baypas (kusur) çalışıyor
+> Yeni modül **`views/baypas.py`** (86 satır; `ortak.py` 684'tü, baypas yeni iş
+> alanı → CLAUDE.md gereği baştan kendi modülünde). Kayıt türünden bağımsız
+> yazıldı, Bölüm 4'te CİMER ikizi aynı yerden geçecek.
+>
+> `baypas_edebilir_mi` üç koşul arar: ① rolde yetki açık ② kayda usta atanmış
+> ③ kapsam — tümünü GÖREN (şantiye şefi) şantiyesindeki her işte, GÖRMEYEN
+> (kısım şefi) yalnız kendine bağlı ustada.
+> ⭐ 3. koşul rol ADINA değil yetki ALANINA bakar (`can_view_all_defects`) —
+> mevcut onay kapısı `role.name == 'Kısım Şefi'` yazıyor ama CLAUDE.md bunu
+> yasaklıyor (roller ekrandan düzenlenebilir). Sonuç aynı sınır.
+>
+> **12 test + ÜÇ bozma denemesi:** ustasız koruması kaldırıldı →
+> `AttributeError: 'NoneType' object has no attribute 'userprofile'` (500'ü
+> engelleyenin o koruma olduğu ÖLÇÜLDÜ) · kısım şefi sınırı kaldırıldı →
+> kırmızı · geçmiş notu susturuldu → iki iz testi kırmızı.
+> Ayrıca "usta kendi işini yapmaya DEVAM eder" ve "normal akışta geçmiş BAYPAS
+> demez" testleri: asıl yol bozulmadı.
+>
+> ## ⏭️ SIRADAKİ: G11 Bölüm 4 — CİMER ikizi
+> `cimer.py`'nin `basla`/`complete` dalları `baypas_edebilir_mi` +
+> `baypas_gecmis_notu` ile aynı kalıba getirilecek (yardımcılar hazır ve
+> `CimerSikayet`'i zaten tanıyor).
 >
 > Deploy tek komut:
 > ```
@@ -63,8 +83,8 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 | **0** | Şantiye izolasyonu açığı (aşağıda) | ✅ **BİTTİ** `18b7844` — 406 test, push edildi |
 | **1** | Model + migration + roller | ✅ **BİTTİ** `07b4642` — 412 test, push edildi |
 | **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ✅ **BİTTİ** — 15/15 yer, 417 test |
-| **3** | Baypas — **kusur** (form + view + `KusurGecmisi` satırı) | 🔄 **SIRADAKİ** |
-| **4** | Baypas — **CİMER ikizi** | ⏳ |
+| **3** | Baypas — **kusur** (`views/baypas.py` + view + `KusurGecmisi` satırı) | ✅ **BİTTİ** — 431 test |
+| **4** | Baypas — **CİMER ikizi** | 🔄 **SIRADAKİ** |
 | **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ⏳ |
 | **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ⏳ |
 
