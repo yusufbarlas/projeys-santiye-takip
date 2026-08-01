@@ -284,6 +284,7 @@ Yukarıdaki 39 maddelik liste. Kullanıcı çoğunu yaptı, kalanına bakacak. �
 | **C4** — `is_analizi.html` 975 satır, bölünecek | 1 sa |
 | **C3** — ölçek varsayımları | 1 sa |
 | **D4** — PWA adı firma başına | 1 sa |
+| **D1** — vitrin metinleri + logo (⚠️ 1 Ağu'da listeden ATLANMIŞTI) | 1–2 sa |
 | **D2** — demo talebi bildirimi | 1 sa |
 | **D5** — ada benzersizliği regresyon testi | 30 dk |
 | Sahipsiz 24 medya temizliği | 30 dk |
@@ -293,11 +294,18 @@ Yukarıdaki 39 maddelik liste. Kullanıcı çoğunu yaptı, kalanına bakacak. �
 PostgreSQL yavaş sorgu logu · django-debug-toolbar · coverage · pre-commit hook ·
 staging ortamı · medya nesne depolama (gündemden düştü)
 
-## 6. ❓ CEVAPSIZ 4 SORU
+## 6. ❓ CEVAPSIZ / KARAR BEKLEYEN — 6 MADDE
+*(1 Ağu'da önce "4 soru" yazılmıştı; dosya taranınca 2 tanesinin daha
+atlandığı görüldü — aşağıdaki 5 ve 6.)*
+
 1. 7 adet `db*.sqlite3` (~3 MB) silinsin mi? (git'te DEĞİL, geri alınamaz)
-2. O4 — yedeğin 2. kopyası nereye?
-3. Gerçek app — TWA mı Capacitor mı?
-4. C18 yük testi onayı
+2. **O4** — yedeğin 2. kopyası nereye? (bilgisayar / şifreli bulut / 2. sunucu)
+3. **Gerçek app** — TWA mı Capacitor mı? (kullanıcı *"es geçme"* dedi)
+4. **C18** yük testi onayı ("listeye ekle ama gene konuşalım")
+5. **Sahipsiz 24 medya dosyası** (~15 MB) silinsin mi? ⚠️ "veritabanında yok"
+   ≠ "çöp" — silmeden önce KURU ÇALIŞMA şart
+6. **G7 açık sorusu:** ustaya atanmış CİMER işleri onun kendi listesinde
+   kalmaya devam etsin mi? (yalnız sayaç kalkmıştı; soruldu, cevap gelmedi)
 
 ## 7. 🟣 KULLANICININ ELLE YAPACAKLARI
 - Telefona PWA + bildirim izni
