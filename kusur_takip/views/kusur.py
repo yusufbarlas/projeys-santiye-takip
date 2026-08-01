@@ -44,7 +44,7 @@ class KusurEkleView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, C
         # Çoklu başlangıç resimlerini kaydet
         files = self.request.FILES.getlist('initial_image')
         for f in files:
-            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+            KusurIlkGorseli.objects.create(defect=self.object, image=f, yukleyen=self.request.user)
         
         # İlk log kaydını ekle
         KusurGecmisi.objects.create(
@@ -88,7 +88,7 @@ class GorevAtaView(LoginRequiredMixin, RoleRequiredMixin, TekrarUyarisiMixin, Cr
 
         # Varsa ek fotoğrafları kaydet
         for f in self.request.FILES.getlist('initial_image'):
-            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+            KusurIlkGorseli.objects.create(defect=self.object, image=f, yukleyen=self.request.user)
 
         KusurGecmisi.objects.create(
             defect=self.object,
@@ -212,9 +212,9 @@ def kusur_durum_guncelle(request, pk):
             kusur.save()
 
             for f in request.FILES.getlist('baslangic_foto'):
-                KusurBaslangicKaniti.objects.create(defect=kusur, image=f)
+                KusurBaslangicKaniti.objects.create(defect=kusur, image=f, yukleyen=user)
             for v in request.FILES.getlist('baslangic_video'):
-                KusurBaslangicKaniti.objects.create(defect=kusur, video=v)
+                KusurBaslangicKaniti.objects.create(defect=kusur, video=v, yukleyen=user)
 
             messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
         else:
@@ -249,9 +249,9 @@ def kusur_durum_guncelle(request, pk):
             # Tüm dosyaları KusurOnarimGorseli olarak kaydet (her satır tek medya).
             # revizyon damgası: hangi düzeltme turuna ait olduğu kalıcı olarak yazılır.
             for f in files:
-                KusurOnarimGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no)
+                KusurOnarimGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no, yukleyen=user)
             for v in videos:
-                KusurOnarimGorseli.objects.create(defect=kusur, video=v, revizyon=kusur.revizyon_no)
+                KusurOnarimGorseli.objects.create(defect=kusur, video=v, revizyon=kusur.revizyon_no, yukleyen=user)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kısım şefi kontrolüne gönderildi.")
         else:
@@ -274,7 +274,7 @@ def kusur_durum_guncelle(request, pk):
                 # Onay görsellerini kaydet
                 files = request.FILES.getlist('kontrol_gorseli')
                 for f in files:
-                    KusurKontrolGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no)
+                    KusurKontrolGorseli.objects.create(defect=kusur, image=f, revizyon=kusur.revizyon_no, yukleyen=user)
                 
                 new_status = 'AWAITING_APPROVAL'
                 kusur.status = new_status

@@ -60,7 +60,7 @@ class CimerSikayetEkleView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
         # Çoklu başlangıç resimlerini kaydet
         files = self.request.FILES.getlist('initial_image')
         for f in files:
-            CimerSikayetIlkGorseli.objects.create(defect=self.object, image=f)
+            CimerSikayetIlkGorseli.objects.create(defect=self.object, image=f, yukleyen=self.request.user)
         
         # Log kaydı oluştur
         CimerSikayetGecmisi.objects.create(
@@ -168,9 +168,9 @@ def cimer_durum_guncelle(request, pk):
             sikayet.save()
 
             for f in request.FILES.getlist('baslangic_foto'):
-                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, image=f)
+                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, image=f, yukleyen=user)
             for v in request.FILES.getlist('baslangic_video'):
-                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, video=v)
+                CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, video=v, yukleyen=user)
 
             messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
         else:
@@ -197,9 +197,9 @@ def cimer_durum_guncelle(request, pk):
             # Kanıt foto ve/veya video olabilir; form en az birini garanti eder.
             # revizyon damgası: hangi düzeltme turuna ait olduğu kalıcı olarak yazılır.
             for f in request.FILES.getlist('completed_image'):
-                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no)
+                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no, yukleyen=user)
             for v in request.FILES.getlist('completed_video'):
-                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v, revizyon=sikayet.revizyon_no)
+                CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v, revizyon=sikayet.revizyon_no, yukleyen=user)
 
             messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
         else:
@@ -221,7 +221,7 @@ def cimer_durum_guncelle(request, pk):
             if form.is_valid():
                 files = request.FILES.getlist('kontrol_gorseli')
                 for f in files:
-                    CimerSikayetKontrolGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no)
+                    CimerSikayetKontrolGorseli.objects.create(defect=sikayet, image=f, revizyon=sikayet.revizyon_no, yukleyen=user)
 
                 new_status = 'CLOSED'
                 sikayet.durum = new_status

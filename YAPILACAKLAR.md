@@ -3,40 +3,52 @@
 Bu dosya **sıradaki işleri, gerekçeleriyle** tutar. Terminal kapansa da burada durur.
 Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
-**Son güncelleme:** 1 Ağustos 2026 — G11 Bölüm 1 bitti (412 test)
+**Son güncelleme:** 1 Ağustos 2026 — canlı 502'den döndü, G11 Bölüm 2 yapıldı
 
 ## ⏭️ BURADAN DEVAM ET
 
-> # 🔖 1 AĞU — G11 Bölüm 1 BİTTİ, sıra Bölüm 2'de
+> # 🔖 1 AĞU — CANLI 502'DEN DÖNDÜ, G11 Bölüm 2 BİTTİ
 >
-> ## ✅ Bölüm 1 kapandı — `07b4642`, push edildi
+> ## 🔥 SABAH: canlı 2 saat 502 verdi — çözüldü (`9e03d2c`)
 >
-> Yarım kalan iş bitirildi: `kurulum.py` rolleri + rol formu/şablonları + testler.
-> **406 → 412 test, iki turda da yeşil.** Çalışma ağacı temiz.
-> Dört bozma denemesiyle yeni testlerin gerçekten koruduğu kanıtlandı
-> (kısım şefi yetkisi kapatıldı · form alanı çıkarıldı · bir medya modeli
-> tabandan koparıldı · `SET_NULL`→`CASCADE`) — dördü de kırmızı.
+> `yayinla.sh`'in izin sweep'i `venv/`'i de tarıyordu → `venv/bin/gunicorn`'un
+> **x biti silindi** → `status=203/EXEC`. 31 Tem deployu bitleri sildi ama site
+> DÜŞMEDİ (çalışan master zaten exec edilmişti; `reload`/HUP yeni exec
+> gerektirmez) — **1 Ağu 06:35 UTC'de `unattended-upgrades` servisleri restart
+> edince** ilk gerçek exec denemesi yapıldı ve site düştü.
+> Onarım: `chmod 755 /opt/santiye/venv/bin/*`. Kök neden düzeltildi: sweep artık
+> `venv/`'i `-prune` ile atlıyor + `gunicorn --version` çalışmazsa deploy DURUYOR.
 >
-> ## ⏭️ SIRADAKİ: G11 Bölüm 2
-> Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez).
+> ⭐ **KALICI DERS:** `reload` sonrası yeşil sağlık kontrolü, servisin
+> **BAŞLATILABİLDİĞİNİ kanıtlamaz.** Riskli deploy sonrası bir kez gerçek
+> `systemctl restart` ile sına.
 >
-> ## 🔴 CANLIYA İNMEYİ BEKLEYEN 3 COMMIT
+> ⚠️ Silme emniyetiyle karıştırma: 4 katlı emniyet **silmeyi** korur ve görevini
+> yaptı (`venv` `YASAKLI_DESENLER`'de, 0 dosya silindi). Bozulan **izinlerdi**.
 >
-> | Commit | İçerik | Aciliyet |
-> |---|---|---|
-> | `377eb6b` | `yayinla.sh` daemon-reload düzeltmesi | düşük (gürültü) |
-> | `18b7844` | **GÜVENLİK — şantiye izolasyonu** | ⚠️ **canlı testten ÖNCE inmeli** |
-> | `07b4642` | G11 Bölüm 1 — **migration var** (`0029`) | G11 bitince toplu iner |
+> ## ✅ CANLI GÜNCEL — bekleyen commit YOK
+> 4 commit indi (`377eb6b` · `18b7844` GÜVENLİK · `07b4642` migration `0029` ·
+> `9e03d2c`). 214 dosya · 0 silme · `0029` **[X] uygulandı** · **gerçek `restart`
+> ile exec kanıtlandı** · dışarıdan `projeys.com` 200, `intek/login/` 200.
 >
-> ⭐ `0029`'un 9 değişikliği de **eklemeli** → geriye uyumlu, `reload` yeter.
+> ## ✅ Bölüm 2 kapandı — mevcut akışlarda `yukleyen` doldu
+> Üretim kodunda medya yaratan **15 yerin 15'i** artık `yukleyen` yazıyor
+> (`kusur.py` 7 · `cimer.py` 6 · `talep.py` 2). Öncesinde **sıfırı** yazıyordu.
+> **5 yeni test** (412 → 417): 4 akış testi + ⭐ **kaynak tarayan** bir test —
+> yarın 16. bir yükleme yolu açılıp `yukleyen` unutulursa davranış testleri
+> görmez, tarama testi görür. Bozma denemesi: bir yerden `yukleyen=` silindi,
+> **ikisi de kırmızı** oldu.
 >
-> Canlı **`7dfc483`**, yerel+uzak **`07b4642`**. Deploy artık tek komut:
+> ## ⏭️ SIRADAKİ: G11 Bölüm 3 — baypas (kusur)
+> Form + view + `KusurGecmisi` satırı. ⚠️ `PENDING_ASSIGN`'da baypas KAPALI
+> (aşağıdaki karara bak) ve `assigned_to=None` koruması yazılacak.
+>
+> Deploy tek komut:
 > ```
 > cd /c/santiye_takip && git archive HEAD -o /tmp/s.tar && scp -i ~/.ssh/santiye_vds /tmp/s.tar root@185.22.184.182:/tmp/s.tar
 > ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar --kuru"   # once kuru
 > ssh -i ~/.ssh/santiye_vds root@185.22.184.182 "bash /opt/santiye/deploy/yayinla.sh /tmp/s.tar"          # sonra gercek
 > ```
-> Migration yok → **`reload`**, kesintisiz. Deploy'u kullanıcı `!` ile Git Bash'ten çalıştırır.
 
 ---
 
@@ -50,8 +62,8 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 |---|---|---|
 | **0** | Şantiye izolasyonu açığı (aşağıda) | ✅ **BİTTİ** `18b7844` — 406 test, push edildi |
 | **1** | Model + migration + roller | ✅ **BİTTİ** `07b4642` — 412 test, push edildi |
-| **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | 🔄 **SIRADAKİ** |
-| **3** | Baypas — **kusur** (form + view + `KusurGecmisi` satırı) | ⏳ |
+| **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ✅ **BİTTİ** — 15/15 yer, 417 test |
+| **3** | Baypas — **kusur** (form + view + `KusurGecmisi` satırı) | 🔄 **SIRADAKİ** |
 | **4** | Baypas — **CİMER ikizi** | ⏳ |
 | **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ⏳ |
 | **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ⏳ |

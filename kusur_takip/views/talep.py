@@ -52,7 +52,7 @@ class KurumKusurBildirView(LoginRequiredMixin, DenetciRequiredMixin, CreateView)
         response = super().form_valid(form)
 
         for f in self.request.FILES.getlist('initial_image'):
-            KusurIlkGorseli.objects.create(defect=self.object, image=f)
+            KusurIlkGorseli.objects.create(defect=self.object, image=f, yukleyen=self.request.user)
 
         KusurGecmisi.objects.create(
             defect=self.object,
@@ -92,7 +92,7 @@ class KurumCimerBildirView(LoginRequiredMixin, DenetciRequiredMixin, CreateView)
         response = super().form_valid(form)
 
         for f in self.request.FILES.getlist('initial_image'):
-            CimerSikayetIlkGorseli.objects.create(defect=self.object, image=f)
+            CimerSikayetIlkGorseli.objects.create(defect=self.object, image=f, yukleyen=self.request.user)
 
         CimerSikayetGecmisi.objects.create(
             defect=self.object,

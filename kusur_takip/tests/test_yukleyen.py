@@ -12,20 +12,39 @@ yanlışa döner: şefin fotoğrafı ile ustanınki veritabanında ayırt edilem
 Fotoğraflar TOKİ'ye karşı **kanıttır**; bir yıl sonra kapanmış kayda bakan kişi
 işi ustanın mı yaptığını, şefin mi baypas ettiğini bilebilmelidir.
 
-Buradaki testler *alanın var olduğunu ve doğru davrandığını* kilitler.
-Alanın akışlarda DOLDURULMASI Bölüm 2'nin işidir ve oraya kendi testleri gelir.
+Buradaki testler *alanın var olduğunu ve doğru davrandığını* kilitler (Bölüm 1),
+*akışların onu gerçekten doldurduğunu* da kilitler (Bölüm 2).
 """
+import io
+import re
+from pathlib import Path
+
+from PIL import Image
 from django.apps import apps
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import models
 from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
 
 from kusur_takip.forms.santiye import SantiyeRoluForm
 from kusur_takip.models import (
-    Kusur, KusurOnarimGorseli, Santiye, SantiyeRolu, YukleyenliMedya,
+    CimerSikayet, CimerSikayetOnarimGorseli, Kusur, KusurBaslangicKaniti,
+    KusurKontrolGorseli, KusurOnarimGorseli, Santiye, SantiyeRolu,
+    YukleyenliMedya,
 )
 
 from .ortak import _konum
+
+
+def _foto(ad='kanit.jpg'):
+    """GERÇEK 1x1 JPEG. Formlar `MultipleImageField` kullanıyor; o da bir
+    `forms.ImageField` olduğu için dosyayı Pillow ile açarak doğrular —
+    uydurma baytlar sessizce form hatasına düşer ve test yanlış nedenle kırılır."""
+    tampon = io.BytesIO()
+    Image.new('RGB', (1, 1), 'white').save(tampon, format='JPEG')
+    return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
 
 
 class YukleyenAlaniTest(TestCase):
@@ -117,3 +136,124 @@ class BaypasYetkisiVarsayilaniTest(TestCase):
 
         self.assertTrue(form.is_valid(), form.errors)
         self.assertTrue(form.save().usta_yerine_tamamlayip_kapatabilir)
+
+
+class AkislardaYukleyenDoldurulurTest(TestCase):
+    """G11 Bölüm 2 — mevcut akışlar `yukleyen`'i YAZIYOR mu.
+
+    Bölüm 1 alanı açtı ama hiçbir akış doldurmuyordu: her yeni medya
+    `yukleyen=None` ("bilinmiyor") kaydediliyordu. Bugün bu zararsız görünür,
+    çünkü yükleyen hâlâ akıştan çıkarılabilir. Bölüm 3'te baypas açılınca
+    çıkarım yalan olur — o yüzden alan baypastan ÖNCE doldurulmalı.
+
+    Davranış değişmiyor: hiçbir yetki, durum geçişi veya ekran etkilenmez.
+    Bu testlerin beklediği tek fark, kaydın sahibinin artık yazılı olması."""
+
+    def setUp(self):
+        self.usta_rolu = SantiyeRolu.objects.create(
+            name='Taşeron Usta', can_upload_completed_image=True)
+        self.kisim_sefi_rolu = SantiyeRolu.objects.create(name='Kısım Şefi')
+
+        self.santiye = Santiye.objects.create(name='Kanıt Sahibi Şantiyesi')
+        self.kisim_sefi = self._kullanici('kisim_sefi_y', self.kisim_sefi_rolu)
+        self.usta = self._kullanici('usta_y', self.usta_rolu,
+                                    parent_manager=self.kisim_sefi)
+
+        self.kusur = Kusur.objects.create(
+            title='Kanıtın sahibi', description='x', santiye=self.santiye,
+            **_konum(self.santiye), created_by=self.kisim_sefi,
+            assigned_to=self.usta, status='OPEN')
+
+    def _kullanici(self, ad, rol, parent_manager=None):
+        u = User.objects.create_user(ad, password='parola123')
+        p = u.userprofile
+        p.role = rol
+        p.santiye = self.santiye
+        p.parent_manager = parent_manager
+        p.save()
+        p.santiyeler.add(self.santiye)
+        return u
+
+    # --- kusur ------------------------------------------------------------
+
+    def test_ise_baslama_kanitinin_sahibi_usta(self):
+        self.client.force_login(self.usta)
+
+        self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+            'action': 'basla', 'giris_notu': 'Başladım',
+            'baslangic_foto': _foto(),
+        })
+
+        kanit = KusurBaslangicKaniti.objects.get(defect=self.kusur)
+        self.assertEqual(kanit.yukleyen, self.usta)
+
+    def test_onarim_gorselinin_sahibi_usta(self):
+        self.kusur.status = 'IN_PROGRESS'
+        self.kusur.save()
+        self.client.force_login(self.usta)
+
+        self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+            'action': 'complete', 'kapanis_notu': 'Bitti',
+            'completed_image': _foto(),
+        })
+
+        gorsel = KusurOnarimGorseli.objects.get(defect=self.kusur)
+        self.assertEqual(gorsel.yukleyen, self.usta)
+
+    def test_kontrol_gorselinin_sahibi_kisim_sefi(self):
+        """Onarımı usta, kontrolü kısım şefi yükler — ikisi KARIŞMAMALI."""
+        self.kusur.status = 'MASTER_CONTROL'
+        self.kusur.save()
+        self.client.force_login(self.kisim_sefi)
+
+        self.client.post(reverse('kusur_durum_guncelle', args=[self.kusur.pk]), {
+            'action': 'approve', 'kontrol_gorseli': _foto(),
+        })
+
+        gorsel = KusurKontrolGorseli.objects.get(defect=self.kusur)
+        self.assertEqual(gorsel.yukleyen, self.kisim_sefi)
+
+    # --- CİMER ikizi (CLAUDE.md: birinde değişen diğerinde de değişir) -----
+
+    def test_cimer_onarim_gorselinin_sahibi_usta(self):
+        sikayet = CimerSikayet.objects.create(
+            baslik='Şikayet kanıtı', detay='x', santiye=self.santiye,
+            **_konum(self.santiye), bildiren_sef=self.kisim_sefi,
+            atanan_usta=self.usta, durum='IN_PROGRESS',
+            resmi_sure_sonu=timezone.now().date())
+        self.client.force_login(self.usta)
+
+        self.client.post(reverse('cimer_durum_guncelle', args=[sikayet.pk]), {
+            'action': 'complete', 'kapanis_notu': 'Bitti',
+            'completed_image': _foto(),
+        })
+
+        gorsel = CimerSikayetOnarimGorseli.objects.get(defect=sikayet)
+        self.assertEqual(gorsel.yukleyen, self.usta)
+
+
+class YukleyenAkislardaUNUTULMAZTest(TestCase):
+    """Kaynak TARANIR: medya yaratan hiçbir üretim satırı `yukleyen`'siz kalamaz.
+
+    Neden davranış testi yetmiyor: yarın on altıncı bir yükleme yolu açılır
+    (yeni bir ekran, yeni bir akış) ve `yukleyen` yazılmayı unutulursa,
+    yukarıdaki testlerin hiçbiri kırmızıya dönmez — onlar yalnız BİLDİKLERİ
+    akışlara bakar. O kayıtlarda kanıtın sahibi sessizce kaybolur.
+    Bölüm 1'deki 'medya modellerini sabit listeyle değil tarayarak sına'
+    kararının aynısı, bu kez view katmanında."""
+
+    def test_medya_yaratan_her_satir_yukleyen_yazar(self):
+        views_dizini = Path(__file__).resolve().parent.parent / 'views'
+        desen = re.compile(
+            r'\w*(?:Gorseli|Kaniti)\.objects\.create\((?P<argumanlar>[^)]*)\)')
+
+        eksikler = []
+        for yol in sorted(views_dizini.glob('*.py')):
+            kaynak = yol.read_text(encoding='utf-8')
+            for satir_no, satir in enumerate(kaynak.splitlines(), start=1):
+                for eslesme in desen.finditer(satir):
+                    if 'yukleyen=' not in eslesme.group('argumanlar'):
+                        eksikler.append(f'{yol.name}:{satir_no}  {satir.strip()}')
+
+        self.assertEqual(eksikler, [], '\n'.join(
+            ['Bu satırlar kanıtın sahibini YAZMIYOR (yukleyen= ekle):'] + eksikler))
