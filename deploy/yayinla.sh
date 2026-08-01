@@ -109,11 +109,21 @@ baslik() { echo; echo "== $* =="; }
 #
 # Fonksiyon: geri alma yolunda da cagriliyor. Tek yerde durmasi sart —
 # iki kopya olsaydi biri gunun birinde guncellenmeden kalirdi.
+#
+# ⚠️ IKINCI TUZAK — toptan `chmod 644` GUNICORN'U CALISTIRILAMAZ HALE GETIRIR.
+# venv/bin/gunicorn bir Python betigidir; 644 olunca x biti gider ve systemd
+# `status=203/EXEC` ile baslatamaz. Bu SESSIZ bir kirilmadir: calisan gunicorn
+# master zaten exec edilmistir, `reload` (HUP) yeni exec gerektirmez, deploy
+# tertemiz gorunur. Site ancak bir sonraki GERCEK baslatmada (sunucu yeniden
+# baslar ya da unattended-upgrades servisleri restart eder) 502 verir.
+# 1 Agu 2026'da tam olarak bu yasandi: 31 Tem deployu bitleri sildi, site
+# ertesi sabah 06:35 UTC'de apt'nin restart'iyla dustu.
+# Cozum: sweep venv/'e HIC girmez — venv zaten asagida ayrica ele aliniyor.
 izinleri_uygula() {
   chown -R root:santiye "$APP"
-  find "$APP" -type d -exec chmod 755 {} +
-  find "$APP" -type f -exec chmod 644 {} +
-  find "$APP" -type f -name '*.sh' -exec chmod 755 {} +
+  find "$APP" -path "$APP/venv" -prune -o -type d -exec chmod 755 {} +
+  find "$APP" -path "$APP/venv" -prune -o -type f -exec chmod 644 {} +
+  find "$APP" -path "$APP/venv" -prune -o -type f -name '*.sh' -exec chmod 755 {} +
   basarili "Kod: root:santiye (uygulama kendi kodunu YAZAMAZ)"
 
   # media/ — Django'nun yazdigi tek yer. 113 MB foto kaniti burada.
@@ -126,8 +136,18 @@ izinleri_uygula() {
     uyari "media/ yok — ilk kurulum mu?"
   fi
 
-  # venv/ gunicorn'un kostugu yer; kod gibi salt okunur.
-  [ -d "$APP/venv" ] && chown -R root:santiye "$APP/venv"
+  # venv/ gunicorn'un kostugu yer; kod gibi salt okunur AMA calistirilabilir
+  # kalmali. Yukaridaki sweep artik buraya girmiyor; asagidaki satir da daha
+  # once bitleri silinmis bir sunucuyu ilk deployda kendiliginden onarir.
+  if [ -d "$APP/venv" ]; then
+    chown -R root:santiye "$APP/venv"
+    find "$APP/venv/bin" -maxdepth 1 -type f -exec chmod 755 {} +
+    if "$APP/venv/bin/gunicorn" --version >/dev/null 2>&1; then
+      basarili "venv/: gunicorn calistirilabilir (203/EXEC korumasi)"
+    else
+      olumcul "venv/bin/gunicorn CALISTIRILAMIYOR — servis 203/EXEC verir. Deploy durdu."
+    fi
+  fi
 
   # Sirlar: DB sifresi + SECRET_KEY + VAPID. Dunyaya kapali, gruba okunur.
   if [ -f "$APP/santiye_takip/local_settings.py" ]; then

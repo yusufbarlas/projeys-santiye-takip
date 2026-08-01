@@ -108,6 +108,16 @@ yapılırsa usta fotoğrafı yükleyemez ("Permission denied"), kanıt girilemez
 kapanamaz. **Kabul testi:** betiğin ilk çalıştırmasından sonra bir usta hesabıyla
 **fotoğraf yükleme denemesi**. Çalışmazsa `chown -R santiye:santiye /opt/santiye`.
 
+⚠️ **`venv/` izin sweep'inin DIŞINDADIR (1 Ağu 2026'da yaşandı).** Toptan
+`find … -type f -exec chmod 644` `venv/bin/gunicorn`'un **x bitini siler** →
+systemd `status=203/EXEC` verir → **502 Bad Gateway**. Kırılma **sessizdir**:
+çalışan gunicorn master zaten exec edilmiştir ve `reload` (HUP) yeni exec
+gerektirmez, bu yüzden deploy başarılı görünür. Site ancak bir sonraki *gerçek*
+başlatmada düşer — 31 Tem deployu bitleri sildi, site ertesi sabah **06:35 UTC'de
+`unattended-upgrades` servisleri restart edince** düştü. Betik artık `venv/`'i
+`-prune` ile atlıyor, `venv/bin`'e 755 veriyor ve `gunicorn --version` çalışmazsa
+deploy'u **durduruyor**. Elle onarım: `chmod 755 /opt/santiye/venv/bin/*`.
+
 ⚠️ **`compileall` izinler kilitlenmeden ÖNCE çalışır.** Kod dizini salt okunur
 olunca Python `.pyc` yazamaz ve bunu **hata da uyarı da vermeden sessizce atlar.**
 
