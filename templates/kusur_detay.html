@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load gorsel_etiketleri %}
+{% load gorsel_etiketleri kanit_etiketleri %}
 
 {% block title %}{{ kusur.title }} - Detay - Şantiye Takip{% endblock %}
 
@@ -93,13 +93,20 @@
                 <h3><i class="fa-solid fa-clipboard-check"></i> İşe Başlama Kanıtı (Saha Girişi)</h3>
                 <div class="image-thumbnails-grid">
                     {% for kanit in kusur.baslangic_kanitlari.all %}
-                        {% if kanit.is_video %}
-                            <video src="{{ kanit.video.url }}" controls preload="metadata" class="kanit-video"></video>
-                        {% else %}
-                            <a href="{{ kanit.image.url }}" data-fancybox="kusur-baslangic" data-caption="İşe Başlama Kanıtı" class="thumbnail-wrapper">
-                                <img src="{{ kanit.image|turev }}" alt="Başlangıç Kanıtı">
-                            </a>
-                        {% endif %}
+                        <div class="kanit-ogesi">
+                            {% if kanit.is_video %}
+                                <video src="{{ kanit.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                            {% else %}
+                                <a href="{{ kanit.image.url }}" data-fancybox="kusur-baslangic" data-caption="İşe Başlama Kanıtı" class="thumbnail-wrapper">
+                                    <img src="{{ kanit.image|turev }}" alt="Başlangıç Kanıtı">
+                                </a>
+                            {% endif %}
+                            {% if kanit|usta_yerine %}
+                                <span class="rozet-baypas" title="Bu kanıtı atanan usta değil, {{ kanit|yukleyen_adi }} yükledi">
+                                    <i class="fa-solid fa-user-pen"></i> usta yerine
+                                </span>
+                            {% endif %}
+                        </div>
                     {% endfor %}
                 </div>
             </div>
@@ -143,13 +150,20 @@
                         {% if onarim_guncel %}
                             <div class="image-thumbnails-grid">
                                 {% for gorsel in onarim_guncel %}
-                                    {% if gorsel.is_video %}
-                                        <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
-                                    {% else %}
-                                        <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
-                                            <img src="{{ gorsel.image|turev }}" alt="Onarım Görseli">
-                                        </a>
-                                    {% endif %}
+                                    <div class="kanit-ogesi">
+                                        {% if gorsel.is_video %}
+                                            <video src="{{ gorsel.video.url }}" controls preload="metadata" class="kanit-video"></video>
+                                        {% else %}
+                                            <a href="{{ gorsel.image.url }}" data-fancybox="kusur-galeri" data-caption="Onarım Görseli (Son Hali)" class="thumbnail-wrapper">
+                                                <img src="{{ gorsel.image|turev }}" alt="Onarım Görseli">
+                                            </a>
+                                        {% endif %}
+                                        {% if gorsel|usta_yerine %}
+                                            <span class="rozet-baypas" title="Bu kanıtı atanan usta değil, {{ gorsel|yukleyen_adi }} yükledi">
+                                                <i class="fa-solid fa-user-pen"></i> usta yerine
+                                            </span>
+                                        {% endif %}
+                                    </div>
                                 {% endfor %}
                             </div>
                         {% elif kusur.completed_image and not kusur.revizyon_no %}
@@ -211,10 +225,23 @@
                     
                     <!-- 1. AÇIK (OPEN) DURUMU: USTA İŞE BAŞLAR (1. AŞAMA) -->
                     {% if kusur.status == 'OPEN' %}
-                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta %}
+                        {% comment %}
+                        G11 — baypas: koşul görünümden gelir (baypas_edebilir), şablonda
+                        ikinci bir kural YAZILMAZ; ayrışırsa buton görünür ama 403 verir.
+                        {% endcomment %}
+                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta or baypas_edebilir %}
                             <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="basla">
+
+                                {% if baypas_edebilir and not kullanici_atanan_usta %}
+                                    <div class="uyari-baypas">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>Bu işlemi <strong>{{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}</strong>
+                                        ustasının yerine yapıyorsunuz. Yüklediğiniz kanıt sizin adınıza kaydedilir ve
+                                        işlem geçmişe <strong>baypas</strong> olarak yazılır.</span>
+                                    </div>
+                                {% endif %}
 
                                 <div class="form-group">
                                     <label for="id_baslangic_foto"><i class="fa-solid fa-camera"></i> Başlangıç Fotoğrafı:</label>
@@ -243,10 +270,19 @@
 
                     <!-- 1b. USTA SAHADA (IN_PROGRESS) DURUMU: USTA İŞİ BİTİRİR (2. AŞAMA) -->
                     {% elif kusur.status == 'IN_PROGRESS' %}
-                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta %}
+                        {% if user.userprofile.can_upload_completed_image and kullanici_atanan_usta or baypas_edebilir %}
                             <form method="post" action="{% url 'kusur_durum_guncelle' kusur.pk %}" enctype="multipart/form-data" class="action-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="complete">
+
+                                {% if baypas_edebilir and not kullanici_atanan_usta %}
+                                    <div class="uyari-baypas">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span>Bu işlemi <strong>{{ kusur.assigned_to.get_full_name|default:kusur.assigned_to.username }}</strong>
+                                        ustasının yerine yapıyorsunuz. Yüklediğiniz kanıt sizin adınıza kaydedilir ve
+                                        işlem geçmişe <strong>baypas</strong> olarak yazılır.</span>
+                                    </div>
+                                {% endif %}
 
                                 <div class="form-group">
                                     <label for="id_completed_image"><i class="fa-solid fa-camera"></i> Tamamlanma Fotoğrafı Seçiniz:</label>

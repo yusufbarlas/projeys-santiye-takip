@@ -2388,3 +2388,48 @@ a.santiye-sekme, a.metric-card, a.sidebar-logo, .menu-item a, .sidebar a {
     font-size: 0.8125rem;
     color: var(--text-secondary);
 }
+
+/* --- G11: kanıtın sahibi (baypas) ---------------------------------------
+   Baypas, "bu fotoğrafı atanan usta koymuştur" çıkarımını yalanlar.
+   Ekranda bunun GÖRÜNÜR olması şart: fotoğraflar TOKİ'ye karşı kanıttır ve
+   bir yıl sonra kayda bakan kişi işi ustanın mı yaptığını görebilmelidir.
+   Renk amber (--status-pending): dikkat çeker ama hata değildir. */
+
+.kanit-ogesi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    min-width: 0;
+}
+
+.rozet-baypas {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-1);
+    padding: 2px var(--sp-2);
+    border-radius: var(--radius-sm);
+    background: var(--status-pending-bg);
+    color: var(--status-pending);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.uyari-baypas {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+    margin-bottom: var(--sp-4);
+    border-radius: var(--radius);
+    background: var(--status-pending-bg);
+    border: 1px solid var(--status-pending);
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+}
+
+.uyari-baypas i { color: var(--status-pending); margin-top: 2px; }

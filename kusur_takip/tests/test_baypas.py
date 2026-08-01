@@ -214,6 +214,115 @@ class BaypasTest(BaypasKurulumu, TestCase):
             KusurOnarimGorseli.objects.get(defect=kusur).yukleyen, self.sef)
 
 
+class BaypasEkranTest(BaypasKurulumu, TestCase):
+    """G11 Bölüm 5 — ekranda görünen kısım.
+
+    Bölüm 3-4 sonunda baypas ÇALIŞIYORDU ama ekranda butonu yoktu; özellik
+    fiilen yalnız elle POST ile erişilebilirdi. Buradaki testler iki şeyi
+    kilitler:
+
+    ① **Buton koşulu ile görünümün kapısı AYNI KAYNAKTAN gelir.** Şablona
+       ikinci bir kural yazılsaydı ikisi gün gelir ayrışırdı: ya görünen buton
+       403 verirdi ya da gizli buton arkasında açık kapı kalırdı.
+    ② **Rozet.** Baypas, "bu fotoğrafı atanan usta koymuştur" çıkarımını
+       yalanlar; ekranda görünür olması şart.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # Kaydı GÖREBİLEN ama baypas yetkisi OLMAYAN kullanıcı. `yetkisiz`
+        # (Depo Sorumlusu) buraya uymaz: o kaydı hiç göremediği için detay
+        # sayfasından 302 ile döner — sınanacak bir ekran oluşmaz.
+        self.izleyici_rolu = SantiyeRolu.objects.create(
+            name='Kontrol Mühendisi', can_view_all_defects=True)
+        self.izleyici = self._kullanici('izleyici_b', self.izleyici_rolu)
+
+        self.kusur = Kusur.objects.create(
+            title='Ekran testi', description='x', santiye=self.santiye,
+            **_konum(self.santiye), created_by=self.sef,
+            assigned_to=self.usta, status='OPEN')
+
+    def _detay(self, kullanici):
+        self.client.force_login(kullanici)
+        return self.client.get(reverse('kusur_detay', args=[self.kusur.pk]))
+
+    # --- buton görünürlüğü -------------------------------------------------
+
+    def test_yetkiliye_baypas_uyarisi_GORUNUR(self):
+        """Şef ustası olmadığı işte formu görür ve ne yaptığı kendisine yazılır."""
+        cevap = self._detay(self.sef)
+
+        self.assertContains(cevap, 'uyari-baypas')
+        self.assertContains(cevap, 'ustasının yerine yapıyorsunuz')
+
+    def test_YETKISIZ_izleyiciye_GORUNMEZ(self):
+        """Kaydı görmek baypas hakkı vermez — ikisi ayrı sorudur."""
+        cevap = self._detay(self.izleyici)
+
+        self.assertEqual(cevap.status_code, 200)  # gerçekten sayfayı görüyor
+        self.assertNotContains(cevap, 'uyari-baypas')
+
+    def test_ustaya_baypas_uyarisi_GORUNMEZ(self):
+        """Usta kendi işini yapıyor — baypas etmiyor, uyarı da görmemeli."""
+        cevap = self._detay(self.usta)
+
+        self.assertNotContains(cevap, 'uyari-baypas')
+
+    def test_USTASIZ_kayitta_GORUNMEZ(self):
+        """Görünümün kapısıyla aynı koşul: yerine geçilecek kimse yoksa buton da yok.
+        Ayrışsaydı kullanıcı butonu görür, basar ve 403 yerdi."""
+        self.kusur.assigned_to = None
+        self.kusur.save()
+
+        cevap = self._detay(self.sef)
+
+        self.assertNotContains(cevap, 'uyari-baypas')
+
+    # --- rozet -------------------------------------------------------------
+
+    def test_usta_yerine_yuklenen_kanitta_ROZET_cikar(self):
+        KusurOnarimGorseli.objects.create(
+            defect=self.kusur, image='kusurlar/tamamlanan/x.jpg',
+            revizyon=self.kusur.revizyon_no, yukleyen=self.sef)
+
+        cevap = self._detay(self.sef)
+
+        self.assertContains(cevap, 'rozet-baypas')
+
+    def test_ustanin_kendi_yukledigi_kanitta_ROZET_YOK(self):
+        KusurOnarimGorseli.objects.create(
+            defect=self.kusur, image='kusurlar/tamamlanan/y.jpg',
+            revizyon=self.kusur.revizyon_no, yukleyen=self.usta)
+
+        cevap = self._detay(self.sef)
+
+        self.assertNotContains(cevap, 'rozet-baypas')
+
+    def test_G11_ONCESI_kayitta_ROZET_YOK(self):
+        """`yukleyen` boş = "bilinmiyor". Bunu "şef yükledi" diye göstermek
+        uydurma olurdu; rozet çıkmamalı."""
+        KusurOnarimGorseli.objects.create(
+            defect=self.kusur, image='kusurlar/tamamlanan/z.jpg',
+            revizyon=self.kusur.revizyon_no, yukleyen=None)
+
+        cevap = self._detay(self.sef)
+
+        self.assertNotContains(cevap, 'rozet-baypas')
+
+    def test_CIMER_ekraninda_da_ayni(self):
+        """İkiz: şablon değişikliği birinde yapılıp diğerinde unutulmamalı."""
+        sikayet = CimerSikayet.objects.create(
+            baslik='Ekran ikizi', detay='x', santiye=self.santiye,
+            **_konum(self.santiye), bildiren_sef=self.sef,
+            atanan_usta=self.usta, durum='OPEN',
+            resmi_sure_sonu=timezone.now().date())
+        self.client.force_login(self.sef)
+
+        cevap = self.client.get(reverse('cimer_detay', args=[sikayet.pk]))
+
+        self.assertContains(cevap, 'uyari-baypas')
+
+
 class CimerBaypasTest(BaypasKurulumu, TestCase):
     """G11 Bölüm 4 — ikizin karşılığı.
 

@@ -159,6 +159,10 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli
         # (yalnız temsilciye değil) — durum akışıyla aynı koşul (atanan_usta_mi).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
+        # G11 — baypas butonunun görünürlüğü, görünümün kapısıyla AYNI
+        # fonksiyondan gelir. Şablona ayrı bir koşul yazılsaydı ikisi gün gelir
+        # ayrışır ve görünen buton 403 verirdi (ya da tersi: gizli ama açık kapı).
+        context['baypas_edebilir'] = baypas_edebilir_mi(self.request.user, self.object)
         # G9: "Ustaları Düzenle" butonu — yetkili + açık görevde
         context['usta_yonetebilir'] = usta_yonetilebilir_mi(self.request.user, self.object)
         return context

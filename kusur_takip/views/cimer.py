@@ -123,6 +123,9 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context['silebilir'] = silebilir_mi(self.request.user, self.object)
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli (ikiz).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
+        # G11 — ikizi kusur.py'deki ile aynı: buton koşulu görünümün kapısıyla
+        # aynı fonksiyondan gelir, şablona ikinci bir kural yazılmaz.
+        context['baypas_edebilir'] = baypas_edebilir_mi(self.request.user, self.object)
         # G9: "Ustaları Düzenle" butonu — yetkili + açık görevde
         context['usta_yonetebilir'] = usta_yonetilebilir_mi(self.request.user, self.object)
         return context

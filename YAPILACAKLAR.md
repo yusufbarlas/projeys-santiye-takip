@@ -67,16 +67,31 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > → **yalnız CİMER testleri kırmızı** (4), kusur tarafı yeşil kaldı. Korunan
 > sessiz hata tam da bu: kuralı doğru yazıp ikize bağlamayı unutmak.
 >
-> ## ⚠️ BACKEND HAZIR, EKRAN YOK
-> Bölüm 3-4 sonunda baypas **çalışıyor ama ekranda butonu yok** — fiilen
-> yalnız elle POST ile erişilebilir. Canlıya inmesi kimseye yeni buton
-> göstermiyor (risk düşük) ama özellik Bölüm 5 bitene kadar
-> **"kullanıma hazır" SAYILMAZ**.
+> ## ✅ Bölüm 5 kapandı — G11 artık EKRANDA
+> ⭐ **Buton koşulu görünümün kapısıyla AYNI FONKSİYONDAN gelir**: görünümler
+> bağlama `baypas_edebilir` koyuyor, şablona ikinci kural yazılmadı. Ayrı
+> yazılsaydı ikisi gün gelir ayrışır; ya görünen buton 403 verir ya da gizli
+> butonun arkasında açık kapı kalırdı.
+> Uyarı kutusu: *"X ustasının yerine yapıyorsunuz, kanıt sizin adınıza
+> kaydedilir, geçmişe baypas olarak yazılır"* — sessizce yapılmasın diye.
+> Rozet: yeni `templatetags/kanit_etiketleri.py`, karar mantığı yine
+> `baypas.py`'de. `yukleyen` boşsa (G11 öncesi) rozet **ÇIKMAZ** —
+> "bilinmiyor"u "şef yükledi" diye göstermek uydurma olurdu.
+> ⚠️ Rozet bilerek **M2M'e bakan `atanan_usta_mi`** kullanır (kapsam
+> kontrolünün aksine): soru "yetkisi var mıydı" değil "bu kişi işin
+> ustalarından biri mi" — çoklu atamada 2. usta yüklediyse baypas DEĞİLDİR.
+> CSS tasarım sistemine eklendi (amber `--status-pending`), şablona sabit
+> renk yazılmadı.
+> **9 test + iki bozma:** şablon kapısı kaldırıldı → kırmızı · rozet mantığı
+> ters çevrildi → kırmızı.
 >
-> ## ⏭️ SIRADAKİ: G11 Bölüm 5 — şablonlar
-> `kusur_detay.html` + `cimer_detay.html`: baypas butonu (yalnız yetkiliye,
-> ustası atanmış kayıtta) + geçmişte/medyada *"usta yerine yüklendi"* rozeti.
-> Rozet `yukleyen` alanından beslenir — veri Bölüm 2'den beri yazılıyor.
+> ### 🔧 Bölüm 5'te yapılan HATA (test yakaladı)
+> Çok satırlı `{# ... #}` yazıldı. Django'da böyle bir yorum **YOKTUR**:
+> metin sayfaya basılır ve içindeki etiketler çalışır.
+> `test_yapi.SablonYorumuTest` yakaladı → `{% comment %}`'e çevrildi.
+>
+> ## ⏭️ SIRADAKİ: G11 Bölüm 6 — G11'in SON parçası
+> Her adımda isteğe bağlı medya ekleme (şef/kısım şefi).
 >
 > Deploy tek komut:
 > ```
@@ -100,8 +115,8 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 | **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ✅ **BİTTİ** — 15/15 yer, 417 test |
 | **3** | Baypas — **kusur** (`views/baypas.py` + view + `KusurGecmisi` satırı) | ✅ **BİTTİ** — 431 test |
 | **4** | Baypas — **CİMER ikizi** | ✅ **BİTTİ** — 439 test |
-| **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | 🔄 **SIRADAKİ** |
-| **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ⏳ |
+| **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ✅ **BİTTİ** — 447 test |
+| **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | 🔄 **SIRADAKİ — G11'in SONU** |
 
 ## ✅ BÖLÜM 0 — BULUNAN GÜVENLİK AÇIĞI (kapatıldı)
 

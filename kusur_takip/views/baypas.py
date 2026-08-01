@@ -18,6 +18,7 @@ kanıttır; bir yıl sonra kapanmış kayda bakan kişi işi ustanın mı yaptı
 şefin mi baypas ettiğini görebilmelidir.
 """
 from ..models import CimerSikayet
+from .ortak import atanan_usta_mi
 
 
 def baypas_temsilcisi(kayit):
@@ -84,3 +85,24 @@ def baypas_gecmis_notu(user, kayit, eylem):
     yapan = user.get_full_name() or user.username
     yerine = (temsilci.get_full_name() or temsilci.username) if temsilci else 'atanmamış usta'
     return f"BAYPAS — {yapan}, {yerine} ustası yerine {eylem}."
+
+
+def kanit_usta_yerine_mi(medya):
+    """Bu kanıtı atanan usta DIŞINDA biri mi yükledi? (rozet için)
+
+    Ekranda "usta yerine yüklendi" rozeti bunu gösterir. Kural, yüklendiği
+    ANIN yetkisine değil BUGÜNKÜ atamaya bakar; atama sonradan değişirse rozet
+    de değişir. Kabul edilebilir: rozet bir özet, KANITIN KENDİSİ geçmiş
+    satırındadır (`BAYPAS — ...`) ve o hiç değişmez.
+
+    ⚠️ `yukleyen` boşsa rozet ÇIKMAZ. G11 öncesi kayıtlarda bu bilgi yok ve
+    uydurulamaz — "bilinmiyor"u "usta yükledi" ya da "şef yükledi" diye
+    göstermek ikisi de yalan olurdu.
+
+    Burada M2M'e bakan `atanan_usta_mi` kullanılır (kapsam kontrolünün aksine):
+    soru "yetkisi var mıydı" değil, "bu kişi işin ustalarından biri mi" —
+    çoklu atamada ikinci usta yüklediyse bu baypas DEĞİLDİR.
+    """
+    if getattr(medya, 'yukleyen_id', None) is None:
+        return False
+    return not atanan_usta_mi(medya.defect, medya.yukleyen)
