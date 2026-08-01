@@ -90,8 +90,34 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > metin sayfaya basılır ve içindeki etiketler çalışır.
 > `test_yapi.SablonYorumuTest` yakaladı → `{% comment %}`'e çevrildi.
 >
-> ## ⏭️ SIRADAKİ: G11 Bölüm 6 — G11'in SON parçası
-> Her adımda isteğe bağlı medya ekleme (şef/kısım şefi).
+> ## ✅ Bölüm 6 kapandı — G11 BİTTİ
+> Şef/kısım şefi kaydın **durumunu değiştirmeden** kanıt ekleyebiliyor; kayıt
+> **kapanmış olsa bile**. Amaç: eksik kalmış fotoğraf sonradan konabilsin.
+> Akış tek yerde (`baypas.ek_medya_akisi`), iki ince görünüm oradan geçiyor —
+> `kayit_sil_akisi`/`usta_yonet_akisi` kalıbının aynısı. Şantiye izolasyonu
+> akışın İÇİNDE (Bölüm 0'ın dersi: yeni veri-değiştiren uçta sormayı unutma).
+>
+> ⚖️ **VERİLEN KARAR:** plan *"baypastan bağımsız çalışır"* diyordu; bu "ayrı
+> yetki" değil "baypas akışından bağımsız" diye okundu ve **aynı rol
+> yetkisine** bağlandı. Gerekçe: yetkinin adı zaten *"Usta Yerine **Foto/Video
+> Yükleyip** Kusuru Kapatabilir"*. Ayrı alan = ikinci migration + ikinci
+> "açılması unutulan kutu". Kullanıcıya söylendi, itiraz gelmedi.
+>
+> 🔒 **Sessiz veri kaybı kapatıldı:** `KusurKontrolGorseli`'nde **video alanı
+> YOK**. Form kontrol bölümüne video yüklenmesini reddediyor — yoksa kullanıcı
+> videoyu yükledim sanır, kanıt sessizce kaybolurdu.
+>
+> **8 test + iki bozma:** geçmiş satırı kaldırıldı → kırmızı · video reddi
+> kaldırıldı → kırmızı.
+>
+> ## ⚠️ CANLIDA YETKİ HÂLÂ KAPALI
+> `usta_yerine_tamamlayip_kapatabilir` tüm rollerde **False** (migration
+> `default=False` ekledi, deploy `kurulum` çalıştırmıyor). Baypas da ek kanıt
+> da görünmez. `/roller/` → Şantiye Şefi (ve istenirse Kısım Şefi) → kutuyu
+> işaretle. Bu fail-safe davranış bilinçli.
+>
+> ## ⏭️ SIRADAKİ: G5 — Kayıt düzenleme (~1,5 sa)
+> Sonra **FAZ 1: kullanıcının canlı testi**.
 >
 > Deploy tek komut:
 > ```
@@ -116,7 +142,9 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 | **3** | Baypas — **kusur** (`views/baypas.py` + view + `KusurGecmisi` satırı) | ✅ **BİTTİ** — 431 test |
 | **4** | Baypas — **CİMER ikizi** | ✅ **BİTTİ** — 439 test |
 | **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ✅ **BİTTİ** — 447 test |
-| **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | 🔄 **SIRADAKİ — G11'in SONU** |
+| **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ✅ **BİTTİ** — 455 test |
+
+> # 🎉 G11 TAMAMEN BİTTİ — altı bölümün altısı da canlıda.
 
 ## ✅ BÖLÜM 0 — BULUNAN GÜVENLİK AÇIĞI (kapatıldı)
 

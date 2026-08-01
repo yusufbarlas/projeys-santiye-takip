@@ -11,9 +11,9 @@ from django.contrib import messages
 from django.urls import reverse_lazy
 from django.http import HttpResponseForbidden
 from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti
-from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm
+from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm, EkMedyaForm
 
-from .baypas import baypas_edebilir_mi, baypas_gecmis_notu
+from .baypas import baypas_edebilir_mi, baypas_gecmis_notu, ek_medya_akisi
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
 from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek, usta_yonet_akisi, usta_yonetilebilir_mi
 
@@ -163,6 +163,8 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         # fonksiyondan gelir. Şablona ayrı bir koşul yazılsaydı ikisi gün gelir
         # ayrışır ve görünen buton 403 verirdi (ya da tersi: gizli ama açık kapı).
         context['baypas_edebilir'] = baypas_edebilir_mi(self.request.user, self.object)
+        # G11 Bölüm 6 — ek kanıt formu; aynı yetkiyle görünür.
+        context['ek_medya_form'] = EkMedyaForm()
         # G9: "Ustaları Düzenle" butonu — yetkili + açık görevde
         context['usta_yonetebilir'] = usta_yonetilebilir_mi(self.request.user, self.object)
         return context
@@ -412,3 +414,10 @@ def kusur_usta_yonet(request, pk):
     """G9 — açık bir kusur görevine sonradan usta ekle/çıkar (ikizi: cimer_usta_yonet).
     Yetki, izolasyon, durum ve temsilci senkronu ortak akışta (bkz. usta_yonet_akisi)."""
     return usta_yonet_akisi(request, get_object_or_404(Kusur, pk=pk), 'dashboard')
+
+
+@login_required
+def kusur_ek_medya(request, pk):
+    """G11 Bölüm 6 — kusura durumu değiştirmeden kanıt ekler (ikizi: cimer_ek_medya).
+    Yetki, izolasyon ve geçmiş satırı ortak akışta (bkz. baypas.ek_medya_akisi)."""
+    return ek_medya_akisi(request, get_object_or_404(Kusur, pk=pk), 'kusur_detay')

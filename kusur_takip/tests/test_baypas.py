@@ -24,9 +24,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from kusur_takip.models import (
-    CimerSikayet, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Kusur,
-    KusurBaslangicKaniti, KusurGecmisi, KusurOnarimGorseli, Santiye,
-    SantiyeRolu,
+    CimerSikayet, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi,
+    CimerSikayetOnarimGorseli, Kusur, KusurBaslangicKaniti, KusurGecmisi,
+    KusurKontrolGorseli, KusurOnarimGorseli, Santiye, SantiyeRolu,
 )
 from kusur_takip.views.baypas import baypas_edebilir_mi
 
@@ -321,6 +321,99 @@ class BaypasEkranTest(BaypasKurulumu, TestCase):
         cevap = self.client.get(reverse('cimer_detay', args=[sikayet.pk]))
 
         self.assertContains(cevap, 'uyari-baypas')
+
+
+class EkKanitTest(BaypasKurulumu, TestCase):
+    """G11 Bölüm 6 — durumu DEĞİŞTİRMEDEN kanıt ekleme.
+
+    Baypas "ustanın adımını onun yerine atmak"tır; bu ise "eksik kalmış bir
+    fotoğrafı sonradan koymak". İş kapanmış olsa bile dosya tamamlanabilmeli.
+
+    Kilitlenen üç söz:
+    ① Durum DEĞİŞMEZ — ek kanıt bir onay/ilerleme değildir.
+    ② İZ BIRAKIR — geçmişe eski=yeni durumla bir satır düşer; olmasaydı kayda
+      sessizce fotoğraf eklenebilirdi.
+    ③ Yetki baypasla AYNI kapıdan geçer — kısım şefi yalnız kendi ustasında.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.kusur = Kusur.objects.create(
+            title='Ek kanıt', description='x', santiye=self.santiye,
+            **_konum(self.santiye), created_by=self.sef,
+            assigned_to=self.usta, status='CLOSED')
+
+    def _ekle(self, kullanici, tur='onarim', video=False):
+        self.client.force_login(kullanici)
+        veri = {'tur': tur, 'foto': _foto()}
+        if video:
+            veri['video'] = SimpleUploadedFile(
+                'kanit.mp4', b'sahte-video', content_type='video/mp4')
+        return self.client.post(
+            reverse('kusur_ek_medya', args=[self.kusur.pk]), veri)
+
+    def test_sef_KAPANMIS_kayda_kanit_ekleyebilir(self):
+        """Kapanmış kayda bile eklenebilmeli — dosya sonradan tamamlanabilsin."""
+        self._ekle(self.sef)
+
+        self.assertEqual(KusurOnarimGorseli.objects.filter(
+            defect=self.kusur, yukleyen=self.sef).count(), 1)
+
+    def test_DURUM_DEGISMEZ(self):
+        self._ekle(self.sef)
+
+        self.kusur.refresh_from_db()
+        self.assertEqual(self.kusur.status, 'CLOSED')
+
+    def test_gecmise_IZ_birakir(self):
+        self._ekle(self.sef)
+
+        satir = KusurGecmisi.objects.filter(defect=self.kusur).latest('created_at')
+        self.assertIn('EK KANIT', satir.rejection_reason)
+        self.assertEqual(satir.changed_by, self.sef)
+        # Eski = yeni: zaman çizelgesinde sahte bir geçiş görünmemeli
+        self.assertEqual(satir.old_status, satir.new_status)
+
+    def test_secilen_BOLUME_yazilir(self):
+        self._ekle(self.sef, tur='baslangic')
+
+        self.assertEqual(KusurBaslangicKaniti.objects.filter(defect=self.kusur).count(), 1)
+        self.assertEqual(KusurOnarimGorseli.objects.filter(defect=self.kusur).count(), 0)
+
+    def test_kisim_sefi_BASKASININ_ustasinda_EKLEYEMEZ(self):
+        """Yetki baypasla aynı kapıdan geçer; sınır da aynı olmalı."""
+        cevap = self._ekle(self.diger_kisim_sefi)
+
+        self.assertEqual(cevap.status_code, 403)
+        self.assertEqual(KusurOnarimGorseli.objects.filter(defect=self.kusur).count(), 0)
+
+    def test_yetkisiz_EKLEYEMEZ(self):
+        cevap = self._ekle(self.yetkisiz)
+
+        self.assertEqual(cevap.status_code, 403)
+
+    def test_KONTROL_bolumune_video_REDDEDILIR(self):
+        """Kontrol görseli modelinde video alanı YOK. Sessizce yutulsaydı
+        kullanıcı videoyu yükledim sanır ve kanıt kaybolurdu."""
+        self._ekle(self.sef, tur='kontrol', video=True)
+
+        self.assertEqual(KusurKontrolGorseli.objects.filter(defect=self.kusur).count(), 0)
+
+    def test_CIMER_ikizinde_de_calisir(self):
+        sikayet = CimerSikayet.objects.create(
+            baslik='Ek kanıt ikizi', detay='x', santiye=self.santiye,
+            **_konum(self.santiye), bildiren_sef=self.sef,
+            atanan_usta=self.usta, durum='CLOSED',
+            resmi_sure_sonu=timezone.now().date())
+        self.client.force_login(self.sef)
+
+        self.client.post(reverse('cimer_ek_medya', args=[sikayet.pk]),
+                         {'tur': 'onarim', 'foto': _foto()})
+
+        self.assertEqual(CimerSikayetOnarimGorseli.objects.filter(
+            defect=sikayet, yukleyen=self.sef).count(), 1)
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'CLOSED')
 
 
 class CimerBaypasTest(BaypasKurulumu, TestCase):

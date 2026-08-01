@@ -17,7 +17,17 @@ yazıyor — ve burada geçmişe düşen satırla tamamlanır. Fotoğraflar TOK�
 kanıttır; bir yıl sonra kapanmış kayda bakan kişi işi ustanın mı yaptığını,
 şefin mi baypas ettiğini görebilmelidir.
 """
-from ..models import CimerSikayet
+from django.contrib import messages
+from django.http import HttpResponseForbidden
+from django.shortcuts import redirect
+
+from ..forms import EkMedyaForm
+from ..models import (
+    CimerSikayet, CimerSikayetBaslangicKaniti, CimerSikayetKontrolGorseli,
+    CimerSikayetOnarimGorseli, KusurBaslangicKaniti, KusurKontrolGorseli,
+    KusurOnarimGorseli,
+)
+from .kapsam import can_access_record
 from .ortak import atanan_usta_mi
 
 
@@ -106,3 +116,118 @@ def kanit_usta_yerine_mi(medya):
     if getattr(medya, 'yukleyen_id', None) is None:
         return False
     return not atanan_usta_mi(medya.defect, medya.yukleyen)
+
+
+# ---------------------------------------------------------------------------
+#  G11 Bölüm 6 — DURUMU DEĞİŞTİRMEDEN kanıt ekleme
+# ---------------------------------------------------------------------------
+# Baypas "ustanın adımını onun yerine atmak"tır; bu ise "eksik kalmış bir
+# fotoğrafı sonradan koymak". İş akışı ilerlemiş, hatta kapanmış olsa bile
+# dosya tamamlanabilmeli — fotoğraflar TOKİ'ye karşı kanıt.
+#
+# YETKİ: baypasla AYNI kapı kullanılır (`baypas_edebilir_mi`). Gerekçe: yetkinin
+# kendi adı zaten "Usta Yerine **Foto/Video Yükleyip** Kusuru Kapatabilir" —
+# yani ustanın yerine medya yüklemeyi birebir kapsıyor. Ayrı bir rol alanı
+# açmak ikinci bir migration ve ikinci bir "açmayı unutulan kutu" demekti.
+# Kapsam kuralı da böylece tek yerde kalır: kısım şefi yalnız kendi ustasında.
+#
+# DURUM DEĞİŞMEZ. Bu bilinçli: ek medya bir onay/ilerleme değildir. Ama İZ
+# BIRAKIR — geçmişe eski=yeni durumla bir satır düşer, yoksa kayda sessizce
+# fotoğraf eklenebilirdi.
+_EK_MEDYA_ALANLARI = {
+    # tür: (video taşır mı, revizyon damgası var mı)
+    'baslangic': (True, False),
+    'onarim': (True, True),
+    'kontrol': (False, True),
+}
+
+_EK_MEDYA_BASLIKLARI = {
+    'baslangic': 'İşe Başlama Kanıtı',
+    'onarim': 'Onarım',
+    'kontrol': 'Kontrol',
+}
+
+
+def _ek_medya_modeli(kayit, tur):
+    """Kayıt türü + bölüm -> medya modeli. İkizler tek yerden çözülür."""
+    cimer = isinstance(kayit, CimerSikayet)
+    tablo = {
+        'baslangic': CimerSikayetBaslangicKaniti if cimer else KusurBaslangicKaniti,
+        'onarim': CimerSikayetOnarimGorseli if cimer else KusurOnarimGorseli,
+        'kontrol': CimerSikayetKontrolGorseli if cimer else KusurKontrolGorseli,
+    }
+    return tablo[tur]
+
+
+def ek_medya_kaydet(kayit, tur, fotolar, videolar, yukleyen):
+    """Seçilen bölüme medyayı yazar. Kaç satır oluştuğunu döndürür."""
+    model = _ek_medya_modeli(kayit, tur)
+    video_var, revizyonlu = _EK_MEDYA_ALANLARI[tur]
+    ortak = {'defect': kayit, 'yukleyen': yukleyen}
+    if revizyonlu:
+        ortak['revizyon'] = kayit.revizyon_no
+
+    sayi = 0
+    for f in fotolar or []:
+        model.objects.create(image=f, **ortak)
+        sayi += 1
+    if video_var:
+        for v in videolar or []:
+            model.objects.create(video=v, **ortak)
+            sayi += 1
+    return sayi
+
+
+def ek_medya_gecmis_notu(user, tur, adet):
+    """Durum değişmediği için geçmişteki TEK iz bu satırdır."""
+    yapan = user.get_full_name() or user.username
+    return (f"EK KANIT — {yapan}, {_EK_MEDYA_BASLIKLARI[tur]} bölümüne "
+            f"{adet} medya ekledi (durum değişmedi).")
+
+
+def kayit_durumu(kayit):
+    """İkizlerde durum alanının adı farklı: Kusur.status ↔ CimerSikayet.durum."""
+    return kayit.durum if isinstance(kayit, CimerSikayet) else kayit.status
+
+
+def ek_medya_akisi(request, kayit, detay_url):
+    """Ek kanıt yükleme akışı — ikizlerin İKİSİ de buradan geçer.
+
+    Tek kopya olması şart: yetki kapısı, doğrulama ve geçmiş satırı iki yerde
+    yazılsaydı biri gün gelir güncellenmeden kalırdı (bkz. `kayit_sil_akisi`
+    ve `usta_yonet_akisi` — aynı kalıp).
+
+    ⚠️ Şantiye izolasyonu BURADA sorulur. Bölüm 0'da öğrenilen ders: yeni bir
+    durum/veri değiştiren uç açarken `can_access_record`'u sormayı unutmak,
+    kullanıcının GÖREMEDİĞİ kayda yazmasına yol açar.
+    """
+    if request.method != 'POST':
+        return redirect(detay_url, pk=kayit.pk)
+    if not can_access_record(request.user, kayit):
+        return HttpResponseForbidden("Bu kayda erişim yetkiniz yok.")
+    if not baypas_edebilir_mi(request.user, kayit):
+        return HttpResponseForbidden("Bu kayda kanıt ekleme yetkiniz yok.")
+
+    form = EkMedyaForm(request.POST, request.FILES)
+    if not form.is_valid():
+        hata = form.non_field_errors()
+        messages.error(request, hata[0] if hata else
+                       "Ek kanıt eklenemedi: en az bir fotoğraf veya video seçin.")
+        return redirect(detay_url, pk=kayit.pk)
+
+    tur = form.cleaned_data['tur']
+    adet = ek_medya_kaydet(kayit, tur, form.cleaned_data.get('foto'),
+                           form.cleaned_data.get('video'), request.user)
+
+    # Durum DEĞİŞMEZ (eski = yeni). Satır yine de yazılır: yoksa kayda sessizce
+    # fotoğraf eklenebilirdi ve kimin eklediği yalnız medya satırında kalırdı.
+    durum = kayit_durumu(kayit)
+    kayit.history.create(
+        old_status=durum, new_status=durum, changed_by=request.user,
+        rejection_reason=ek_medya_gecmis_notu(request.user, tur, adet),
+        revizyon=kayit.revizyon_no)
+
+    messages.success(
+        request, f"{adet} medya {_EK_MEDYA_BASLIKLARI[tur]} bölümüne eklendi. "
+                 "Kaydın durumu değişmedi.")
+    return redirect(detay_url, pk=kayit.pk)

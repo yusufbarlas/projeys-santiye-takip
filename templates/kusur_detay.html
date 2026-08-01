@@ -428,6 +428,36 @@
                         </div>
                     {% endif %}
 
+                    {% if baypas_edebilir %}
+                    {% comment %}
+                    G11 Bölüm 6 — durumu DEĞİŞTİRMEDEN kanıt ekleme. Baypasla aynı
+                    yetkiden geçer. Kayıt hangi aşamada olursa olsun eksik kalan bir
+                    fotoğraf sonradan konabilsin diye; TOKİ dosyası tamamlansın.
+                    {% endcomment %}
+                    <details class="ek-kanit-kutusu">
+                        <summary><i class="fa-solid fa-paperclip"></i> Ek kanıt ekle (durum değişmez)</summary>
+                        <form method="post" action="{% url 'kusur_ek_medya' kusur.pk %}" enctype="multipart/form-data" class="action-form">
+                            {% csrf_token %}
+                            <div class="form-group">
+                                <label for="id_tur">Hangi bölüme eklensin:</label>
+                                {{ ek_medya_form.tur }}
+                            </div>
+                            <div class="form-group">
+                                <label for="id_foto"><i class="fa-solid fa-camera"></i> Fotoğraf:</label>
+                                {{ ek_medya_form.foto }}
+                            </div>
+                            <div class="form-group">
+                                <label for="id_video"><i class="fa-solid fa-video"></i> Video (isteğe bağlı):</label>
+                                {{ ek_medya_form.video }}
+                                <small class="form-help">Kontrol bölümü video taşımaz. Yüklediğiniz kanıt sizin adınıza kaydedilir ve geçmişe yazılır.</small>
+                            </div>
+                            <button type="submit" class="btn-inspect w-100">
+                                <i class="fa-solid fa-plus"></i> Kanıtı Ekle
+                            </button>
+                        </form>
+                    </details>
+                    {% endif %}
+
                     {% include "_sil_butonu.html" with sil_url_adi='kusur_sil' %}
 
                 </div>

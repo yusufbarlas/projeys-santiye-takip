@@ -2433,3 +2433,26 @@ a.santiye-sekme, a.metric-card, a.sidebar-logo, .menu-item a, .sidebar a {
 }
 
 .uyari-baypas i { color: var(--status-pending); margin-top: 2px; }
+
+/* --- G11 Bölüm 6: ek kanıt kutusu (durumu değiştirmeden medya ekleme) --- */
+.ek-kanit-kutusu {
+    margin-top: var(--sp-4);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--surface-2, transparent);
+}
+
+.ek-kanit-kutusu > summary {
+    cursor: pointer;
+    padding: var(--sp-3);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.ek-kanit-kutusu > summary:hover { color: var(--text-primary); }
+.ek-kanit-kutusu[open] > summary { border-bottom: 1px solid var(--border-color); }
+.ek-kanit-kutusu .action-form { padding: var(--sp-3); }

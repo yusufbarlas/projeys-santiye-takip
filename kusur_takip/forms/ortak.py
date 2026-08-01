@@ -322,3 +322,36 @@ def en_az_bir_medya(cleaned, foto_alani, video_alani, mesaj):
     if not fotolar and not videolar:
         raise forms.ValidationError(mesaj)
     return cleaned
+
+
+# --- G11 Bölüm 6: her adıma isteğe bağlı ek medya --------------------------
+# Şef/kısım şefi, kaydın DURUMUNU DEĞİŞTİRMEDEN kanıt ekleyebilir. Baypastan
+# ayrı bir ihtiyaç: iş akışı ilerlemiş olsa bile eksik kalan bir fotoğraf
+# sonradan konulabilmeli (TOKİ dosyası tamamlansın diye).
+#
+# Form ikizlerin İKİSİNE de hizmet eder (kusur + CİMER): alanlar birebir aynı,
+# iki kopya olsaydı biri gün gelir güncellenmeden kalırdı.
+EK_MEDYA_TURLERI = [
+    ('baslangic', 'İşe Başlama Kanıtı'),
+    ('onarim', 'Onarım (Son Hali)'),
+    ('kontrol', 'Kontrol (Mühendis İncelemesi)'),
+]
+
+
+class EkMedyaForm(forms.Form):
+    tur = forms.ChoiceField(
+        choices=EK_MEDYA_TURLERI, label="Hangi bölüme eklensin",
+        widget=forms.Select(attrs={'class': 'form-control'}))
+    foto = MultipleImageField(required=False, label="Fotoğraf (çoklu seçilebilir)")
+    video = MultipleVideoField(required=False, label="Video (isteğe bağlı)")
+
+    def clean(self):
+        cleaned = en_az_bir_medya(
+            super().clean(), 'foto', 'video',
+            "Eklemek için en az bir fotoğraf veya video seçin.")
+        # Kontrol görseli modelinde video alanı YOKTUR (yalnız image). Sessizce
+        # yutulursa kullanıcı videoyu yükledim sanır ve kanıt kaybolur.
+        if cleaned.get('tur') == 'kontrol' and cleaned.get('video'):
+            raise forms.ValidationError(
+                "Kontrol bölümü video taşımaz; videoyu 'Onarım' bölümüne ekleyin.")
+        return cleaned
