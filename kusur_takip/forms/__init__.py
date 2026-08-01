@@ -11,10 +11,11 @@ from .ortak import (EK_MEDYA_TURLERI, AtanacakKisiSelect, CokluUstaSelect,
                     coklu_usta_dogrula, en_az_bir_medya, kullanici_santiye_adlari,
                     santiyelere_gore_filtrele, usta_havuzu)
 from .kusur import (GorevAtaForm, KurumKusurBildirimForm, KusurBaslaForm,
-                    KusurEkleForm, KusurKontrolForm, KusurRedForm, KusurTamamlaForm)
-from .cimer import (CimerSikayetBaslaForm, CimerSikayetEkleForm,
-                    CimerSikayetKontrolForm, CimerSikayetRedForm,
-                    CimerSikayetTamamlaForm, KurumCimerBildirimForm,
-                    TalepAtamaForm, TalepRedForm)
+                    KusurDuzenleForm, KusurEkleForm, KusurKontrolForm,
+                    KusurRedForm, KusurTamamlaForm)
+from .cimer import (CimerSikayetBaslaForm, CimerSikayetDuzenleForm,
+                    CimerSikayetEkleForm, CimerSikayetKontrolForm,
+                    CimerSikayetRedForm, CimerSikayetTamamlaForm,
+                    KurumCimerBildirimForm, TalepAtamaForm, TalepRedForm)
 from .personel import EkipDuzenleForm, EkipEkleForm, PersonelAyrilForm, PersonelFormBase
 from .santiye import SantiyeForm, SantiyeRoluForm

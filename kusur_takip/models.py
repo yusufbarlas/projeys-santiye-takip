@@ -91,6 +91,13 @@ class SantiyeRolu(models.Model):
     # yalnız şantiye şefi + yöneticide açıktır, ama karar koda sabit yazılmadı —
     # rol ekranından açılıp kapanabilsin diye yetki alanı.
     can_delete_defect = models.BooleanField(default=False, verbose_name="Kusur/CİMER Kaydını Silebilir")
+    # G5: açılmış kaydı düzeltir (başlık, açıklama, konum, atanan usta). Silmeden
+    # AYRI bir yetkidir: düzeltmek geri alınabilir bir iştir, silmek değil — bu
+    # yüzden kısım şefine düzeltme verilip silme verilmeyebilsin.
+    # ⚠️ Yetki tek başına yetmez: düzenleme YALNIZ usta işe başlamadan geçerlidir
+    # (bkz. views/duzenle.py). Usta sahaya girdikten sonra kaydın tanımı değişirse
+    # yüklediği kanıt başka bir işi belgeliyor duruma düşer.
+    can_edit_defect = models.BooleanField(default=False, verbose_name="Kusur/CİMER Kaydını Düzenleyebilir")
     # Denetçi rolleri (TOKİ / UBM): şantiyeye atanmadan tüm şantiyeleri görürler.
     can_view_all_santiyeler = models.BooleanField(default=False, verbose_name="Tüm Şantiyeleri Görebilir (Denetçi)")
     # Personel gibi yalnızca puantaj girenlerde False olur: kusur/CİMER ekranlarını göremez,
@@ -223,6 +230,10 @@ class UserProfile(models.Model):
     @property
     def can_delete_defect(self):
         return self.has_perm('can_delete_defect')
+
+    @property
+    def can_edit_defect(self):
+        return self.has_perm('can_edit_defect')
 
     @property
     def can_view_all_santiyeler(self):

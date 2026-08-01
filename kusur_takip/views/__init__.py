@@ -16,6 +16,7 @@ aç ve buraya ekle. Bir modül 800 satırı geçtiyse tekrar böl.
 from .kapsam import *  # noqa: F401,F403
 from .ortak import *  # noqa: F401,F403
 from .baypas import *  # noqa: F401,F403
+from .duzenle import *  # noqa: F401,F403
 from .panel import *  # noqa: F401,F403
 from .kusur import *  # noqa: F401,F403
 from .konum import *  # noqa: F401,F403

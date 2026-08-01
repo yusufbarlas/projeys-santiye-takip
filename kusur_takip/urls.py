@@ -41,6 +41,8 @@ urlpatterns = [
     path('kusur/<int:pk>/guncelle/', views.kusur_durum_guncelle, name='kusur_durum_guncelle'),
     # G11 Bolum 6 — durumu DEGISTIRMEDEN kanit ekleme (ikizi: cimer_ek_medya)
     path('kusur/<int:pk>/ek-kanit/', views.kusur_ek_medya, name='kusur_ek_medya'),
+    # G5 — acilmis kaydi duzeltme (yalniz usta ise baslamadan)
+    path('kusur/<int:pk>/duzenle/', views.kusur_duzenle, name='kusur_duzenle'),
     path('kusur/<int:pk>/usta-yonet/', views.kusur_usta_yonet, name='kusur_usta_yonet'),
 
     # Kurum Bildirimi (TOKİ / UBM) — bildir, takip et; atamayı admin/şef yapar
@@ -130,6 +132,7 @@ urlpatterns = [
     path('cimer/<int:pk>/sil/', views.cimer_sil, name='cimer_sil'),
     path('cimer/<int:pk>/guncelle/', views.cimer_durum_guncelle, name='cimer_durum_guncelle'),
     path('cimer/<int:pk>/ek-kanit/', views.cimer_ek_medya, name='cimer_ek_medya'),
+    path('cimer/<int:pk>/duzenle/', views.cimer_duzenle, name='cimer_duzenle'),
     path('cimer/<int:pk>/usta-yonet/', views.cimer_usta_yonet, name='cimer_usta_yonet'),
     path('cimer/<int:pk>/tutanak/', views.CimerSikayetTutanakView.as_view(), name='cimer_tutanak'),
 ]

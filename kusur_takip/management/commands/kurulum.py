@@ -33,6 +33,8 @@ ROLLER = {
         can_close_defect=True, can_reject_defect=True, can_manage_team=True,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
         can_delete_defect=True,
+        # G5: sef acilmis kaydi duzeltebilir (usta ise baslamadan once).
+        can_edit_defect=True,
         # G11: şef ustayı baypas edip kaydı doğrudan kapatabilir.
         usta_yerine_tamamlayip_kapatabilir=True,
     ),
@@ -43,6 +45,8 @@ ROLLER = {
         can_close_defect=False, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
         can_delete_defect=False,
+        # G5: kısım şefi de düzeltebilir — silemez ama düzeltebilir (ayrı yetkiler).
+        can_edit_defect=True,
         # G11: kısım şefi de baypas eder ve kayıt DOĞRUDAN KAPANIR — can_close_defect
         # False olmasına rağmen. Kullanıcının 31 Tem kararı: kısım şefi ustanın yanındaysa
         # iki adım (kapat + onayla) beklemenin sahada karşılığı yok. Bu yüzden alan adı
@@ -56,6 +60,7 @@ ROLLER = {
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=False,
         can_delete_defect=False,
+        can_edit_defect=False,
         # Usta zaten kendi işini yükler; "usta YERİNE" yükleme onun için anlamsız.
         usta_yerine_tamamlayip_kapatabilir=False,
     ),
@@ -67,6 +72,7 @@ ROLLER = {
         can_close_defect=False, can_reject_defect=False, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=False, denetci_kurum=False,
         can_delete_defect=False,
+        can_edit_defect=False,
         usta_yerine_tamamlayip_kapatabilir=False,
     ),
     # Denetçi kurumlar: YALNIZCA atandıkları şantiyeleri görürler; sorun bildirirler
@@ -80,6 +86,7 @@ ROLLER = {
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
         can_delete_defect=False,
+        can_edit_defect=False,
         # Denetçi kurum sahada iş yapmaz; baypas ederse KENDİ denetlediği işin
         # kanıtını kendisi üretmiş olur. Kapalı.
         usta_yerine_tamamlayip_kapatabilir=False,
@@ -92,6 +99,7 @@ ROLLER = {
         can_close_defect=True, can_reject_defect=True, can_manage_team=False,
         can_view_all_santiyeler=False, can_view_defects=True, denetci_kurum=True,
         can_delete_defect=False,
+        can_edit_defect=False,
         # Denetçi kurum sahada iş yapmaz; baypas ederse KENDİ denetlediği işin
         # kanıtını kendisi üretmiş olur. Kapalı.
         usta_yerine_tamamlayip_kapatabilir=False,

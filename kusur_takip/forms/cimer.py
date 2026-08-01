@@ -190,3 +190,21 @@ class CimerSikayetKontrolForm(forms.Form):
         label="Kontrol Fotoğrafları (Çoklu Seçilebilir)",
         required=True
     )
+
+
+class CimerSikayetDuzenleForm(CimerSikayetEkleForm):
+    """G5 — ikizi KusurDuzenleForm. Gerekçelerin tamamı orada yazılı."""
+
+    class Meta(CimerSikayetEkleForm.Meta):
+        # Şikayet no / hak sahibi / telefon / resmi süre BİLEREK düzenlenebilir:
+        # yanlış girilmesi en muhtemel alanlar bunlar ve resmi yazışmada kullanılıyor.
+        fields = ['baslik', 'sikayet_no', 'hak_sahibi', 'telefon', 'detay',
+                  'ada', 'blok', 'daire', 'mahal', 'atanan_ustalar',
+                  'resmi_sure_sonu']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.pop('initial_image', None)
+        self.fields['santiye'].disabled = True
+        if self.instance and self.instance.pk:
+            self.fields['santiye'].initial = self.instance.santiye

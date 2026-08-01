@@ -116,8 +116,31 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > da görünmez. `/roller/` → Şantiye Şefi (ve istenirse Kısım Şefi) → kutuyu
 > işaretle. Bu fail-safe davranış bilinçli.
 >
-> ## ⏭️ SIRADAKİ: G5 — Kayıt düzenleme (~1,5 sa)
-> Sonra **FAZ 1: kullanıcının canlı testi**.
+> ## ✅ G5 BİTTİ — FAZ 0 TAMAMEN KAPANDI
+> Şef/kısım şefi/admin açılmış kaydı düzeltebiliyor: başlık, açıklama, konum,
+> atanan ustalar (+ CİMER'de şikayet no, hak sahibi, telefon, resmi süre —
+> yanlış girilmesi en muhtemel, resmi yazışmada kullanılan alanlar).
+> Yeni rol yetkisi `can_edit_defect` + migration **`0030`** (yalnız ekleyen).
+>
+> ⭐ **ASIL KURAL — durum kilidi:** düzenleme yalnız `PENDING_ASSIGN`/`OPEN`.
+> Sebebi yetki değil **kanıt bütünlüğü**: usta "İşe Başla" fotoğrafını
+> yükledikten sonra kaydın tanımı değişirse o foto BAŞKA bir işi belgeliyor
+> duruma düşer. **Admin bile geçemez** — yetki "düzeltebilir mi", durum
+> "düzeltilebilir mi" sorusudur.
+>
+> 🔧 **BOZMA DENEMESİNDE YANILDIM, DÜZELTTİM:** şantiye kilidini (`disabled`)
+> kaldırdım, testler YEŞİL kaldı. Sebep: `santiye` `Meta.fields` içinde değil,
+> `save()` onu zaten hiç yazmıyor — `disabled` ikinci katmanmış. Yorum gerçeğe
+> uyduruldu ve **yapısal bir test** eklendi: biri `santiye`'yi `Meta.fields`'a
+> eklerse tek kalan koruma `disabled` olacak, o da artık kilitli.
+>
+> 13 test (468 toplam), iki tur yeşil.
+>
+> ## ⏭️ SIRADAKİ: FAZ 1 — KULLANICININ CANLI TESTİ
+> ⚠️ Önce `/roller/` ekranından İKİ yetki açılmalı (ikisi de `default=False`):
+> **"Usta Yerine Foto/Video Yükleyip Kusuru Kapatabilir"** (G11 — 1 Ağu'da
+> kullanıcı Şantiye Şefi + Kısım Şefi için AÇTI) ve
+> **"Kusur/CİMER Kaydını Düzenleyebilir"** (G5 — HENÜZ AÇILMADI).
 >
 > Deploy tek komut:
 > ```

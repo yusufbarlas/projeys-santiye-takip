@@ -11,9 +11,10 @@ from django.contrib import messages
 from django.urls import reverse_lazy
 from django.http import HttpResponseForbidden
 from ..models import Kusur, KusurGecmisi, KusurOnarimGorseli, KusurKontrolGorseli, KusurIlkGorseli, KusurBaslangicKaniti
-from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm, EkMedyaForm
+from ..forms import KusurEkleForm, KusurBaslaForm, KusurTamamlaForm, KusurRedForm, KusurKontrolForm, GorevAtaForm, EkMedyaForm, KusurDuzenleForm
 
 from .baypas import baypas_edebilir_mi, baypas_gecmis_notu, ek_medya_akisi
+from .duzenle import duzenlenebilir_mi, kayit_duzenle_akisi
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, user_santiye
 from .ortak import TekrarUyarisiMixin, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, tekrar_uyarisi_gerek, usta_yonet_akisi, usta_yonetilebilir_mi
 
@@ -156,6 +157,8 @@ class KusurDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context.update(_revizyon_baglami(self.object))
         # G6: silme butonu — silen görünümle AYNI koşul
         context['silebilir'] = silebilir_mi(self.request.user, self.object)
+        # G5: düzenleme butonu — düzenleyen görünümle AYNI koşul
+        context['duzenlenebilir'] = duzenlenebilir_mi(self.request.user, self.object)
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli
         # (yalnız temsilciye değil) — durum akışıyla aynı koşul (atanan_usta_mi).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
@@ -421,3 +424,11 @@ def kusur_ek_medya(request, pk):
     """G11 Bölüm 6 — kusura durumu değiştirmeden kanıt ekler (ikizi: cimer_ek_medya).
     Yetki, izolasyon ve geçmiş satırı ortak akışta (bkz. baypas.ek_medya_akisi)."""
     return ek_medya_akisi(request, get_object_or_404(Kusur, pk=pk), 'kusur_detay')
+
+
+@login_required
+def kusur_duzenle(request, pk):
+    """G5 — açılmış kaydı düzeltir. Yetki, durum kilidi ve geçmiş satırı
+    ortak akışta (bkz. duzenle.kayit_duzenle_akisi)."""
+    return kayit_duzenle_akisi(
+        request, get_object_or_404(Kusur, pk=pk), KusurDuzenleForm, 'kusur_detay')

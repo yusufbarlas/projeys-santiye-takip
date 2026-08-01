@@ -264,3 +264,36 @@ class KusurKontrolForm(forms.Form):
         label="Kontrol Fotoğrafları (Çoklu Seçilebilir)",
         required=True
     )
+
+
+class KusurDuzenleForm(KusurEkleForm):
+    """G5 — açılmış kaydı düzeltme. `KusurEkleForm`'dan türer, iki farkla:
+
+    ① **Şantiye DEĞİŞTİRİLEMEZ.** Kaydı başka şantiyeye taşımak izolasyon
+       sınırını aşmaktır: kayıt, onu göremeyecek kişilerin eline geçer ya da
+       tam tersi. Düzeltme ihtiyacı "yanlış daireye yazdım"dır, "yanlış
+       şantiyeye yazdım" değil — o durumda kayıt silinip yeniden açılır.
+
+       Koruma İKİ KATMANLI ve asıl katman göründüğü yerde değil:
+         · `santiye` `Meta.fields` içinde DEĞİL (formda ayrıca tanımlı bir
+           alan, konum/usta süzmek için) → `save()` onu instance'a hiç
+           YAZMAZ. Gerçek koruma budur.
+         · `disabled = True` ikinci katman: alan POST verisini yok sayar,
+           ekranda da kilitli görünür. Biri gün gelip `santiye`'yi
+           `Meta.fields`'a eklerse tek kalan koruma bu olur.
+    ② **Fotoğraf alanı yok.** Kanıt eklemek artık G11 Bölüm 6'nın işi
+       (`ek_medya_akisi`) ve orası yükleyeni de yazıyor. Buraya ikinci bir
+       yükleme yolu koymak `yukleyen` zincirini delerdi.
+    """
+
+    class Meta(KusurEkleForm.Meta):
+        fields = ['title', 'description', 'ada', 'blok', 'daire', 'mahal',
+                  'atanan_ustalar']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # `initial_image` SINIF alanı olduğu için Meta'dan çıkarmak yetmez.
+        self.fields.pop('initial_image', None)
+        self.fields['santiye'].disabled = True
+        if self.instance and self.instance.pk:
+            self.fields['santiye'].initial = self.instance.santiye

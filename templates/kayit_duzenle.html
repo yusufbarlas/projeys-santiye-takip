@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Kaydı Düzenle - Şantiye Takip{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="glass-card">
+        <h2><i class="fa-solid fa-pen-to-square"></i>
+            {% if cimer %}CİMER Şikayetini Düzenle{% else %}Kusur Kaydını Düzenle{% endif %}
+        </h2>
+
+        <div class="uyari-baypas">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>Bu kayıt <strong>henüz usta işe başlamadığı için</strong> düzenlenebiliyor.
+            Usta sahaya girdikten sonra kayıt kilitlenir — yüklenen kanıtın hangi işi
+            belgelediği belirsizleşmesin diye. Yaptığınız değişiklikler
+            <strong>geçmişe yazılır</strong>. Şantiye değiştirilemez.</span>
+        </div>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert-box alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            {% for alan in form %}
+                <div class="form-group">
+                    <label for="{{ alan.id_for_label }}">{{ alan.label }}</label>
+                    {{ alan }}
+                    {% if alan.help_text %}<small class="form-help">{{ alan.help_text }}</small>{% endif %}
+                    {% if alan.errors %}<small class="form-error">{{ alan.errors|striptags }}</small>{% endif %}
+                </div>
+            {% endfor %}
+
+            <div class="form-actions">
+                <a href="{% url geri_url kayit.pk %}" class="btn-back">
+                    <i class="fa-solid fa-xmark"></i> Vazgeç
+                </a>
+                <button type="submit" class="btn-success">
+                    <i class="fa-solid fa-floppy-disk"></i> Değişiklikleri Kaydet
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

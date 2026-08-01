@@ -416,6 +416,12 @@
                     </details>
                     {% endif %}
 
+                    {% if duzenlenebilir %}
+                    <a href="{% url 'cimer_duzenle' sikayet.pk %}" class="btn-inspect w-100" style="margin-top: var(--sp-3);">
+                        <i class="fa-solid fa-pen-to-square"></i> Kaydı Düzenle
+                    </a>
+                    {% endif %}
+
                     {% include "_sil_butonu.html" with sil_url_adi='cimer_sil' %}
 
                 </div>

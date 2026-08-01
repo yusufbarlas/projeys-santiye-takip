@@ -157,6 +157,19 @@
                         </div>
                     </div>
 
+                    <!-- Kayıt Düzenleyebilir (G5) -->
+                    <div class="perm-checkbox-item glass-effect">
+                        <div class="checkbox-wrapper">
+                            {{ form.can_edit_defect }}
+                        </div>
+                        <div class="checkbox-label-info">
+                            <label for="{{ form.can_edit_defect.id_for_label }}">Kusur/CİMER Kaydını Düzenleyebilir</label>
+                            <span>Açılmış kaydın başlığını, açıklamasını, konumunu ve atanan ustalarını düzeltir.
+                                  <strong>Yalnız usta işe başlamadan önce</strong> — sahaya girildikten sonra kayıt
+                                  kilitlenir. Silmeden ayrı bir yetkidir: düzeltmek geri alınabilir.</span>
+                        </div>
+                    </div>
+
                     <!-- Usta Yerine Yükleyip Kapatabilir (G11) -->
                     <div class="perm-checkbox-item glass-effect">
                         <div class="checkbox-wrapper">

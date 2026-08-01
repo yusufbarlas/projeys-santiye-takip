@@ -8,9 +8,10 @@ from django.contrib import messages
 from django.urls import reverse_lazy
 from django.http import HttpResponseForbidden
 from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi
-from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, EkMedyaForm
+from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm, EkMedyaForm, CimerSikayetDuzenleForm
 
 from .baypas import baypas_edebilir_mi, baypas_gecmis_notu, ek_medya_akisi
+from .duzenle import duzenlenebilir_mi, kayit_duzenle_akisi
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
 from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, usta_yonet_akisi, usta_yonetilebilir_mi
 
@@ -121,6 +122,8 @@ class CimerSikayetDetailView(LoginRequiredMixin, KusurEkraniMixin, DetailView):
         context.update(_revizyon_baglami(self.object))
         # G6: silme butonu — silen görünümle AYNI koşul
         context['silebilir'] = silebilir_mi(self.request.user, self.object)
+        # G5: düzenleme butonu — düzenleyen görünümle AYNI koşul
+        context['duzenlenebilir'] = duzenlenebilir_mi(self.request.user, self.object)
         # G9: İşe Başla / İşi Bitir butonları atanan TÜM ustalara görünmeli (ikiz).
         context['kullanici_atanan_usta'] = atanan_usta_mi(self.object, self.request.user)
         # G11 — ikizi kusur.py'deki ile aynı: buton koşulu görünümün kapısıyla
@@ -375,3 +378,11 @@ def cimer_usta_yonet(request, pk):
 def cimer_ek_medya(request, pk):
     """G11 Bölüm 6 — ikizi kusur_ek_medya. Kural tek yerde (baypas.ek_medya_akisi)."""
     return ek_medya_akisi(request, get_object_or_404(CimerSikayet, pk=pk), 'cimer_detay')
+
+
+@login_required
+def cimer_duzenle(request, pk):
+    """G5 — açılmış kaydı düzeltir. Yetki, durum kilidi ve geçmiş satırı
+    ortak akışta (bkz. duzenle.kayit_duzenle_akisi)."""
+    return kayit_duzenle_akisi(
+        request, get_object_or_404(CimerSikayet, pk=pk), CimerSikayetDuzenleForm, 'cimer_detay')
