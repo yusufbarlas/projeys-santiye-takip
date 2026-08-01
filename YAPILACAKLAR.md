@@ -151,6 +151,67 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 
 ---
 
+# ✅ FAZ 1 — CANLI TEST LİSTESİ (1 Ağu 2026)
+
+Kullanıcı isteği: *"köşede kalsın, gene bakacağım."* Çoğu 1 Ağu'da denendi;
+işaretlenmeyenler gözden geçirilecek.
+
+## A. G11 Baypas — şantiye şefi
+1. `OPEN` kusurda **İşe Başla** formu + amber uyarı kutusu görünüyor mu
+2. Uyarıda **doğru ustanın adı** yazıyor mu
+3. Baypasla başla → durum **Usta Sahada** oldu mu
+4. Yüklenen fotoğrafta **"usta yerine" rozeti** çıktı mı
+5. Çizelgede `BAYPAS — <şef>, <usta> ustası yerine işe başladı` satırı var mı
+6. `IN_PROGRESS`'te **İşi Tamamla** baypası çalışıyor mu
+7. Aynı akış **CİMER**'de de çalışıyor mu
+
+## B. G11 Baypas — SINIRLAR (en çok gözden kaçanlar)
+8. Kısım şefi **kendi ustasında** baypas edebiliyor mu
+9. Kısım şefi **başkasının ustasında** — buton GÖRÜNMEMELİ
+10. **Atama Bekliyor** kayıtta baypas GÖRÜNMEMELİ (yerine geçilecek usta yok)
+11. **TOKİ/UBM**'de GÖRÜNMEMELİ
+12. **Usta kendi işini** eskisi gibi yapıyor, uyarı kutusu ÇIKMIYOR
+13. Ustanın kendi yüklediği fotoğrafta rozet ÇIKMIYOR
+14. G11 öncesi eski fotoğraflarda rozet ÇIKMIYOR
+
+## C. G11 Ek kanıt (durum değişmez)
+15. **"Ek kanıt ekle"** kutusu açılıyor mu
+16. Seçilen bölüme mi yazıldı
+17. **Durum değişmedi** mi
+18. Çizelgede `EK KANIT — ...` satırı var mı
+19. **Kapanmış** kayda eklenebiliyor mu
+20. **Kontrol** bölümüne video → REDDEDİYOR mu
+
+## D. G5 Düzenleme
+21. `OPEN`/`Atama Bekliyor`'da **Kaydı Düzenle** butonu var mı
+22. Başlık/açıklama/konum/usta değişikliği kaydediliyor mu
+23. Çizelgede `DÜZENLEME — ... şu alanları düzeltti: ...` var mı
+24. Hiçbir şey değiştirmeden kaydet → satır EKLENMİYOR mu
+25. **Usta işe başlamışsa** buton GÖRÜNMEMELİ
+26. **Kapanmışsa** buton GÖRÜNMEMELİ
+27. Formda **şantiye kilitli** mi
+28. CİMER'de şikayet no / hak sahibi / telefon / resmi süre düzenlenebiliyor mu
+
+## E. Regresyon (bozulmadığından emin ol)
+29. Usta: İşe Başla → İşi Bitir normal akışı
+30. Kısım şefi onayı → şef onayı → kapanış
+31. Red / revizyon akışı
+32. Kusur ekleme · görev atama · kurum bildirimi (TOKİ/UBM)
+33. Puantaj
+34. Kayıt silme
+
+## F. İzolasyon (bugünkü işin en riskli tarafı)
+35. Başka şantiyenin kaydına adres yazarak girme → ENGELLENMELİ
+36. Kısım şefi, kendi ustası olmayan kaydı listede GÖRMEMELİ
+
+## G. PWA / cihaz
+37. Telefonda aç-kapat-aç → yeni tasarım SİLMEDEN geldi mi
+38. Baypas kutusu + rozet dar ekranda düzgün mü
+39. Telefondan fotoğraf yükleme çalışıyor mu
+
+
+---
+
 # 🔴 G11 — BÖLÜM PLANI (31 Tem'de kullanıcı isteğiyle parçalandı)
 
 Kullanıcının şartı: **"büyük işse bölümlere ayır, her bölüm sonu test + build,

@@ -56,6 +56,14 @@ class KayitDuzenlemeTest(TestCase):
             santiye=self.santiye, **self.konum, created_by=self.sef,
             assigned_to=self.usta, status=durum)
         k.atanan_ustalar.add(self.usta)
+        # AÇILIŞ SATIRI — uygulama her kaydı açarken bunu yazar (KusurEkleView,
+        # GorevAtaView, kurum bildirimi). Testte de yazılmalı: çizelge "ilk
+        # satır = açılış" kuralına dayanıyor ve satır olmadan kurulan bir kayıt
+        # üretimde OLUŞMUYOR. Yazılmazsa test gerçekte var olmayan bir durumu
+        # sınar (bir kez yaşandı).
+        KusurGecmisi.objects.create(
+            defect=k, old_status=durum, new_status=durum, changed_by=self.sef,
+            rejection_reason="Kusur kaydı şantiye şefi tarafından oluşturuldu.")
         return k
 
     def _gonder(self, kullanici, kusur=None, baslik='Düzeltilmiş başlık'):
@@ -175,6 +183,28 @@ class KayitDuzenlemeTest(TestCase):
 
         self.kusur.refresh_from_db()
         self.assertEqual(self.kusur.santiye, self.santiye)
+
+    # --- ÇİZELGEDE NASIL GÖRÜNÜYOR ----------------------------------------
+
+    def test_duzenleme_cizelgede_KAYIT_OLUSTURULDU_DEMEZ(self):
+        """1 Ağu'da bulunan kusur.
+
+        Çizelge, eski = yeni olan satırları "Kayıt Oluşturuldu: Açık" diye
+        etiketliyordu. G5 düzenleme ve G11 ek kanıt durumu bilerek
+        DEĞİŞTİRMEDİĞİ için tam bu koşula düşüyor ve düzenleme, kaydın açılışı
+        gibi görünüyordu.
+
+        Veritabanına bakan testler bunu göremezdi — satır doğru yazılıyordu,
+        yanlış olan ÇİZİMİ. Bu yüzden test şablonun çıktısına bakar."""
+        self._gonder(self.sef)
+
+        self.client.force_login(self.sef)
+        cevap = self.client.get(reverse('kusur_detay', args=[self.kusur.pk]))
+
+        icerik = cevap.content.decode()
+        self.assertIn('Durum değişmedi', icerik)
+        # Açılış satırı hâlâ doğru etiketli olmalı — ve YALNIZ BİR KEZ.
+        self.assertEqual(icerik.count('Kayıt Oluşturuldu'), 1)
 
     # --- CİMER ikizi -------------------------------------------------------
 

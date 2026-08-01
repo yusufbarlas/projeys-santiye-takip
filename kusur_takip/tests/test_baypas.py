@@ -399,6 +399,29 @@ class EkKanitTest(BaypasKurulumu, TestCase):
 
         self.assertEqual(KusurKontrolGorseli.objects.filter(defect=self.kusur).count(), 0)
 
+    def test_ek_kanit_cizelgede_KAYIT_OLUSTURULDU_DEMEZ(self):
+        """Düzenlemeyle aynı kusur (1 Ağu): durumu değiştirmeyen satırlar
+        çizelgede kaydın açılışı gibi etiketleniyordu. Ek kanıt da tam bu
+        koşula düşüyor. Ayrıntı: test_duzenle.py'deki ikizi."""
+        acik = Kusur.objects.create(
+            title='Açık kayda ek kanıt', description='x', santiye=self.santiye,
+            **_konum(self.santiye), created_by=self.sef,
+            assigned_to=self.usta, status='OPEN')
+        # Açılış satırı — uygulama her kaydı açarken yazar; çizelgenin
+        # "ilk satır = açılış" kuralı buna dayanır (bkz. test_duzenle.py).
+        KusurGecmisi.objects.create(
+            defect=acik, old_status='OPEN', new_status='OPEN',
+            changed_by=self.sef, rejection_reason="Kusur kaydı oluşturuldu.")
+        self.client.force_login(self.sef)
+        self.client.post(reverse('kusur_ek_medya', args=[acik.pk]),
+                         {'tur': 'onarim', 'foto': _foto()})
+
+        icerik = self.client.get(
+            reverse('kusur_detay', args=[acik.pk])).content.decode()
+
+        self.assertIn('Durum değişmedi', icerik)
+        self.assertEqual(icerik.count('Kayıt Oluşturuldu'), 1)
+
     def test_CIMER_ikizinde_de_calisir(self):
         sikayet = CimerSikayet.objects.create(
             baslik='Ek kanıt ikizi', detay='x', santiye=self.santiye,

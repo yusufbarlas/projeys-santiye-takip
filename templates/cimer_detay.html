@@ -447,8 +447,18 @@
                     </div>
                     
                     <div class="status-transition">
-                        {% if log.old_status == 'OPEN' and log.new_status == 'OPEN' %}
-                            <span class="status-tag status-OPEN">Kayıt Oluşturuldu: Açık</span>
+                        {% comment %}
+                        İkizi kusur_detay.html — gerekçenin tamamı orada yazılı:
+                        eski = yeni satırlar hem kaydın AÇILIŞI hem de durumu
+                        değiştirmeyen işlemler (G5 düzenleme, G11 ek kanıt)
+                        olabilir; ayrım sırayla yapılır (`gecmis` artan sıralı).
+                        {% endcomment %}
+                        {% if log.old_status == log.new_status %}
+                            {% if forloop.first %}
+                                <span class="status-tag status-{{ log.new_status }}">Kayıt Oluşturuldu: {{ log.get_new_status_display }}</span>
+                            {% else %}
+                                <span class="status-tag status-{{ log.new_status }}">Durum değişmedi: {{ log.get_new_status_display }}</span>
+                            {% endif %}
                         {% else %}
                             <span class="status-tag status-{{ log.old_status }}">{{ log.get_old_status_display }}</span>
                             <span class="arrow-sep"><i class="fa-solid fa-arrow-right-long"></i></span>

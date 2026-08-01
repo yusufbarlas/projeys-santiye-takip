@@ -489,8 +489,29 @@
                     </div>
                     
                     <div class="status-transition">
-                        {% if log.old_status == 'OPEN' and log.new_status == 'OPEN' %}
-                            <span class="status-tag status-OPEN">Kayıt Oluşturuldu: Açık</span>
+                        {% comment %}
+                        Eski = yeni olan satırlar İKİ ayrı şey olabilir:
+                          · kaydın AÇILIŞI (her zaman en eski satır), ve
+                          · durumu değiştirmeyen işlemler — G5 düzenleme,
+                            G11 ek kanıt (1 Ağu'da eklendi).
+                        Eskiden koşul yalnız 'OPEN' + 'OPEN' idi ve ikisini
+                        AYIRMIYORDU: bir düzenleme "Kayıt Oluşturuldu" diye
+                        görünüyordu. Ayrım artık sırayla yapılıyor — `gecmis`
+                        created_at'e göre ARTAN sıralı, yani ilk satır açılıştır.
+
+                        SINIRI: kaydı uygulama açtıysa açılış satırı HER ZAMAN
+                        vardır (KusurEkleView / GorevAtaView / kurum bildirimi
+                        üçü de yazar), bu yüzden kural üretimde doğrudur. Açılış
+                        satırı olmayan bir kayıt (elle/aktarımla üretilmiş)
+                        varsa onun ilk satırı açılış sanılır — kabul edilen
+                        bedel; alternatifi geçmişe tür alanı eklemekti.
+                        {% endcomment %}
+                        {% if log.old_status == log.new_status %}
+                            {% if forloop.first %}
+                                <span class="status-tag status-{{ log.new_status }}">Kayıt Oluşturuldu: {{ log.get_new_status_display }}</span>
+                            {% else %}
+                                <span class="status-tag status-{{ log.new_status }}">Durum değişmedi: {{ log.get_new_status_display }}</span>
+                            {% endif %}
                         {% else %}
                             <span class="status-tag status-{{ log.old_status }}">{{ log.get_old_status_display }}</span>
                             <span class="arrow-sep"><i class="fa-solid fa-arrow-right-long"></i></span>
