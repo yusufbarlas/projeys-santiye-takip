@@ -10,6 +10,7 @@ from django.http import HttpResponseForbidden
 from ..models import CimerSikayet, CimerSikayetIlkGorseli, CimerSikayetOnarimGorseli, CimerSikayetKontrolGorseli, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi
 from ..forms import CimerSikayetEkleForm, CimerSikayetBaslaForm, CimerSikayetTamamlaForm, CimerSikayetRedForm, CimerSikayetKontrolForm
 
+from .baypas import baypas_edebilir_mi, baypas_gecmis_notu
 from .kapsam import KusurEkraniMixin, RoleRequiredMixin, can_access_record, creatable_santiyeler, gorunur_cimerler, user_santiye
 from .ortak import CIMER_ARAMA_ALANLARI, TekModelSayfalamaMixin, _arama_temiz_baglantisi, _arama_terimi, _arama_uygula, _bildir_sonuc, _bildir_yeni_is, _revizyon_baglami, atanan_usta_mi, kayit_sil_akisi, silebilir_mi, usta_yonet_akisi, usta_yonetilebilir_mi
 
@@ -155,10 +156,13 @@ def cimer_durum_guncelle(request, pk):
     if action == 'basla':
         if old_status != 'OPEN':
             return HttpResponseForbidden("Bu şikayet şu anda başlama aşamasında değil.")
-        if not profile.role or not profile.role.can_upload_completed_image:
-            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if not atanan_usta_mi(sikayet, user):
-            return HttpResponseForbidden("Bu şikayet size atanmamış.")
+        # G11 — baypas: ikizi kusur.py'deki ile aynı, kural tek yerde (baypas.py).
+        baypas = baypas_edebilir_mi(user, sikayet)
+        if not baypas:
+            if not profile.role or not profile.role.can_upload_completed_image:
+                return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+            if not atanan_usta_mi(sikayet, user):
+                return HttpResponseForbidden("Bu şikayet size atanmamış.")
 
         form = CimerSikayetBaslaForm(request.POST, request.FILES)
         if form.is_valid():
@@ -172,7 +176,11 @@ def cimer_durum_guncelle(request, pk):
             for v in request.FILES.getlist('baslangic_video'):
                 CimerSikayetBaslangicKaniti.objects.create(defect=sikayet, video=v, yukleyen=user)
 
-            messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
+            if baypas:
+                rejection_reason = baypas_gecmis_notu(user, sikayet, 'işe başladı')
+                messages.success(request, "İşe başlama, ustanın yerine kaydedildi. İşlem geçmişe yazıldı.")
+            else:
+                messages.success(request, "İşe başlama kaydedildi. İşi bitirince tamamlama fotoğrafı ve kapanış notu ekleyin.")
         else:
             hata = form.non_field_errors() or form.errors.get('giris_notu')
             messages.error(request, hata[0] if hata else "İşe başlamak için giriş notu ve en az bir fotoğraf/video zorunludur.")
@@ -182,10 +190,13 @@ def cimer_durum_guncelle(request, pk):
     elif action == 'complete':
         if old_status != 'IN_PROGRESS':
             return HttpResponseForbidden("İşi bitirebilmek için önce 'İşe Başla' adımını tamamlamalısınız.")
-        if not profile.role or not profile.role.can_upload_completed_image:
-            return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
-        if not atanan_usta_mi(sikayet, user):
-            return HttpResponseForbidden("Bu şikayet size atanmamış.")
+        # G11 — baypas yolu (bkz. 'basla' dalı ve baypas.py).
+        baypas = baypas_edebilir_mi(user, sikayet)
+        if not baypas:
+            if not profile.role or not profile.role.can_upload_completed_image:
+                return HttpResponseForbidden("Bu işlemi yapmaya yetkiniz yok.")
+            if not atanan_usta_mi(sikayet, user):
+                return HttpResponseForbidden("Bu şikayet size atanmamış.")
 
         form = CimerSikayetTamamlaForm(request.POST, request.FILES)
         if form.is_valid():
@@ -201,7 +212,11 @@ def cimer_durum_guncelle(request, pk):
             for v in request.FILES.getlist('completed_video'):
                 CimerSikayetOnarimGorseli.objects.create(defect=sikayet, video=v, revizyon=sikayet.revizyon_no, yukleyen=user)
 
-            messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
+            if baypas:
+                rejection_reason = baypas_gecmis_notu(user, sikayet, 'işi tamamladı')
+                messages.success(request, "İş, ustanın yerine tamamlandı olarak işaretlendi ve kontrole gönderildi. İşlem geçmişe yazıldı.")
+            else:
+                messages.success(request, "İş tamamlandı olarak işaretlendi ve kontrol için şefe gönderildi.")
         else:
             hata = form.non_field_errors() or form.errors.get('kapanis_notu')
             messages.error(request, hata[0] if hata else "Kapanış notu ve en az bir fotoğraf/video zorunludur.")

@@ -21,9 +21,11 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from kusur_takip.models import (
-    Kusur, KusurBaslangicKaniti, KusurGecmisi, KusurOnarimGorseli, Santiye,
+    CimerSikayet, CimerSikayetBaslangicKaniti, CimerSikayetGecmisi, Kusur,
+    KusurBaslangicKaniti, KusurGecmisi, KusurOnarimGorseli, Santiye,
     SantiyeRolu,
 )
 from kusur_takip.views.baypas import baypas_edebilir_mi
@@ -39,7 +41,12 @@ def _foto(ad='kanit.jpg'):
     return SimpleUploadedFile(ad, tampon.getvalue(), content_type='image/jpeg')
 
 
-class BaypasTest(TestCase):
+class BaypasKurulumu:
+    """Roller ve kullanıcılar — kusur ve CİMER testleri aynı kadroyu kullanır.
+
+    Ortak: baypas kuralı tek yerde (`views/baypas.py`) yaşıyor; kurulum da iki
+    kopya olsaydı biri gün gelir güncellenmeden kalır ve ikizlerden biri
+    farklı bir şeyi sınıyor olurdu."""
 
     def setUp(self):
         self.santiye = Santiye.objects.create(name='Baypas Şantiyesi')
@@ -63,8 +70,6 @@ class BaypasTest(TestCase):
         self.usta = self._kullanici('usta_b', self.usta_rolu,
                                     parent_manager=self.kisim_sefi)
 
-        self.kusur = self._kusur()
-
     def _kullanici(self, ad, rol, parent_manager=None):
         u = User.objects.create_user(ad, password='parola123')
         p = u.userprofile
@@ -74,6 +79,13 @@ class BaypasTest(TestCase):
         p.save()
         p.santiyeler.add(self.santiye)
         return u
+
+
+class BaypasTest(BaypasKurulumu, TestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.kusur = self._kusur()
 
     def _kusur(self, durum='OPEN', usta='VARSAYILAN'):
         return Kusur.objects.create(
@@ -200,3 +212,91 @@ class BaypasTest(TestCase):
         self.assertIn('BAYPAS', satir.rejection_reason)
         self.assertEqual(
             KusurOnarimGorseli.objects.get(defect=kusur).yukleyen, self.sef)
+
+
+class CimerBaypasTest(BaypasKurulumu, TestCase):
+    """G11 Bölüm 4 — ikizin karşılığı.
+
+    CLAUDE.md: `Kusur` ve `CimerSikayet` birbirinin ikizidir; birinde bir
+    davranış değişirse diğerinde de karşılığı değişmeli. Kural `baypas.py`'de
+    TEK yerde yaşıyor, burada sınanan şey CİMER görünümünün o kurala gerçekten
+    BAĞLANDIĞI — bağlanmasaydı kusur tarafı yeşil kalır, şikayet tarafında
+    baypas hiç çalışmazdı ve kimse fark etmezdi."""
+
+    def _sikayet(self, durum='OPEN', usta='VARSAYILAN'):
+        return CimerSikayet.objects.create(
+            baslik='Baypas edilecek şikayet', detay='x', santiye=self.santiye,
+            **_konum(self.santiye), bildiren_sef=self.sef,
+            atanan_usta=(self.usta if usta == 'VARSAYILAN' else usta),
+            durum=durum, resmi_sure_sonu=timezone.now().date())
+
+    def _basla(self, kullanici, sikayet):
+        self.client.force_login(kullanici)
+        return self.client.post(
+            reverse('cimer_durum_guncelle', args=[sikayet.pk]),
+            {'action': 'basla', 'giris_notu': 'Usta yerine', 'baslangic_foto': _foto()})
+
+    def test_santiye_sefi_usta_yerine_ise_baslar(self):
+        sikayet = self._sikayet()
+
+        self._basla(self.sef, sikayet)
+
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'IN_PROGRESS')
+
+    def test_kisim_sefi_KENDI_ustasinda_baypas_eder(self):
+        sikayet = self._sikayet()
+
+        self._basla(self.kisim_sefi, sikayet)
+
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'IN_PROGRESS')
+
+    def test_kisim_sefi_BASKASININ_ustasinda_baypas_EDEMEZ(self):
+        sikayet = self._sikayet()
+
+        cevap = self._basla(self.diger_kisim_sefi, sikayet)
+
+        self.assertEqual(cevap.status_code, 403)
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'OPEN')
+
+    def test_yetkisiz_rol_baypas_EDEMEZ(self):
+        sikayet = self._sikayet()
+
+        cevap = self._basla(self.yetkisiz, sikayet)
+
+        self.assertEqual(cevap.status_code, 403)
+
+    def test_USTASIZ_kayitta_baypas_EDEMEZ_ve_COKMEZ(self):
+        """İkizde de 403 dönmeli, 500 DEĞİL (bkz. kusur tarafındaki gerekçe)."""
+        sikayet = self._sikayet(usta=None)
+
+        cevap = self._basla(self.kisim_sefi, sikayet)
+
+        self.assertEqual(cevap.status_code, 403)
+
+    def test_baypas_gecmise_KIM_KIMIN_YERINE_yazar(self):
+        sikayet = self._sikayet()
+
+        self._basla(self.sef, sikayet)
+
+        satir = CimerSikayetGecmisi.objects.filter(defect=sikayet).latest('created_at')
+        self.assertIn('BAYPAS', satir.rejection_reason)
+        self.assertIn(self.usta.username, satir.rejection_reason)
+
+    def test_baypasta_kanitin_yukleyeni_SEFTIR(self):
+        sikayet = self._sikayet()
+
+        self._basla(self.sef, sikayet)
+
+        kanit = CimerSikayetBaslangicKaniti.objects.get(defect=sikayet)
+        self.assertEqual(kanit.yukleyen, self.sef)
+
+    def test_usta_kendi_isini_yapmaya_DEVAM_eder(self):
+        sikayet = self._sikayet()
+
+        self._basla(self.usta, sikayet)
+
+        sikayet.refresh_from_db()
+        self.assertEqual(sikayet.durum, 'IN_PROGRESS')

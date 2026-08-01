@@ -58,10 +58,25 @@ Bir iş bitince satırı sil ve commit mesajına neden bittiğini yaz.
 > Ayrıca "usta kendi işini yapmaya DEVAM eder" ve "normal akışta geçmiş BAYPAS
 > demez" testleri: asıl yol bozulmadı.
 >
-> ## ⏭️ SIRADAKİ: G11 Bölüm 4 — CİMER ikizi
-> `cimer.py`'nin `basla`/`complete` dalları `baypas_edebilir_mi` +
-> `baypas_gecmis_notu` ile aynı kalıba getirilecek (yardımcılar hazır ve
-> `CimerSikayet`'i zaten tanıyor).
+> ## ✅ Bölüm 4 kapandı — CİMER ikizi bağlandı
+> Yeni mantık YAZILMADI: `cimer.py`'nin `basla`/`complete` dalları aynı iki
+> yardımcıya bağlandı, kural hâlâ tek yerde. 8 test (12 → 20); ortak kurulum
+> `BaypasKurulumu` sınıfına çıkarıldı (kural tek yerdeyse kurulum da tek
+> yerde olmalı).
+> **Bozma denemesi:** CİMER'de baypas bağlantısı koparıldı (`baypas = False`)
+> → **yalnız CİMER testleri kırmızı** (4), kusur tarafı yeşil kaldı. Korunan
+> sessiz hata tam da bu: kuralı doğru yazıp ikize bağlamayı unutmak.
+>
+> ## ⚠️ BACKEND HAZIR, EKRAN YOK
+> Bölüm 3-4 sonunda baypas **çalışıyor ama ekranda butonu yok** — fiilen
+> yalnız elle POST ile erişilebilir. Canlıya inmesi kimseye yeni buton
+> göstermiyor (risk düşük) ama özellik Bölüm 5 bitene kadar
+> **"kullanıma hazır" SAYILMAZ**.
+>
+> ## ⏭️ SIRADAKİ: G11 Bölüm 5 — şablonlar
+> `kusur_detay.html` + `cimer_detay.html`: baypas butonu (yalnız yetkiliye,
+> ustası atanmış kayıtta) + geçmişte/medyada *"usta yerine yüklendi"* rozeti.
+> Rozet `yukleyen` alanından beslenir — veri Bölüm 2'den beri yazılıyor.
 >
 > Deploy tek komut:
 > ```
@@ -84,8 +99,8 @@ Her bölüm sonunda: tam takım test + `manage.py check`, ancak yeşilse commit.
 | **1** | Model + migration + roller | ✅ **BİTTİ** `07b4642` — 412 test, push edildi |
 | **2** | Mevcut akışlarda `yukleyen` doldurulsun (davranış değişmez) | ✅ **BİTTİ** — 15/15 yer, 417 test |
 | **3** | Baypas — **kusur** (`views/baypas.py` + view + `KusurGecmisi` satırı) | ✅ **BİTTİ** — 431 test |
-| **4** | Baypas — **CİMER ikizi** | 🔄 **SIRADAKİ** |
-| **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | ⏳ |
+| **4** | Baypas — **CİMER ikizi** | ✅ **BİTTİ** — 439 test |
+| **5** | Şablonlar: baypas butonu + *"usta yerine yüklendi"* rozeti | 🔄 **SIRADAKİ** |
 | **6** | Her adımda isteğe bağlı medya ekleme (şef/kısım şefi) | ⏳ |
 
 ## ✅ BÖLÜM 0 — BULUNAN GÜVENLİK AÇIĞI (kapatıldı)
