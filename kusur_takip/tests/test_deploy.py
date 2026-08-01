@@ -200,6 +200,62 @@ class YayinlaBetigiTest(SimpleTestCase):
         self.assertIn('chown -R root:santiye "$APP"', kod,
                       "Kod dizini root'a alınmıyor — O3'ün amacı kayboldu.")
 
+    def test_VENV_SWEEP_DISINDA_KALIR(self):
+        """⚠️ 1 Ağu 2026 — bu test kırmızıysa canlı bir sonraki restart'ta 502 verir.
+
+        Yaşanan olay: izin sweep'i `venv/`'i de tarıyordu ve
+        `venv/bin/gunicorn`'un x bitini siliyordu → systemd `status=203/EXEC`.
+        Kırılma SESSİZDİR: çalışan gunicorn master zaten exec edilmiştir ve
+        `reload` (HUP) yeni exec gerektirmez, bu yüzden deploy tertemiz görünür
+        ve sağlık kontrolü 200 döner. Site ancak bir sonraki GERÇEK başlatmada
+        düşer — 31 Tem deployu bitleri sildi, site ertesi sabah 06:35 UTC'de
+        `unattended-upgrades` servisleri restart edince düştü (2 saat kesinti).
+        """
+        kod = _yayinla_kodu()
+        # Yalnizca kökü $APP olan sweep'ler denetlenir. `$APP/media` ve
+        # `$APP/venv/bin` satirlari daha DAR bir kökten calisir; onlarin
+        # budamaya ihtiyaci yoktur ve budarlarsa yanlis olur.
+        for satir in kod.splitlines():
+            if 'find "$APP" ' not in satir or 'chmod' not in satir:
+                continue
+            self.assertIn(
+                '-prune', satir,
+                "İzin sweep'i venv/'i budamıyor: venv/bin/gunicorn'un x biti "
+                "silinir ve servis 203/EXEC ile başlamaz.\nSatır: " + satir.strip())
+
+        self.assertIn('venv/bin/gunicorn', kod,
+                      "gunicorn'un çalıştırılabilirliği deploy sonunda "
+                      "DOĞRULANMIYOR — bozuk izin yine sessizce geçer.")
+        gunicorn_satiri = [s for s in kod.splitlines() if 'venv/bin/gunicorn' in s]
+        self.assertTrue(
+            any('olumcul' in kod.split(s, 1)[1][:400] for s in gunicorn_satiri),
+            "gunicorn çalıştırılamıyorsa deploy DURMUYOR. Bekçi olmazsa hata "
+            "yine bir sonraki restart'a kadar saklanır.")
+
+    def test_CALISTIRILABILIRLIK_KORUNUR(self):
+        """Kural 'hepsi 644' DEĞİL: x biti olan dosya 755 kalır.
+
+        `venv/`'i budamak yalnız BİLİNEN kurbanı kurtarır. Kod ağacına yarın
+        uzantısız ya da `.sh` olmayan çalıştırılabilir bir dosya girerse
+        (yardımcı ikili, hook, cron betiği) aynı sınıf hata tekrar ederdi.
+
+        Güvenlik amacı zarar görmez: dosya root'a ait kalır ve grup/dünya
+        YAZAMAZ — korunan tek şey çalıştırılabilirlik. Gerçek Linux'ta ölçüldü:
+        777 olan bir dosya 755'e iner (yazma kilitlenir), 755 olan 755 kalır.
+        """
+        kod = _yayinla_kodu()
+        self.assertIn('-perm -u=x -exec chmod 755', kod,
+                      "x biti olan dosyalar korunmuyor — çalıştırılabilir her "
+                      "dosya bir sonraki deployda kırılır.")
+        self.assertIn('! -perm -u=x -exec chmod 644', kod,
+                      "x'siz dosyalar 644'e kilitlenmiyor — 'kod yazılamaz' "
+                      "güvencesi kaybolur.")
+        for satir in kod.splitlines():
+            if '-type f -exec chmod 644' in satir:
+                self.fail(
+                    "Toptan 644 geri gelmiş; çalıştırılabilirlik yok edilir.\n"
+                    "Satır: " + satir.strip())
+
     def test_compileall_izinleri_kilitlemeden_ONCE_calisir(self):
         """Sıra önemli: kod dizini salt okunur olduktan sonra Python .pyc
         yazamaz ve bunu SESSİZCE atlar (hata da uyarı da vermez).

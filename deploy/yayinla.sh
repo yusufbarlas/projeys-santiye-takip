@@ -119,12 +119,23 @@ baslik() { echo; echo "== $* =="; }
 # 1 Agu 2026'da tam olarak bu yasandi: 31 Tem deployu bitleri sildi, site
 # ertesi sabah 06:35 UTC'de apt'nin restart'iyla dustu.
 # Cozum: sweep venv/'e HIC girmez — venv zaten asagida ayrica ele aliniyor.
+#
+# ⚠️ UCUNCU TUZAK — toptan 644 CALISTIRILABILIRLIGI YOK EDER.
+# venv/'i prune etmek yalniz BILINEN kurbani kurtarir. Kod agacinda yarin
+# uzantisiz ya da .sh olmayan calistirilabilir bir dosya olursa (yardimci
+# ikili, hook, cron betigi) ayni sinif hata tekrar eder. Bu yuzden kural
+# "hepsi 644" degil: **x biti OLAN korunur (755), olmayan 644 olur.**
+# Guvenlik amaci zarar gormez — dosya root'a ait ve grup/dunya YAZAMAZ;
+# korunan tek sey calistirilabilirlik, yazilabilirlik degil.
 izinleri_uygula() {
   chown -R root:santiye "$APP"
   find "$APP" -path "$APP/venv" -prune -o -type d -exec chmod 755 {} +
-  find "$APP" -path "$APP/venv" -prune -o -type f -exec chmod 644 {} +
+  find "$APP" -path "$APP/venv" -prune -o -type f -perm -u=x -exec chmod 755 {} +
+  find "$APP" -path "$APP/venv" -prune -o -type f ! -perm -u=x -exec chmod 644 {} +
+  # .sh ACIKCA 755: Windows'ta core.fileMode=false oldugu icin git exec bitini
+  # tasimayabilir; o zaman yukaridaki "koru" kurali korunacak bir bit bulamaz.
   find "$APP" -path "$APP/venv" -prune -o -type f -name '*.sh' -exec chmod 755 {} +
-  basarili "Kod: root:santiye (uygulama kendi kodunu YAZAMAZ)"
+  basarili "Kod: root:santiye (uygulama kendi kodunu YAZAMAZ, calistirilabilirlik korunur)"
 
   # media/ — Django'nun yazdigi tek yer. 113 MB foto kaniti burada.
   if [ -d "$APP/media" ]; then
