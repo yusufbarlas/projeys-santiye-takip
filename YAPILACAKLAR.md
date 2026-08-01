@@ -216,21 +216,45 @@ işaretlenmeyenler gözden geçirilecek.
 
 > Süreler **tahmindir**, ölçüm değil. Sapma olursa söylenecek.
 
-## 🔴 0. YARIM KALAN — FAZ 1.5, çalışma ağacında COMMIT'LENMEMİŞ kod var
+## ✅ 0. FAZ 1.5 BİTTİ ve CANLIDA (`019231b`) — ÖLÇÜLDÜ
 
-Üç düzeltme YAZILDI, ilgili 115 test yeşil, **tam paket koşarken terminal kapandı.**
-Dosyalar diskte duruyor, kaybolmadı. Kaldığı yer:
+470 test iki tur yeşil · deploy edildi · gerçek `restart` ile doğrulandı.
+Ölçüm deploy SONRASI **üç kez** tekrarlandı (tek koşuya güvenilmedi).
 
-| Adım | Süre |
-|---|---|
-| ✅ 1. tur KOŞTU ve YEŞİL (470 test, 502 sn) — kalan **yalnız 2. tur** | ~8 dk |
-| Commit + push | 5 dk |
-| Deploy (kuru → gerçek → doğrulama + gerçek `restart`) | 10 dk |
-| Canlıda **yeniden ölçüm** + önce/sonra tablosu | 15 dk |
-| Ölçüm kötüyse ek düzeltme (`only()` vb.) | 0–45 dk |
+| Rol / Ekran | ÖNCE | SONRA (3 koşu) | Değişim |
+|---|---|---|---|
+| **Şantiye Şefi `/gorev/ata/`** | **1938 ms** / 26 | **78–93 ms** / 28 | **~23 KAT** |
+| Şantiye Şefi panel | 344 ms / **238** | 128–139 ms / **47** | süre 2,6× · sorgu 5× |
+| ADMIN panel | 283 ms / **225** | 115–123 ms / **33** | süre 2,4× · sorgu 6,8× |
+| Kısım Şefi panel | 128 ms / 77 | 85–90 ms / 35–37 | sorgu 2,1× |
+| TOKİ / UBM panel | ~177 ms / 139 | 89–103 ms / 39 | sorgu 3,6× |
+| Şantiye Şefi `/arsiv/` | 123 ms / 78 | 86–91 ms / 37–38 | sorgu 2,1× |
 
-**Değişen dosyalar:** `views/kapsam.py` · `forms/ortak.py` · `views/baypas.py` ·
-`templatetags/kanit_etiketleri.py` · `templates/kusur_detay.html` · `templates/cimer_detay.html`
+⭐ **Hiçbir sayfa artık 60 sorguyu geçmiyor** (önce 7 sayfa geçiyordu).
+⭐ Görev Ata şefte artık **admin kadar hızlı** — kullanıcının şikâyeti kapandı.
+
+### Yapılan üç düzeltme (üç AYRI hastalık)
+1. `select_related('ada','blok','daire','mahal')` → **merkezî**
+   `gorunur_kusurlar`/`gorunur_cimerler`'e (panel/arşiv/CİMER/detay birden)
+2. `santiyelere_gore_filtrele` → üçlü OR+DISTINCT yerine **iki adımlı** `id__in`
+3. Rozet N+1 (aynı gün eklenmişti) → usta id kümesi kayıt başına bir kez
+
+## 🟠 0b. FAZ 1.5'TEN ÇIKAN AÇIK İŞ — `/analiz/` incelemesi · 15–20 dk
+
+**Dürüst bulgu:** İş Analizi önce 58 ms, sonra **105–144 ms** — sorgu sayısı
+ikisinde de **20**. Sorgu artmadığına göre bu, `select_related`'ın eklediği
+**JOIN ağırlığı** olabilir. AMA "önce" değeri **tek ölçümdü**, gürültü de
+olabilir. Emin değiliz.
+
+Aynı desen usta panelinde de var: sorgu 61 → 37-39 indi ama süre 94 → 95-139 ms.
+
+**Yapılacak:** o ekran `gorunur_kusurlar`'dan geleni nasıl kullanıyor bak;
+kayıtları tek tek dolaşıyorsa `select_related(None)` ile oradaki JOIN'i kaldır
+ya da yalnız gereken alanları al. Kayıt arttıkça fark büyür, şimdi bakmak ucuz.
+
+⚠️ Rozet düzeltmesi ölçümde **görünmedi** (detay 81→87 ms, 53→51 sorgu) —
+sebebi ölçülen kayıtta baypasla yüklenmiş medya olmaması. Düzeltme önleyici;
+bu veriyle "işe yaradı" denemez.
 
 ## 🎯 1. FAZ 1 — canlı test (KULLANICIDA)
 Yukarıdaki 39 maddelik liste. Kullanıcı çoğunu yaptı, kalanına bakacak. — kendi temposu
